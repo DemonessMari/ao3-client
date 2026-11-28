@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import android.util.TypedValue
 import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -57,10 +58,10 @@ private class AuthorEditorState(value:String){
                     changed();e.invalidate()
                 }}){Text(kind)}}
                 SkinTextButton(enabled=enabled,onClick={editing.editor?.let{e->val at=e.selectionStart.coerceAtLeast(0);val old=e.text.getSpans((at-1).coerceAtLeast(0),(at+1).coerceAtMost(e.length()),AuthorImage::class.java).firstOrNull{e.text.getSpanStart(it)==at || e.text.getSpanEnd(it)==at}
-                    selection=if(old!=null)e.text.getSpanStart(old) to e.text.getSpanEnd(old) else at to e.selectionEnd.coerceAtLeast(at);imageUrl=old?.url.orEmpty();imageAlt=old?.alt.orEmpty();imageWidth=old?.width.orEmpty();imageHeight=old?.height.orEmpty();invalidImage=false;imageDialog=true}}){Text("Image")}
+                    selection=if(old!=null)e.text.getSpanStart(old) to e.text.getSpanEnd(old) else at to e.selectionEnd.coerceAtLeast(at);imageUrl=old?.url.orEmpty();imageAlt=old?.alt.orEmpty();imageWidth=old?.width.orEmpty();imageHeight=old?.height.orEmpty();invalidImage=false;e.clearFocus();imageDialog=true}}){Text("Image")}
                 SkinTextButton(enabled=enabled,onClick={editing.editor?.onTextContextMenuItem(android.R.id.paste)}){Text("Paste")}
                 listOf("Undo","Redo").forEach{action->SkinTextButton(enabled=enabled,onClick={val text=if(action=="Undo")editing.history.undo() else editing.history.redo();if(text!=null)editing.editor?.let{e->editing.synchronizing=true;e.setText(text);e.setSelection(e.length());editing.synchronizing=false;editing.last=AuthoringText.html(e.text);onChange(editing.last)}}){Text(action)}}
-                SkinTextButton(enabled=enabled,onClick={editing.editor?.let{e->if(e.selectionStart>=0 && e.selectionEnd>e.selectionStart){selection=e.selectionStart to e.selectionEnd;link=e.text.getSpans(e.selectionStart,e.selectionEnd,URLSpan::class.java).firstOrNull()?.url.orEmpty();invalidLink=false;linkDialog=true}}}){Text("Link")}
+                SkinTextButton(enabled=enabled,onClick={editing.editor?.let{e->if(e.selectionStart>=0 && e.selectionEnd>e.selectionStart){selection=e.selectionStart to e.selectionEnd;link=e.text.getSpans(e.selectionStart,e.selectionEnd,URLSpan::class.java).firstOrNull()?.url.orEmpty();invalidLink=false;e.clearFocus();linkDialog=true}}}){Text("Link")}
                 SkinTextButton(enabled=enabled,onClick={editing.editor?.let{e->val at=e.selectionStart.coerceAtLeast(0);val old=e.text.getSpans(at,(at+1).coerceAtMost(e.length()),URLSpan::class.java).firstOrNull();val start=if(e.selectionEnd>at)at else old?.let{e.text.getSpanStart(it)} ?: at;val end=if(e.selectionEnd>at)e.selectionEnd else old?.let{e.text.getSpanEnd(it)} ?: at;AuthoringText.link(e.text,start,end,"");changed()}}){Text("Unlink")}
 
             }
@@ -83,7 +84,7 @@ private class AuthorEditorState(value:String){
         } else SkinOutlinedTextField(value,{editing.last=it;update(it)},Modifier.fillMaxWidth().heightIn(max=360.dp),enabled=enabled,label={Text("HTML source")},minLines=6)
     }
     if(warning)AlertDialog(onDismissRequest={warning=false},title={Text("HTML formatting")},text={Text("This content uses formatting the visual editor cannot preserve. Keep editing it as HTML.")},confirmButton={SkinTextButton(onClick={warning=false}){Text("OK")}})
-    if(imageDialog)AlertDialog(onDismissRequest={imageDialog=false},title={Text("Image")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    if(imageDialog)AlertDialog(onDismissRequest={imageDialog=false},title={Text("Image")},text={Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         SkinOutlinedTextField(imageUrl,{imageUrl=it;invalidImage=false},label={Text("HTTPS URL")},supportingText={if(invalidImage)Text("Use a complete HTTPS image URL and positive pixel dimensions.")},singleLine=true)
         SkinOutlinedTextField(imageAlt,{imageAlt=it},label={Text("Description")})
         SkinOutlinedTextField(imageWidth,{imageWidth=it;invalidImage=false},label={Text("Width (optional)")},singleLine=true)
