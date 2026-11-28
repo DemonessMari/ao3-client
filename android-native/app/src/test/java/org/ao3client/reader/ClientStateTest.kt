@@ -22,9 +22,14 @@ class ClientStateTest {
     private fun state(app:TestApp)=ClientState(app,checkSession=false).also { models+=it }
     private fun awaitLoaded(vm:ClientState)=runBlocking { withTimeout(5000) { while(vm.loading) delay(10) } }
     @Test fun nativeExportsCloseTheDestinationAndRejectStalePickerResults(){
-        val vm=state(TestApp(directory.newFolder(),MemoryPreferences()));val file=ToolDownload("report.csv","text/csv","Name,Words\nExample,123\n".toByteArray());vm.toolPage=ToolPage("/users/Writer/stats.csv","Writer",file.filename,"",emptyList(),emptyList(),emptyList(),download=file)
-        var closed=false;val output=object:java.io.ByteArrayOutputStream(){override fun close(){closed=true;super.close()}};vm.saveToolExport(file.id){output};awaitLoaded(vm);assertTrue(closed);assertArrayEquals(file.bytes,output.toByteArray())
-        vm.toolPage=null;var opened=false;vm.saveToolExport(file.id){opened=true;output};awaitLoaded(vm);assertFalse(opened);assertNotNull(vm.error)
+        val bytes="Name,Words\nExample,123\n".toByteArray()
+        val vm=ClientState(TestApp(directory.newFolder(),MemoryPreferences()),false,{prefs->Archive(prefs,connectionFactory={url->
+            val csv=url.path.endsWith(".csv");val html="<nav id='greeting'><a href='/users/Writer'>Writer</a><a href='/users/logout'>Out</a></nav><div id='main'><h2>Policy</h2><p>Text</p></div>"
+            object:java.net.HttpURLConnection(url){override fun connect(){};override fun disconnect(){};override fun usingProxy()=false;override fun getResponseCode()=200;override fun getInputStream()=java.io.ByteArrayInputStream(if(csv)bytes else html.toByteArray());override fun getHeaderFields():Map<String,List<String>> = emptyMap();override fun getHeaderField(name:String)=if(name=="Content-Type")if(csv)"text/csv" else "text/html" else null}
+        })}).also{models+=it}
+        vm.username="Writer";vm.showTools("/users/Writer/stats.csv");awaitLoaded(vm);val file=vm.toolPage!!.download!!
+        var closed=false;val output=object:java.io.ByteArrayOutputStream(){override fun close(){closed=true;super.close()}};vm.saveToolExport(file.id){output};awaitLoaded(vm);assertTrue(closed);assertArrayEquals(bytes,output.toByteArray())
+        vm.showTools("/content");awaitLoaded(vm);var opened=false;vm.saveToolExport(file.id){opened=true;output};awaitLoaded(vm);assertFalse(opened);assertNotNull(vm.error)
     }
     @Test fun nativeToolsKeepWritingAcrossHelpAndClearPasswordsAndPrivateState() {
         val calls=java.util.Collections.synchronizedList(mutableListOf<String>())

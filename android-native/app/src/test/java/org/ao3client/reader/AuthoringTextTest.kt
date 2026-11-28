@@ -33,6 +33,9 @@ class AuthoringTextTest {
         val text=AuthoringText.parse("<blockquote><p>First</p><p>Second</p></blockquote><p><a href='https://example.org'><img src='https://example.org/a.png' alt='Old'></a></p>")
         AuthoringText.paragraph(text,0,5,"Quote");val out=AuthoringText.html(text);assertTrue(out,out.startsWith("<p>First</p><blockquote><p>Second</p></blockquote>"));assertTrue(out,out.contains("<a href=\"https://example.org\"><img"));assertEquals(out,AuthoringText.html(AuthoringText.parse(out)))
     }
+    @Test fun duplicateNativeTextNotificationsDoNotConsumeUndo(){
+        val text=AuthoringText.parse("<p>Text</p>");val history=AuthorHistory(text);AuthoringText.direction(text,0,4,true);history.record(text);history.record(text);assertEquals("<p>Text</p>",AuthoringText.html(history.undo()!!));assertTrue(AuthoringText.html(history.redo()!!).contains("dir=\"rtl\""))
+    }
     @Test fun partialFormattingRemovalPreservesTheRestAndUndoRetainsSpans() {
         val text=AuthoringText.parse("<p><strong>abcdef</strong></p>");val history=AuthorHistory(text)
         AuthoringText.toggle(text,2,4,"Bold");history.record(text)

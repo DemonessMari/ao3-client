@@ -210,7 +210,8 @@ internal class AuthorHistory(initial:Spanned) {
     private val past=java.util.ArrayDeque<SpannableString>()
     private val future=java.util.ArrayDeque<SpannableString>()
     private var current=SpannableString(initial)
-    fun record(text:Spanned){past.addLast(current);current=SpannableString(text);future.clear();while(past.size>40 || past.sumOf{it.length.toLong()}+current.length>2_000_000){if(past.isEmpty())break;past.removeFirst()}}
-    fun undo():SpannableString? {if(past.isEmpty())return null;future.addLast(current);current=past.removeLast();return SpannableString(current)}
-    fun redo():SpannableString? {if(future.isEmpty())return null;past.addLast(current);current=future.removeLast();return SpannableString(current)}
+    private var currentHtml=AuthoringText.html(initial)
+    fun record(text:Spanned,html:String=AuthoringText.html(text)){if(html==currentHtml){current=SpannableString(text);return};past.addLast(current);current=SpannableString(text);currentHtml=html;future.clear();while(past.size>40 || past.sumOf{it.length.toLong()}+current.length>2_000_000){if(past.isEmpty())break;past.removeFirst()}}
+    fun undo():SpannableString? {if(past.isEmpty())return null;future.addLast(current);current=past.removeLast();currentHtml=AuthoringText.html(current);return SpannableString(current)}
+    fun redo():SpannableString? {if(future.isEmpty())return null;past.addLast(current);current=future.removeLast();currentHtml=AuthoringText.html(current);return SpannableString(current)}
 }

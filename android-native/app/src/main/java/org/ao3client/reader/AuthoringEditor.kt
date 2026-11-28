@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
     var history by remember(source,field.name){mutableStateOf(AuthorHistory(AuthoringText.parse(value)))}
     var last by remember(source,field.name){mutableStateOf(value)}
     val onChange by rememberUpdatedState(update)
-    fun changed(){editor?.text?.let{history.record(it);last=AuthoringText.html(it);onChange(last)}}
+    fun changed(){editor?.text?.let{val html=AuthoringText.html(it);history.record(it,html);last=html;onChange(last)}}
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(field.label,style=MaterialTheme.typography.titleSmall)
         Row {
@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.dp
                 minLines=6;maxLines=12;gravity=android.view.Gravity.TOP;isSingleLine=false;setHorizontallyScrolling(false);setPadding(inset,inset,inset,inset);contentDescription="Visual editor: ${field.label}"
                 inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 setText(AuthoringText.parse(value));last=value;history=AuthorHistory(text);editor=this
-                addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){};override fun afterTextChanged(s:Editable?){if(s!=null && !synchronizing){history.record(s);last=AuthoringText.html(s);onChange(last)}}})
+                addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){};override fun afterTextChanged(s:Editable?){if(s!=null && !synchronizing){val html=AuthoringText.html(s);history.record(s,html);last=html;onChange(last)}}})
             }},update={e->e.isEnabled=enabled;e.setTextColor(foreground);e.highlightColor=androidx.core.graphics.ColorUtils.setAlphaComponent(foreground,64);if(android.os.Build.VERSION.SDK_INT>=29){e.textCursorDrawable?.mutate()?.setTint(foreground);e.textSelectHandleLeft?.mutate()?.setTint(foreground);e.textSelectHandleRight?.mutate()?.setTint(foreground);e.textSelectHandle?.mutate()?.setTint(foreground)};e.setBackgroundColor(background);e.setTextSize(TypedValue.COMPLEX_UNIT_PX,font);e.setPadding(inset,inset,inset,inset);e.typeface=typeface;if(value!=last){synchronizing=true;e.setText(AuthoringText.parse(value));last=value;history=AuthorHistory(e.text);synchronizing=false}})
             }
         } else SkinOutlinedTextField(value,{last=it;update(it)},Modifier.fillMaxWidth().heightIn(max=360.dp),enabled=enabled,label={Text("HTML source")},minLines=6)
