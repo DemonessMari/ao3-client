@@ -460,6 +460,11 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val form=page.forms.firstOrNull{it.key==formKey} ?: return
         try{val next=NativeTools.addSection(form,sectionKey,page.user);toolPage=page.copy(forms=page.forms.map{if(it.key==formKey)next else it},inProgress=true)}catch(e:Exception){error=e.message}
     }
+    internal fun saveToolExport(id:String,openStream:()->java.io.OutputStream)=load {
+        val file=toolPage?.download?.takeIf{it.id==id} ?: error("This export is no longer available.")
+        withContext(Dispatchers.IO){openStream().use{it.write(file.bytes)}}
+        notice="Export saved."
+    }
     internal fun submitTool(form:ToolForm,button:ToolSubmit) {
         val page=toolPage ?: return;if(toolSending || toolUncertain || form !in page.forms)return
         val revision=++toolRevision;val draft=toolDraft[form.key].orEmpty();val uploads=toolUploads[form.key].orEmpty().values.toList();toolSending=true;error=null

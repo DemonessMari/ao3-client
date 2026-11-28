@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import android.widget.EditText
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +40,11 @@ class AuthoringRenderingTest {
         try {
             compose.waitForIdle();compose.runOnUiThread{val root=controller.get().window.decorView;root.measure(View.MeasureSpec.makeMeasureSpec(420,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY));root.layout(0,0,420,800)};compose.waitForIdle();compose.runOnIdle{assertEquals(original,value);val edit=find(controller.get().window.decorView)!!;assertSame(Typeface.MONOSPACE,edit.typeface);edit.requestFocus();edit.setSelection(0,8)}
             compose.onNodeWithText("Bold").performClick();compose.runOnIdle{assertEquals("<p><strong>Selected</strong> words</p>",value);if(System.getenv("AO3_CAPTURE_TOOLS")=="1"){val root=controller.get().window.decorView;val bitmap=android.graphics.Bitmap.createBitmap(420,800,android.graphics.Bitmap.Config.ARGB_8888);root.draw(android.graphics.Canvas(bitmap));java.io.File("/tmp/ao3-rich-android.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}}
+            compose.onNodeWithText("RTL").performScrollTo().performClick();compose.runOnIdle{assertTrue(value.contains("dir=\"rtl\""));assertFalse(value.contains('\u202b'))}
+            compose.onNodeWithText("Undo").performScrollTo().performClick();compose.runOnIdle{assertEquals("<p><strong>Selected</strong> words</p>",value)}
+            compose.onNodeWithText("Image").performScrollTo().performClick();compose.onNodeWithText("HTTPS URL").performTextInput("https://example.org/a.png");compose.onNodeWithText("Description").performTextInput("Sample image");compose.onNodeWithText("Width (optional)").performTextInput("320");compose.onNodeWithText("Save").performClick()
+            compose.runOnIdle{assertTrue(value,value.contains("alt=\"Sample image\""));assertTrue(value.contains("width=\"320\""));if(System.getenv("AO3_CAPTURE_TOOLS")=="1"){val root=controller.get().window.decorView;val bitmap=android.graphics.Bitmap.createBitmap(420,800,android.graphics.Bitmap.Config.ARGB_8888);root.draw(android.graphics.Canvas(bitmap));java.io.File("/tmp/ao3-rich-extended-android.png").outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}}
+            compose.onNodeWithText("Undo").performScrollTo().performClick();compose.runOnIdle{assertEquals("<p><strong>Selected</strong> words</p>",value)}
             compose.onNodeWithText("HTML").performClick();compose.runOnIdle{assertTrue(value.contains("<strong>Selected</strong>"))}
             compose.onNodeWithText("Visual").performClick();compose.runOnIdle{assertTrue(value.contains("<strong>Selected</strong>"))}
         } finally {compose.runOnUiThread{controller.pause().stop().destroy()};compose.waitForIdle()}

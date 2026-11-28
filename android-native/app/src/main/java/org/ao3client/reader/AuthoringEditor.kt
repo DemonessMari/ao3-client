@@ -22,6 +22,12 @@ import androidx.compose.ui.unit.dp
     var visual by remember(source,field.name){mutableStateOf(AuthoringText.supported(value))}
     var warning by remember{mutableStateOf(false)}
     var linkDialog by remember{mutableStateOf(false)}
+    var imageDialog by remember{mutableStateOf(false)}
+    var imageUrl by remember{mutableStateOf("")}
+    var imageAlt by remember{mutableStateOf("")}
+    var imageWidth by remember{mutableStateOf("")}
+    var imageHeight by remember{mutableStateOf("")}
+    var invalidImage by remember{mutableStateOf(false)}
     var invalidLink by remember{mutableStateOf(false)}
     var link by remember{mutableStateOf("")}
     var selection by remember{mutableStateOf(0 to 0)}
@@ -39,16 +45,31 @@ import androidx.compose.ui.unit.dp
         }
         if(visual) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                listOf("Bold","Italic","Underline","Strike","Heading","Bullets","Numbered","Paragraph").forEach{kind->SkinTextButton(enabled=enabled,onClick={editor?.let{e->if(kind in listOf("Heading","Bullets","Numbered","Paragraph"))AuthoringText.paragraph(e.text,e.selectionStart,e.selectionEnd,kind) else AuthoringText.toggle(e.text,e.selectionStart,e.selectionEnd,kind);changed();e.invalidate()}}){Text(kind)}}
+                listOf("Bold","Italic","Underline","Strike","Subscript","Superscript","Heading","Bullets","Numbered","Indent","Outdent","Quote","Left","Center","Right","Justify","LTR","RTL","Rule","Paragraph").forEach{kind->SkinTextButton(enabled=enabled,onClick={editor?.let{e->
+                    synchronizing=true
+                    try {when(kind){"LTR","RTL"->AuthoringText.direction(e.text,e.selectionStart,e.selectionEnd,kind=="RTL");"Rule"->AuthoringText.rule(e.text,e.selectionStart,e.selectionEnd)
+                        "Bold","Italic","Underline","Strike","Subscript","Superscript"->AuthoringText.toggle(e.text,e.selectionStart,e.selectionEnd,kind)
+                        else->AuthoringText.paragraph(e.text,e.selectionStart,e.selectionEnd,kind)}}finally{synchronizing=false}
+                    changed();e.invalidate()
+                }}){Text(kind)}}
+                SkinTextButton(enabled=enabled,onClick={editor?.let{e->val at=e.selectionStart.coerceAtLeast(0);val old=e.text.getSpans((at-1).coerceAtLeast(0),(at+1).coerceAtMost(e.length()),AuthorImage::class.java).firstOrNull{e.text.getSpanStart(it)==at || e.text.getSpanEnd(it)==at}
+                    selection=if(old!=null)e.text.getSpanStart(old) to e.text.getSpanEnd(old) else at to e.selectionEnd.coerceAtLeast(at);imageUrl=old?.url.orEmpty();imageAlt=old?.alt.orEmpty();imageWidth=old?.width.orEmpty();imageHeight=old?.height.orEmpty();invalidImage=false;imageDialog=true}}){Text("Image")}
+                SkinTextButton(enabled=enabled,onClick={editor?.onTextContextMenuItem(android.R.id.paste)}){Text("Paste")}
                 listOf("Undo","Redo").forEach{action->SkinTextButton(enabled=enabled,onClick={val text=if(action=="Undo")history.undo() else history.redo();if(text!=null)editor?.let{e->synchronizing=true;e.setText(text);e.setSelection(e.length());synchronizing=false;last=AuthoringText.html(e.text);onChange(last)}}){Text(action)}}
                 SkinTextButton(enabled=enabled,onClick={editor?.let{e->if(e.selectionStart>=0 && e.selectionEnd>e.selectionStart){selection=e.selectionStart to e.selectionEnd;link=e.text.getSpans(e.selectionStart,e.selectionEnd,URLSpan::class.java).firstOrNull()?.url.orEmpty();invalidLink=false;linkDialog=true}}}){Text("Link")}
+                SkinTextButton(enabled=enabled,onClick={editor?.let{e->val at=e.selectionStart.coerceAtLeast(0);val old=e.text.getSpans(at,(at+1).coerceAtMost(e.length()),URLSpan::class.java).firstOrNull();val start=if(e.selectionEnd>at)at else old?.let{e.text.getSpanStart(it)} ?: at;val end=if(e.selectionEnd>at)e.selectionEnd else old?.let{e.text.getSpanEnd(it)} ?: at;AuthoringText.link(e.text,start,end,"");changed()}}){Text("Unlink")}
+
             }
             SkinRole("inputs") {
             val rule=skinRule("inputs");val density=LocalDensity.current
             val foreground=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .38f).toArgb();val background=MaterialTheme.colorScheme.surface.toArgb()
             val font=with(density){MaterialTheme.typography.bodyLarge.fontSize.toPx()};val inset=with(density){16.dp.roundToPx()}
             val shape=skinShape("inputs");val width=rule.number("borderWidth",1.0).dp;val border=if(width.value==0f)androidx.compose.ui.graphics.Color.Transparent else rule.color("border",MaterialTheme.colorScheme.outline)
-            AndroidView(modifier=Modifier.fillMaxWidth().padding(rule.number("padding",0.0).dp).heightIn(min=180.dp,max=360.dp).clip(shape).border(width,border,shape),factory={context->object:EditText(context){override fun onTextContextMenuItem(id:Int)=super.onTextContextMenuItem(if(id==android.R.id.paste)android.R.id.pasteAsPlainText else id)}.apply {
+            AndroidView(modifier=Modifier.fillMaxWidth().padding(rule.number("padding",0.0).dp).heightIn(min=180.dp,max=360.dp).clip(shape).border(width,border,shape),factory={context->object:EditText(context){override fun onTextContextMenuItem(id:Int):Boolean {
+                    if(id==android.R.id.paste){val clip=(context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip;val html=if(clip!=null && clip.itemCount>0)clip.getItemAt(0).htmlText else null;val formatted=html?.let(AuthoringText::pasteHtml)
+                        if(formatted!=null){val a=selectionStart.coerceAtLeast(0);val b=selectionEnd.coerceAtLeast(a);text.replace(a,b,formatted);return true}}
+                    return super.onTextContextMenuItem(if(id==android.R.id.paste)android.R.id.pasteAsPlainText else id)
+                }}.apply {
                 minLines=6;maxLines=12;gravity=android.view.Gravity.TOP;isSingleLine=false;setHorizontallyScrolling(false);setPadding(inset,inset,inset,inset);contentDescription="Visual editor: ${field.label}"
                 inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 setText(AuthoringText.parse(value));last=value;history=AuthorHistory(text);editor=this
@@ -58,5 +79,11 @@ import androidx.compose.ui.unit.dp
         } else SkinOutlinedTextField(value,{last=it;update(it)},Modifier.fillMaxWidth().heightIn(max=360.dp),enabled=enabled,label={Text("HTML source")},minLines=6)
     }
     if(warning)AlertDialog(onDismissRequest={warning=false},title={Text("HTML formatting")},text={Text("This content uses formatting the visual editor cannot preserve. Keep editing it as HTML.")},confirmButton={SkinTextButton(onClick={warning=false}){Text("OK")}})
+    if(imageDialog)AlertDialog(onDismissRequest={imageDialog=false},title={Text("Image")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        SkinOutlinedTextField(imageUrl,{imageUrl=it;invalidImage=false},label={Text("HTTPS URL")},supportingText={if(invalidImage)Text("Use a complete HTTPS image URL and positive pixel dimensions.")},singleLine=true)
+        SkinOutlinedTextField(imageAlt,{imageAlt=it},label={Text("Description")})
+        SkinOutlinedTextField(imageWidth,{imageWidth=it;invalidImage=false},label={Text("Width (optional)")},singleLine=true)
+        SkinOutlinedTextField(imageHeight,{imageHeight=it;invalidImage=false},label={Text("Height (optional)")},singleLine=true)
+    }},confirmButton={SkinTextButton(onClick={if(AuthoringText.imageUrl(imageUrl) && java.net.URI(imageUrl).scheme=="https" && listOf(imageWidth,imageHeight).all{it.isEmpty() || it.matches(Regex("[0-9]{1,4}")) && it.toInt()>0}){editor?.let{e->synchronizing=true;try{AuthoringText.insertImage(e.text,selection.first,selection.second,imageUrl,imageAlt,imageWidth,imageHeight)}finally{synchronizing=false};changed()};imageDialog=false}else invalidImage=true}){Text("Save")}},dismissButton={SkinTextButton(onClick={imageDialog=false}){Text("Cancel")}})
     if(linkDialog)AlertDialog(onDismissRequest={linkDialog=false},title={Text("Link")},text={SkinOutlinedTextField(link,{link=it;invalidLink=false},label={Text("HTTPS URL")},supportingText={if(invalidLink)Text("Enter a complete HTTPS link.")},singleLine=true)},confirmButton={SkinTextButton(onClick={val safe=link.isBlank() || runCatching{val u=java.net.URI(link);u.scheme=="https" && !u.host.isNullOrBlank() && u.userInfo==null}.getOrDefault(false);if(safe){editor?.let{e->AuthoringText.link(e.text,selection.first,selection.second,link);changed()};linkDialog=false}else invalidLink=true}){Text("Save")}},dismissButton={SkinTextButton(onClick={linkDialog=false}){Text("Cancel")}})
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 @Composable fun Ao3WorkLinks(vm:ClientState,id:String) {
     MenuRow("Work tools",onClick={vm.showTools("/works/$id")})
     MenuRow("Collections",onClick={vm.showTools("/works/$id/collections")})
+    MenuRow("Report abuse",onClick={vm.showTools("/abuse_reports/new?url="+Archive.encode(Archive.BASE+"/works/$id"))})
     Text("AO3 website",style=MaterialTheme.typography.titleMedium)
     MenuRow("Original formatting and work skin",onClick={vm.openWebsite(Archive.BASE+"/works/$id")})
     MenuRow("Comment management",onClick={vm.openWebsite(Archive.BASE+"/works/$id?show_comments=true#comments")})

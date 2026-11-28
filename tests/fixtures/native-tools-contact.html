@@ -1,0 +1,6 @@
+<html><head><meta name="csrf-token" content="contact-token"></head><body>
+<nav id="greeting"><a href="/users/login">Log in</a></nav><div id="main"><h2 class="heading">Contact Support</h2>
+<div class="userstuff"><p>Read <a href="/archive_faqs/posting-and-editing">posting help</a>.</p><a href="/works/7" data-method="delete">Not a trusted action</a></div>
+<form id="new_feedback" action="/feedbacks" method="post"><input type="hidden" name="authenticity_token" value="contact-token"><input type="hidden" name="feedback[referer]" value="/support"><label for="feedback_email">Email</label><input id="feedback_email" name="feedback[email]" value=""><label for="feedback_language">Language</label><select id="feedback_language" name="feedback[language]"><option value="English">English</option></select><label for="feedback_summary">Summary</label><input id="feedback_summary" name="feedback[summary]"><label for="feedback_comment">Message</label><textarea id="feedback_comment" name="feedback[comment]"></textarea><input type="submit" name="commit" value="Send"></form>
+<form action="/works" method="post"><input type="hidden" name="authenticity_token" value="contact-token"><input name="work[title]"><input type="submit" value="Post"></form>
+</div></body></html>

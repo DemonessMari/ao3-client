@@ -182,7 +182,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
             return "/works/search?" + args.joinToString("&") { encode(it.first) + "=" + encode(it.second) }
         }
     }
-    private fun request(path: String, form: Map<String,String>? = null, expectedGeneration:Int? = null, referer:String? = null, cookieJar:CookieManager=cookies, userAgent:String?=null, persist:Boolean=true,extraFields:List<Pair<String,String>> = emptyList(),uploads:List<ToolUpload> = emptyList(),resolved:((String)->Unit)?=null,onRedirect:(()->Unit)?=null): String {
+    private fun request(path: String, form: Map<String,String>? = null, expectedGeneration:Int? = null, referer:String? = null, cookieJar:CookieManager=cookies, userAgent:String?=null, persist:Boolean=true,extraFields:List<Pair<String,String>> = emptyList(),uploads:List<ToolUpload> = emptyList(),resolved:((String)->Unit)?=null,onRedirect:(()->Unit)?=null,received:((String,ByteArray,String,String)->Boolean)?=null): String {
         val generation = expectedGeneration ?: cookieGeneration
         var url = URL(BASE + path)
         var post = form
@@ -226,7 +226,8 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                     val body=if(resolved==null)stream?.bufferedReader()?.use{it.readText()}.orEmpty() else stream?.use{input->
                         val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384)
                         while(true){val count=input.read(buffer);if(count<0)break;require(out.size()+count<=8*1024*1024){"AO3 page exceeds the 8 MB tools limit."};out.write(buffer,0,count)}
-                        out.toString("UTF-8")
+                        val raw=out.toByteArray();val target=url.toURI().rawPath+(url.toURI().rawQuery?.let{"?$it"} ?: "")
+                        if(status<400 && received?.invoke(target,raw,connection.getHeaderField("Content-Type").orEmpty(),connection.getHeaderField("Content-Disposition").orEmpty())==true)"" else raw.toString(Charsets.UTF_8)
                     }.orEmpty()
                     if (status >= 400 && !(status==422 && resolved!=null)) {
                         if(status==429)error("AO3 rate limit reached (HTTP 429) for ${url.path}. Wait before trying again.")
@@ -242,12 +243,19 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         error("AO3 redirected too many times")
     }
     fun search(query: String, page: Int, filters: Map<String,List<String>>) = ArchiveParser.listing(request(searchPath(query, page, filters)), page)
+    private fun exportPage(source:String,user:String,generation:Int,file:ToolDownload):ToolPage {
+        require(user.isNotEmpty() && ArchiveParser.sessionIdentity(request("/",expectedGeneration=generation))==user){"Could not verify the account for this export. Check native sign-in."}
+        return ToolPage(source,user,file.filename,"",emptyList(),emptyList(),emptyList(),download=file)
+    }
     internal fun toolsPage(path:String,user:String):ToolPage {
         val route=NativeTools.route(path,user) ?: error("This AO3 page is unavailable in native tools.")
-        var source=route;val html=request(route,resolved={source=it})
+        val generation=cookieGeneration;var source=route;var file:ToolDownload?=null
+        val html=request(route,expectedGeneration=generation,resolved={source=it},received={target,bytes,type,disposition->file=NativeTools.download(target,type,disposition,bytes);file!=null})
+        file?.let{return exportPage(source,user,generation,it)}
         return NativeTools.parse(html,source,user)
     }
     internal fun submitTools(form:ToolForm,draft:Map<String,List<String>>,button:ToolSubmit,uploads:List<ToolUpload>,user:String):ToolPage {
+        require(form.method!="post" || user.isNotEmpty() || NativeTools.guestSubmission(form.source,form.action)){"Sign in before using this action."}
         val generation=cookieGeneration
         val fresh=if(form.method=="get")ToolPage(form.source,user,"","",emptyList(),emptyList(),listOf(form)) else toolsPage(form.source,user)
         var checked=form
@@ -263,9 +271,9 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
             val route=form.action.substringBefore('?')+"?"+fields.filter{it.first !in setOf("authenticity_token","_method")}.joinToString("&"){encode(it.first)+"="+encode(it.second)}
             return toolsPage(route,user)
         }
-        var source=form.action;var redirected=false
-        val html=try{request(form.action,emptyMap(),generation,referer=form.source,extraFields=fields,uploads=uploads,resolved={source=it},onRedirect={redirected=true})}catch(e:java.util.concurrent.CancellationException){throw e}catch(e:Exception){throw ToolSubmissionUncertain("Could not confirm the change. Reload this page before trying again.",e)}
-        return try{val page=NativeTools.parse(html,source,user);if(redirected)page else NativeTools.continued(page,form,form.action)}catch(e:Exception){throw ToolSubmissionUncertain("The request was sent. Check native sign-in and reload to confirm the result.",e)}
+        var source=form.action;var redirected=false;var file:ToolDownload?=null
+        val html=try{request(form.action,emptyMap(),generation,referer=form.source,extraFields=fields,uploads=uploads,resolved={source=it},onRedirect={redirected=true},received={target,bytes,type,disposition->file=NativeTools.download(target,type,disposition,bytes);file!=null})}catch(e:java.util.concurrent.CancellationException){throw e}catch(e:Exception){throw ToolSubmissionUncertain("Could not confirm the change. Reload this page before trying again.",e)}
+        return try{file?.let{return exportPage(source,user,generation,it)};val page=NativeTools.parse(html,source,user);if(redirected)page else NativeTools.continued(page,form,form.action)}catch(e:Exception){throw ToolSubmissionUncertain("The request was sent. Check native sign-in and reload to confirm the result.",e)}
     }
     internal fun accountForm(kind:String,id:String,user:String):AccountForm=AccountForms.parse(request(AccountForms.source(kind,user,id)),kind,user,id)
     internal fun saveAccountForm(original:AccountForm,draft:Map<String,List<String>>):ArchiveFormResult {

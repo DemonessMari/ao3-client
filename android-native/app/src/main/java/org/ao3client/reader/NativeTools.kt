@@ -10,19 +10,48 @@ internal data class ToolSection(val key:String,val label:String,val association:
 internal data class ToolSubmit(val name:String,val value:String,val label:String)
 internal data class ToolUpload(val name:String,val filename:String,val mime:String,val bytes:ByteArray)
 internal data class ToolForm(val key:String,val source:String,val action:String,val method:String,val title:String,val fields:List<AccountField>,val fixed:Map<String,List<String>>,val submits:List<ToolSubmit>,val checkpoint:Map<String,List<String>>,val authorityAction:String="",val authorityMethod:String="",val authorityKey:String="",val authorityOverride:String="",val sections:List<ToolSection> = emptyList(),val addedSections:Int=0)
-internal data class ToolPage(val source:String,val user:String,val title:String,val text:String,val notices:List<String>,val links:List<Pair<String,String>>,val forms:List<ToolForm>,val csrf:String="",val feed:Boolean=false,val inProgress:Boolean=false,val previewHtml:String="",val previewCss:String="")
+internal data class ToolDownload(val filename:String,val mime:String,val bytes:ByteArray,val id:String=java.util.UUID.randomUUID().toString())
+internal data class ToolPage(val source:String,val user:String,val title:String,val text:String,val notices:List<String>,val links:List<Pair<String,String>>,val forms:List<ToolForm>,val csrf:String="",val feed:Boolean=false,val inProgress:Boolean=false,val previewHtml:String="",val previewCss:String="",val download:ToolDownload?=null)
 internal object NativeTools {
-    private val roots=setOf("comments","works","chapters","series","collections","collection_items","collection_participants","challenge_signups","challenge_assignments","challenge_claims","potential_matches","prompts","gifts","related_works","serial_works","orphans","skins","tag_sets","tag_nominations","invitations","user_invite_requests","faq","archive_faqs","admin_posts","tos","tos_faq","content","privacy","support","abuse_reports","external_works","bookmarks")
+    private val roots=setOf("comments","works","chapters","series","collections","collection_items","collection_participants","challenge_signups","challenge_assignments","challenge_claims","potential_matches","prompts","gifts","related_works","serial_works","orphans","skins","tag_sets","tag_nominations","invitations","user_invite_requests","help","admin_posts.rss","faq","archive_faqs","admin_posts","tos","tos_faq","content","privacy","support","feedbacks","known_issues","abuse_reports","external_works","bookmarks")
     private val own=setOf("stats","comments","favorite_tags","works","series","pseuds","collections","collection_items","related_works","gifts","assignments","claims","signups","nominations","tag_sets","creatorships","external_authors","invitations","skins","profile","preferences","change_email","confirm_change_email","changed_email","change_password","changed_password","change_username","changed_username","reconfirm_email")
     fun route(value:String,user:String):String? {
         val uri=runCatching{URI(Archive.BASE).resolve(value)}.getOrNull() ?: return null
         if(uri.scheme!="https" || uri.host!="archiveofourown.org" || uri.port !in listOf(-1,443) || uri.userInfo!=null || value.startsWith('#') || value.length>8192)return null
+        if(uri.rawPath.isNullOrEmpty() || uri.path=="/")return "/"+(uri.rawQuery?.let{"?$it"} ?: "")
         val segments=uri.path.trimEnd('/').split('/').drop(1)
         if(segments.isEmpty() || segments.any{it.isEmpty() || it in setOf(".","..") || it.any{c->c=='\\' || c.code<32}} || segments.size>12)return null
-        val allowed=if(segments.first()=="users")segments.size>=2 && user.isNotEmpty() && segments[1]==user && (segments.size==2 || segments[2] in own) else segments.first() in roots || segments.first()=="tags" && segments.last() in setOf("feed","feed.atom")
+        val allowed=if(segments.first()=="users")segments.size>=2 && user.isNotEmpty() && segments[1]==user && (segments.size==2 || (segments[2] in own || segments[2].substringBefore('.') in own && segments[2].substringAfterLast('.') in setOf("csv","tsv","xls","xlsx"))) else segments.first() in roots || segments.first()=="tags" && segments.last() in setOf("feed","feed.atom")
         return if(allowed)uri.rawPath.trimEnd('/')+(uri.rawQuery?.let{"?$it"} ?: "") else null
     }
-    private val namespaces=setOf("stat","external_author","skin_property","creation","tag_set_association","preference","signup","request","offer","claim","assignment","participant","work","chapter","series","collection","collection_profile","collection_preference","collection_item","collection_participant","challenge_signup","challenge_assignment","challenge_claim","gift_exchange","prompt_meme","prompt","potential_match","skin","work_skin","site_skin","skin_parent","bookmark","external_work","pseud","invitation","user_invite_request","related_work","serial_work","gift","tag_set","owned_tag_set","tag_set_nomination","nomination","creatorship","feedback","feedback_report","abuse_report","collection_search","work_search","bookmark_search","people_search","tag_search","user")
+    fun publicProfile(path:String):Boolean {val p=runCatching{URI(path).path}.getOrNull() ?: return false;return p.split('/').getOrNull(2) !in setOf("login","logout","new","password","confirmation","unlock") && p.matches(Regex("/users/[A-Za-z0-9_]+(?:/profile)?"))}
+    fun navigation(value:String,user:String):String? {
+        route(value,user)?.let{return it};val uri=runCatching{URI(Archive.BASE).resolve(value)}.getOrNull() ?: return null
+        if(uri.scheme!="https" || uri.host.isNullOrEmpty() || uri.userInfo!=null || uri.port !in listOf(-1,443) || value.length>8192)return null
+        if(uri.host=="archiveofourown.org")return uri.path.takeIf(::publicProfile)
+        return uri.toASCIIString()
+    }
+    fun download(source:String,type:String,disposition:String,bytes:ByteArray):ToolDownload? {
+        val kinds=setOf("csv","tsv","xls","xlsx");val mime=type.substringBefore(';').trim().lowercase()
+        val encoded=Regex("filename\\*\\s*=\\s*UTF-8''([^;]+)",RegexOption.IGNORE_CASE).find(disposition)?.groupValues?.get(1)
+        var filename=if(encoded!=null)runCatching{URLDecoder.decode(encoded.trim().trim('"').replace("+","%2B"),"UTF-8")}.getOrDefault("") else Regex("filename\\s*=\\s*(?:\"([^\"]*)\"|([^;]+))",RegexOption.IGNORE_CASE).find(disposition)?.groupValues?.let{it[1].ifEmpty{it[2].trim()}}.orEmpty()
+        var kind=filename.substringAfterLast('.',"").lowercase();if(kind !in kinds)kind=URI(source).path.substringAfterLast('.',"").lowercase()
+        if(kind !in kinds){kind=URI(source).rawQuery.orEmpty().split('&').firstOrNull{it.startsWith("format=")}?.substringAfter('=').orEmpty().lowercase();if(kind !in kinds){require(!disposition.contains("attachment",true)){"This export format is not supported."};return null}}
+        require(bytes.isNotEmpty() && bytes.size<=8*1024*1024 && mime!="text/html" && (kind!="xlsx" || bytes.take(2)==listOf(80.toByte(),75.toByte()))){"AO3 did not return the requested export."}
+        filename=filename.replace('\\','/').substringAfterLast('/').replace(Regex("[^\\p{L}\\p{N}_. -]"),"_").trimStart('.').take(120)
+        if(!filename.endsWith(".$kind",true))filename="ao3-export.$kind"
+        val types=mapOf("csv" to "text/csv","tsv" to "text/tab-separated-values","xls" to "application/vnd.ms-excel","xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        return ToolDownload(filename,types.getValue(kind),bytes)
+    }
+    fun guestContact(source:String,action:String):Boolean {
+        if(URI(action).rawQuery!=null)return false
+        val s=URI(source).path;val a=URI(action).path
+        return (s in setOf("/support","/feedbacks/new","/feedbacks") && a=="/feedbacks") || (s in setOf("/abuse_reports/new","/abuse_reports") && a=="/abuse_reports")
+    }
+    fun guestComment(source:String,action:String)=URI(action).rawQuery==null && URI(action).path=="/comments" && URI(source).path.matches(Regex("(?:/comments|/(?:admin_posts|works|comments)/[0-9]+(?:/(?:reply|replies))?)"))
+    fun guestSubmission(source:String,action:String)=guestContact(source,action) || guestComment(source,action)
+    fun helpPage(source:String)=URI(source).path.split('/').getOrNull(1) in setOf("help","archive_faqs","faq","admin_posts","known_issues","tos","tos_faq","content","privacy","support","feedbacks","abuse_reports")
+    private val namespaces=setOf("comment","stat","external_author","skin_property","creation","tag_set_association","preference","signup","request","offer","claim","assignment","participant","work","chapter","series","collection","collection_profile","collection_preference","collection_item","collection_participant","challenge_signup","challenge_assignment","challenge_claim","gift_exchange","prompt_meme","prompt","potential_match","skin","work_skin","site_skin","skin_parent","bookmark","external_work","pseud","invitation","user_invite_request","related_work","serial_work","gift","tag_set","owned_tag_set","tag_set_nomination","nomination","creatorship","feedback","feedback_report","abuse_report","collection_search","work_search","bookmark_search","people_search","tag_search","user")
     private val scalars=setOf("password_check","password","password_confirmation","new_email","email_confirmation","new_username","username","login","commit","utf8","authenticity_token","_method","save_button","preview_button","edit_button","post_button","update_button","cancel_button","bookmarks_action","pseud_id","pseud_ids","owner_pseuds","work_ids","bookmark_ids","collection_ids","ids","id","page","sort_column","sort_direction","query","q","search","show","type","skin_type","add_site_parents","num_requests","num_offers","parent-options-show","chapters-options-show","series-options-show","backdate-options-show","coauthor-options-show","remove_me","orphan","orphan_pseud","send_me_copy","recipient","recipients","email","url","urls","import_url","import_urls","encoding","anonymous","approved","rejected","include_bookmarks","delete_bookmarks","transfer_bookmarks","status","participant_role")
     fun fieldAllowed(name:String):Boolean {
         if(name.length>240 || !name.matches(Regex("[A-Za-z0-9_\\[\\]()-]+")))return false
@@ -46,6 +75,12 @@ internal object NativeTools {
     private fun values(form:ToolForm):Map<String,List<String>> = form.fixed.filterKeys{it !in setOf("authenticity_token","utf8") && !it.contains("password",true)}+form.fields.filter{it.type !in setOf("password","file")}.associate{it.name to it.values}+form.fields.associate{"@type:"+it.name to listOf(it.type)}+form.fields.filter{it.choices.isNotEmpty()}.associate{"@choices:"+it.name to it.choices.map{c->c.value}}+mapOf("@sections" to form.sections.map{it.key})
     fun parse(html:String,source:String,user:String):ToolPage {
         require(html.length<=8*1024*1024 && route(source,user)!=null){"Invalid AO3 tools page."}
+        if(URI(Archive.BASE+source).path=="/admin_posts.rss" || (URI(Archive.BASE+source).path=="/admin_posts" && URI(Archive.BASE+source).rawQuery.orEmpty().split('&').contains("format=rss"))){
+            val doc=Jsoup.parse(html,"",org.jsoup.parser.Parser.xmlParser());val rss=doc.selectFirst("rss[version=2.0] > channel") ?: error("AO3 did not return a news feed.")
+            val entries=rss.select("item").take(200);val links=entries.mapNotNull{entry->route(entry.selectFirst("link")?.text().orEmpty(),user)?.takeIf{URI(Archive.BASE+it).path.matches(Regex("/admin_posts/[0-9]+"))}?.let{entry.selectFirst("title")?.text().orEmpty() to it}}
+            val text=entries.joinToString("\n\n"){entry->listOf(entry.selectFirst("title")?.text(),entry.selectFirst("pubDate")?.text(),entry.selectFirst("description")?.let{Jsoup.parse(it.text()).text()}).filterNotNull().joinToString("\n")}.take(1024*1024)
+            return ToolPage(source,user,rss.selectFirst("title")?.text().orEmpty(),text,emptyList(),links,emptyList(),feed=true)
+        }
         if(URI(Archive.BASE+source).path.endsWith("/feed") || URI(Archive.BASE+source).path.endsWith("/feed.atom")) {
             val doc=Jsoup.parse(html,"",org.jsoup.parser.Parser.xmlParser());val feed=doc.selectFirst("feed") ?: error("AO3 did not return a feed.")
             require(feed.attr("xmlns")=="http://www.w3.org/2005/Atom"){"AO3 did not return an Atom feed."}
@@ -56,17 +91,19 @@ internal object NativeTools {
         val doc=Jsoup.parse(html);val identity=ArchiveParser.sessionIdentity(html)
         require(user.isEmpty() || identity==user){"AO3 could not verify this account. Check native sign-in."}
         val main=doc.select("#main").firstOrNull{it.trusted()} ?: error("AO3 did not return this page.")
-        val title=main.select("h2.heading, h2.title, h2").firstOrNull{it.trusted()}?.text().orEmpty().ifBlank{"AO3"}
+        val title=main.select(if(helpPage(source))"h2.heading, h2.title, h2, h3, h4" else "h2.heading, h2.title, h2").firstOrNull{it.trusted()}?.text().orEmpty().ifBlank{"AO3"}
         val forms=mutableListOf<ToolForm>()
         val meta=doc.selectFirst("head meta[name=csrf-token]")?.attr("content").orEmpty()
         for((index,form) in main.select("form").filter{it.trusted()}.withIndex()) {
             val action=route(resolved(source,form.attr("action")),user) ?: continue
-            val method=form.attr("method").lowercase().ifEmpty{"get"};if(method !in setOf("get","post") || method=="post" && user.isEmpty())continue
+            val method=form.attr("method").lowercase().ifEmpty{"get"};if(method !in setOf("get","post") || method=="post" && user.isEmpty() && !guestSubmission(source,action))continue
             val controls=form.select("input[name], textarea[name], select[name]").filter{it.controlsTrusted() && !it.hasAttr("disabled") && fieldAllowed(it.attr("name"))}
             if(form.select("input[name],textarea[name],select[name]").any{it.controlsTrusted() && !it.hasAttr("disabled") && !fieldAllowed(it.attr("name"))})continue
             val hidden=controls.filter{!it.attr("name").contains("password",true) && !it.attr("name").endsWith("[_destroy]") && (it.tagName()=="input" && it.attr("type").equals("hidden",true) || it.hasAttr("readonly"))}.groupBy({it.attr("name")},{it.`val`()})
             if(method=="post" && (hidden["authenticity_token"]?.size!=1 || hidden["authenticity_token"]!!.single().isBlank()) || (hidden["_method"]?.size ?: 0)>1)continue
             if(hidden["_method"]?.singleOrNull().orEmpty() !in setOf("","put","patch","delete"))continue
+            if(user.isEmpty() && method=="post" && hidden["_method"]?.singleOrNull().orEmpty().isNotEmpty())continue
+            if(user.isEmpty() && method=="post" && guestComment(source,action) && (identity!=null || controls.none{it.attr("name")=="comment[name]"} || controls.none{it.attr("name")=="comment[email]"}))continue
             fun label(el:Element)=form.select("label[for]").firstOrNull{it.controlsTrusted() && el.id().isNotEmpty() && it.attr("for")==el.id()}?.text()?.takeIf{it.isNotBlank()} ?: el.attr("aria-label").ifBlank{el.attr("name").split('[',']').filter{it.isNotEmpty() && !it.all(Char::isDigit)}.lastOrNull().orEmpty().replace('_',' ').replaceFirstChar{it.uppercase()}}
             val fields=controls.filter{it.attr("name").contains("password",true) || it.attr("name").endsWith("[_destroy]") || !it.hasAttr("readonly") && (it.tagName()!="input" || it.attr("type").lowercase() !in setOf("hidden","submit","button","reset","image"))}.groupBy{it.attr("name")}.mapNotNull{(name,list)->
                 val el=list.first();val type=el.attr("type").lowercase();val nameLabel=label(el)
@@ -94,7 +131,7 @@ internal object NativeTools {
             val action=route(resolved(source,link.attr("href")),user) ?: continue
             val f=ToolForm("link|$action|$method",source,action,"post",link.text(),emptyList(),mapOf("authenticity_token" to listOf(meta))+if(method=="post")emptyMap() else mapOf("_method" to listOf(method)),listOf(ToolSubmit("","",link.text())),emptyMap());forms+=f.copy(checkpoint=values(f))
         }
-        val links=main.select("a[href]").filter{it.trusted() && !it.hasAttr("data-method")}.mapNotNull{link->route(resolved(source,link.attr("href")),user)?.let{link.text().trim() to it}}.filter{it.first.isNotEmpty()}.distinct().take(2000)
+        val links=main.select("a[href]").filter{!it.hasAttr("data-method") && (it.trusted() || helpPage(source) && it.parents().none{p->p.tagName() in setOf("form","textarea","script","style","template")} && navigation(resolved(source,it.attr("href")),user)!=null)}.mapNotNull{link->(if(helpPage(source))navigation(resolved(source,link.attr("href")),user) else route(resolved(source,link.attr("href")),user))?.let{link.text().trim() to it}}.filter{it.first.isNotEmpty()}.distinct().take(2000)
         val notices=doc.select(".flash.notice,.flash.error,#main .error,#main .notice:not(.required)").filter{it.trusted()}.map{it.text()}.filter{it.isNotBlank()}.distinct()
         val copy=main.clone();copy.select("form,script,style,template,.actions,.navigation,h2,.landmark").remove()
         val body=copy.wholeText().replace(Regex("\\n[ \\t]*\\n(?:[ \\t]*\\n)+"),"\n\n").trim().take(1024*1024)
@@ -105,7 +142,7 @@ internal object NativeTools {
     fun dirty(page:ToolPage?,draft:Map<String,Map<String,List<String>>>,uploads:Map<String,Map<String,ToolUpload>>):Boolean = page?.inProgress==true || uploads.values.any{it.isNotEmpty()} || page?.forms?.any{form->form.fields.any{(draft[form.key]?.get(it.name) ?: it.values)!=it.values}}==true
     fun memoryCost(page:ToolPage,draft:Map<String,Map<String,List<String>>>,uploads:Map<String,Map<String,ToolUpload>>):Long {
         val strings=page.text.length.toLong()+page.previewHtml.length+page.previewCss.length+page.forms.sumOf{form->form.fields.sumOf{it.values.sumOf{v->v.length.toLong()}}+form.fixed.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.checkpoint.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.sections.sumOf{it.html.length.toLong()}}+draft.values.sumOf{fields->fields.values.sumOf{it.sumOf{v->v.length.toLong()}}}
-        return strings*2+uploads.values.sumOf{files->files.values.sumOf{it.bytes.size.toLong()}}
+        return strings*2+uploads.values.sumOf{files->files.values.sumOf{it.bytes.size.toLong()}}+(page.download?.bytes?.size ?: 0)
     }
     fun prepare(original:ToolForm,freshPage:ToolPage,draft:Map<String,List<String>>,button:ToolSubmit):List<Pair<String,String>> {
         require(button in original.submits){"This action is no longer available."}

@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable fun HomeScreen(vm:ClientState) {
+    var helpExpanded by rememberSaveable{mutableStateOf(false)}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("Home",style=MaterialTheme.typography.headlineMedium)}
         item {Text("${vm.libraryEntries.size} recent works · ${vm.libraryEntries.count{it.offline}} offline · ${vm.libraryEntries.count{it.favorite}} favorites")}
@@ -205,6 +206,8 @@ class MainActivity : ComponentActivity() {
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
         if(vm.libraryEntries.isEmpty())item{Text("Your recent reads will appear here.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
+        item {HorizontalDivider();MenuRow("AO3 help",onClick={helpExpanded=!helpExpanded},trailing={Text(if(helpExpanded)"−" else "+")})}
+        if(helpExpanded)item {Column {listOf("Help and FAQs" to "/archive_faqs","News" to "/admin_posts","News feed" to "/admin_posts.rss","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new").forEach{(title,path)->MenuRow(title,onClick={vm.showTools(path)})}}}
         item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){Text("Browse AO3 website")}}
     }
 }

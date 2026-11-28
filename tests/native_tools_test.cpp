@@ -3,6 +3,7 @@
 #include "formattedwork.h"
 #include <QtTest>
 #include <QFile>
+#include <QClipboard>
 class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
@@ -11,7 +12,24 @@ private slots:
   const QString original="<p>A <strong>bold &amp; safe</strong> word</p><ol><li>First</li><li>Second</li></ol>";AuthoringEditor editor(original,"work[chapter_attributes][content]");QString draft=original;editor.changed=[&](const QString &s){draft=s;};QCOMPARE(editor.mode->currentIndex(),0);QCOMPARE(draft,original);
   editor.mode->setCurrentIndex(1);QCOMPARE(editor.source->toPlainText(),original);editor.mode->setCurrentIndex(0);QCOMPARE(draft,original);
   auto cursor=editor.visual->textCursor();cursor.setPosition(0);cursor.setPosition(1,QTextCursor::KeepAnchor);editor.visual->setTextCursor(cursor);for(auto *b:editor.findChildren<QPushButton *>())if(b->text()=="Italic")b->click();QVERIFY(draft.contains("<em>A</em>"));QVERIFY(draft.contains("<strong>bold &amp; safe</strong>"));QVERIFY(draft.contains("<ol>"));QVERIFY(draft.contains("<li>First</li>"));QVERIFY(!draft.contains("style="));if(qEnvironmentVariableIsSet("AO3_CAPTURE_TOOLS")){editor.resize(760,460);editor.show();QTest::qWait(30);editor.grab().save("/tmp/ao3-rich-desktop.png");}editor.visual->undo();QCOMPARE(editor.visual->toPlainText().left(1),QString("A"));
-  const QString complex="<table><tr><td>Keep</td></tr></table>";AuthoringEditor custom(complex,"work[summary]");QCOMPARE(custom.mode->currentIndex(),1);QCOMPARE(custom.source->toPlainText(),complex);QVERIFY(!Authoring::supported("<p style='color:red'>Keep</p>"));QVERIFY(!Authoring::supported("<ul><li>A<ul><li>B</li></ul></li></ul>"));
+  const QString complex="<table><tr><td>Keep</td></tr></table>";AuthoringEditor custom(complex,"work[summary]");QCOMPARE(custom.mode->currentIndex(),1);QCOMPARE(custom.source->toPlainText(),complex);QVERIFY(!Authoring::supported("<p style='color:red'>Keep</p>"));QVERIFY(Authoring::supported("<ul><li>A<ul><li>B</li></ul></li></ul>"));
+ }
+ void extendedVisualFormattingRoundTripsWithoutFetchingImages(){
+  QFile f(QString(AO3_FIXTURE_DIR)+"/authoring-extended.html");QVERIFY(f.open(QIODevice::ReadOnly));const auto original=QString::fromUtf8(f.readAll());QVERIFY(Authoring::supported(original));AuthoringEditor editor(original,"chapter[content]");QCOMPARE(editor.mode->currentIndex(),0);
+  const auto html=Authoring::html(editor.visual->document());
+  QVERIFY(html.contains("<blockquote>"));QVERIFY(html.contains("align=\"center\""));QVERIFY(html.contains("dir=\"rtl\""));QVERIFY(html.contains("<hr>"));QVERIFY(html.contains("alt=\"A &amp; B\""));QVERIFY(html.contains("width=\"320\""));QVERIFY(html.contains("<ul><li>Outer<ul><li>Inner</li></ul></li><li>Last</li></ul>"));QVERIFY(html.contains("<sub>2</sub>"));QVERIFY(html.contains("<sup>2</sup>"));
+  Authoring::Document copy;copy.setHtml(html);QCOMPARE(Authoring::html(&copy),html);
+  QVERIFY(!Authoring::supported("<img src='file:///etc/passwd'>"));QVERIFY(!Authoring::supported("<img src='https://example.org/a' onerror='alert(1)'>"));
+  if(qEnvironmentVariableIsSet("AO3_CAPTURE_TOOLS")){editor.resize(760,560);editor.show();QTest::qWait(40);editor.grab().save("/tmp/ao3-rich-extended-desktop.png");}
+ }
+ void formattedClipboardPasteKeepsSupportedMarkupAndUndo(){
+  AuthoringEditor editor("<p>Before</p>","chapter[content]");QString draft;editor.changed=[&](const QString &v){draft=v;};auto *mime=new QMimeData;mime->setHtml("<p style='text-align:center'><b>Bold</b> <img src='https://example.org/p.png' alt='Picture'></p>");mime->setText("Bold Picture");QApplication::clipboard()->setMimeData(mime);editor.visual->moveCursor(QTextCursor::End);editor.visual->paste();QVERIFY(draft.contains("<strong>Bold</strong>"));QVERIFY(draft.contains("align=\"center\""));QVERIFY(draft.contains("alt=\"Picture\""));editor.visual->undo();QCOMPARE(editor.visual->toPlainText(),QString("Before"));
+  auto *table=new QMimeData;table->setHtml("<table><tr><td>A</td><td>B</td></tr></table>");table->setText("A B");QApplication::clipboard()->setMimeData(table);editor.visual->paste();QVERIFY(!draft.contains("<table"));QVERIFY(editor.visual->toPlainText().contains("A B"));
+ }
+ void publicHelpFormsAreScopedAndUseFreshTokens(){
+  const auto html=fixture("contact");const auto p=NativeTools::parse(html,"/support",{});QVERIFY(p.error.isEmpty());QCOMPARE(p.forms.size(),1);QCOMPARE(p.forms.first().action,QString("/feedbacks"));QVERIFY(p.links.contains(qMakePair(QString("posting help"),QString("/archive_faqs/posting-and-editing"))));
+  QString error;const auto fields=NativeTools::prepare(p.forms.first(),NativeTools::parse(QString(html).replace("contact-token","fresh-token"),"/support",{}),{{"feedback[comment]",{"Local test only"}}},p.forms.first().submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(fields.value("authenticity_token"),QStringList{"fresh-token"});
+  const auto forged=QString(html).replace("<input type=\"hidden\" name=\"feedback[referer]\"", "<input type='hidden' name='_method' value='delete'><input type=\"hidden\" name=\"feedback[referer]\"");QVERIFY(NativeTools::parse(forged,"/support",{}).forms.isEmpty());QVERIFY(!NativeTools::guestContact("/works/new","/feedbacks"));QVERIFY(!NativeTools::guestContact("/support","/works"));QVERIFY(!NativeTools::guestContact("/support","/feedbacks?_method=delete"));
  }
  void visualEditorKeyboardFormattingKeepsTheSelection(){
   AuthoringEditor editor("<p>Keyboard</p>","chapter[content]");QString draft;editor.changed=[&](const QString &s){draft=s;};editor.resize(700,400);editor.show();editor.activateWindow();editor.visual->setFocus();QTest::qWait(40);auto cursor=editor.visual->textCursor();cursor.select(QTextCursor::Document);editor.visual->setTextCursor(cursor);QTest::keyClick(editor.visual,Qt::Key_B,Qt::ControlModifier);QTRY_VERIFY(draft.contains("<strong>Keyboard</strong>"));
@@ -35,6 +53,19 @@ private slots:
   QString error;auto file=NativeTools::upload("pseud[icon]","bad\r\nname.png",QByteArray::fromHex("89504e470d0a1a0a"),error);QVERIFY(error.isEmpty());QVERIFY(!file.filename.contains('\r'));NativeTools::upload("pseud[icon]","file.exe","MZbad",error);QVERIFY(!error.isEmpty());
   QVERIFY(NativeTools::route("https://archiveofourown.org@evil.example/works/new","Writer").isEmpty());QVERIFY(NativeTools::route("/users/Other/change_password","Writer").isEmpty());QVERIFY(NativeTools::parse(fixture("account"),"/users/Writer/change_password","Other").forms.isEmpty());QVERIFY(!NativeTools::fieldAllowed("user[admin]"));
  }
+ void privateExportMetadataIsBoundedAndKeepsBytes(){
+  QString error;const QByteArray bytes("Name,Words\nExample,123\n");const auto file=NativeTools::download("/users/Writer/stats.csv","text/csv","attachment; filename*=UTF-8''..%2Freport%2Btest.csv",bytes,error);QVERIFY(error.isEmpty());QCOMPARE(file.filename,QString("report_test.csv"));QCOMPARE(file.bytes,bytes);QCOMPARE(file.mime,QString("text/csv"));
+  QVERIFY(!NativeTools::route("/users/Writer/signups.xls","Writer").isEmpty());QVERIFY(NativeTools::route("/users/Other/signups.xls","Writer").isEmpty());NativeTools::download("/collections/Event/signups.xls","text/html","",QByteArray("<html>Maintenance</html>"),error);QVERIFY(!error.isEmpty());
+  ToolPage page;page.download=file;QVERIFY(NativeTools::memoryCost(page,{}, {})>=bytes.size());
+ }
+ void nativeNewsCommentsRequireTheOfferedGuestOrAccountForm(){
+  const auto html=fixture("news-comment");const auto page=NativeTools::parse(html,"/admin_posts/42",{});QCOMPARE(page.forms.size(),1);QString error;const auto fields=NativeTools::prepare(page.forms.first(),NativeTools::parse(QString(html).replace("comment-token","fresh-comment-token"),page.source,{}),{{"comment[name]",{"Guest"}},{"comment[email]",{"guest@example.org"}},{"comment[comment_content]",{"Local fixture only"}}},page.forms.first().submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(fields.value("comment[commentable_type]"),QStringList{"AdminPost"});
+  const auto signedIn=QString(html).replace("href=\"/users/login\"", "href=\"/users/logout\"");QVERIFY(NativeTools::parse(signedIn,page.source,{}).forms.isEmpty());
+ }
+ void nativeNewsFeedsAndContextHelpAreReadable(){
+  QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-news.rss");QVERIFY(f.open(QIODevice::ReadOnly));const auto page=NativeTools::parse(QString::fromUtf8(f.readAll()),"/admin_posts.rss",{});QVERIFY(page.error.isEmpty());QVERIFY(page.feed);QCOMPARE(page.title,QString("AO3 News"));QCOMPARE(page.links.size(),1);QCOMPARE(page.links.first().second,QString("/admin_posts/42"));QVERIFY(page.text.contains("News & notes"));
+  const auto help=NativeTools::parse("<a href='/users/login'>Log in</a><div id='main'><h4>Work languages</h4><p><a href='/support'>Contact Support</a></p></div>","/help/works_languages",{});QVERIFY(help.error.isEmpty());QCOMPARE(help.title,QString("Work languages"));QVERIFY(help.links.contains(qMakePair(QString("Contact Support"),QString("/support"))));
+ }
  void feedsAndOptInMediaRemainPassive(){
   QFile file(QString(AO3_FIXTURE_DIR)+"/native-tools-feed.atom");QVERIFY(file.open(QIODevice::ReadOnly));const auto feed=NativeTools::parse(QString::fromUtf8(file.readAll()),"/tags/Friends/feed.atom","Writer");QVERIFY(feed.error.isEmpty());QVERIFY(feed.feed);QCOMPARE(feed.links.size(),1);QCOMPARE(feed.links.first().second,QString("/works/42"));QVERIFY(feed.text.contains("Summary & notes"));
   const auto html=staticReadingHtml("<p>img-src data:;</p><audio src='https://media.example/a.mp3' autoplay></audio><video><source src='https://media.example/v.mp4'></video><iframe src='https://player.example/embed'></iframe><script>bad()</script>");QVERIFY(html.contains("<audio"));QVERIFY(!html.contains("autoplay"));QVERIFY(!html.contains("<iframe"));QVERIFY(html.contains("Open embedded player"));QVERIFY(readingEmbedTargets(html).contains(QUrl("https://player.example/embed")));QVERIFY(readingEmbedTargets("<a data-ao3-embed='1' href='https://archiveofourown.org/users/Writer'>Not a player</a>").isEmpty());
@@ -45,6 +76,12 @@ private slots:
   const auto html=fixture("sections");const auto original=NativeTools::parse(html,"/skins/7/edit","Writer").forms.first();QCOMPARE(original.sections.size(),1);QString error;const auto added=NativeTools::addSection(original,original.sections.first().key,"Writer",error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(added.fields.size(),3);QCOMPARE(added.addedSections,1);QCOMPARE(added.checkpoint,original.checkpoint);QString child,remove;for(const auto &field:added.fields){if(field.name.endsWith("[parent_skin_title]"))child=field.name;if(field.name.endsWith("[_destroy]")){remove=field.name;QCOMPARE(field.type,QString("check"));}}
   const auto values=NativeTools::prepare(added,NativeTools::parse(QString(html).replace("skin+token","fresh+token"),"/skins/7/edit","Writer"),{{child,{"Parent"}},{remove,{"1"}}},added.submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(values.value(child),QStringList{"Parent"});QCOMPARE(values.value(remove),QStringList{"1"});
   auto hostile=html;hostile.replace("; return false;","; execute_unknown(); return false;");QVERIFY(NativeTools::parse(hostile,"/skins/7/edit","Writer").forms.first().sections.isEmpty());
+ }
+ void collectionRoleAndAssignmentControlsRemainServerAuthoritative(){
+  const auto html=fixture("role-management");const auto page=NativeTools::parse(html,"/collections/Event/participants","Writer");QCOMPARE(page.forms.size(),2);QString error;
+  const auto role=NativeTools::prepare(page.forms.first(),NativeTools::parse(QString(html).replace("role-token","fresh-role-token"),page.source,"Writer"),{{"collection_participant[participant_role]",{"Moderator"}}},page.forms.first().submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(role.value("_method"),QStringList{"patch"});QCOMPARE(role.value("collection_participant[participant_role]"),QStringList{"Moderator"});
+  NativeTools::prepare(page.forms.first(),page,{{"collection_participant[participant_role]",{"Owner"}}},page.forms.first().submits.first(),error);QVERIFY(!error.isEmpty());
+  error.clear();const auto bulk=NativeTools::prepare(page.forms.last(),page,{{"approve_7",{"1"}},{"default_8",{"1"}}},page.forms.last().submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(bulk.value("approve_7"),QStringList{"1"});QVERIFY(page.links.contains(qMakePair(QString("Purge assignments"),QString("/collections/Event/assignments/confirm_purge"))));QVERIFY(NativeTools::parse(html,page.source,{}).forms.isEmpty());
  }
  void challengeNoScriptControlsAndGuestBrowsing(){
   const auto p=NativeTools::parse(fixture("challenge"),"/collections/Event/signups/new","Writer");QCOMPARE(p.forms.size(),2);QCOMPARE(p.forms.first().method,QString("get"));QVERIFY(p.forms.last().fields[1].name.contains("[requests_attributes][0]"));QCOMPARE(p.forms.last().fields.last().type,QString("choice"));QCOMPARE(NativeTools::parse(fixture("challenge"),"/collections/Event/signups/new",{}).forms.size(),1);

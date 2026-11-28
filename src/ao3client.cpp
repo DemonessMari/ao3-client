@@ -291,7 +291,19 @@ void AO3Client::fetchToolsPage(const QString &path)
     const auto auth=m_authGeneration,revision=++m_toolsRevision;auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route)));
     const auto body=collectToolsBody(reply);
     connect(reply,&QNetworkReply::finished,this,[this,reply,user,auth,revision,body]{reply->deleteLater();if(auth!=m_authGeneration || revision!=m_toolsRevision)return;
-        ToolPage page;page.user=user;page.source=NativeTools::route(reply->url().toString(),user);const auto html=finishToolsBody(reply,body);if(body->large)page.error="AO3 page exceeds the 8 MB tools limit.";else if(ao3RequestFailed(reply))page.error=ao3NetworkError(reply);else page=NativeTools::parse(html,page.source,user);emit toolsPageFetched(page);
+        ToolPage page;page.user=user;page.source=NativeTools::route(reply->url().toString(),user);const auto html=finishToolsBody(reply,body);
+        if(body->large)page.error="AO3 page exceeds the 8 MB tools limit.";else if(ao3RequestFailed(reply))page.error=ao3NetworkError(reply);
+        else {page.download=NativeTools::download(page.source,reply->header(QNetworkRequest::ContentTypeHeader).toString(),QString::fromLatin1(reply->rawHeader("Content-Disposition")),body->bytes,page.error);if(!page.download.filename.isEmpty()){page.title=page.download.filename;verifyToolDownload(page,auth,revision);return;}if(page.error.isEmpty())page=NativeTools::parse(html,page.source,user);}
+        emit toolsPageFetched(page);
+    });
+}
+void AO3Client::verifyToolDownload(ToolPage page,quint64 auth,quint64 revision)
+{
+    if(page.user.isEmpty()){page.download={};page.error="Sign in before downloading this export.";emit toolsPageFetched(page);return;}
+    auto *probe=m_manager->get(makeRequest(QUrl("https://archiveofourown.org/")));const auto body=collectToolsBody(probe);
+    connect(probe,&QNetworkReply::finished,this,[this,probe,body,page,auth,revision]()mutable{probe->deleteLater();if(auth!=m_authGeneration || revision!=m_toolsRevision)return;const auto html=finishToolsBody(probe,body);
+        if(body->large || ao3RequestFailed(probe) || !siteIdentityMatches(html,page.user)){page.download={};page.error="Could not verify the account for this export. Check native sign-in.";}
+        emit toolsPageFetched(page);
     });
 }
 void AO3Client::submitTools(const ToolForm &form,const QMap<QString,QStringList> &draft,const ToolSubmit &button,const QVector<ToolUpload> &uploads)
@@ -299,7 +311,7 @@ void AO3Client::submitTools(const ToolForm &form,const QMap<QString,QStringList>
     const auto user=m_loginManager->isLoggedIn()?m_loginManager->username():QString();
     auto fail=[this,user,form](const QString &error){ToolPage page;page.source=form.source;page.user=user;page.error=error;emit toolsPageFetched(page);};
     if(m_toolsSending){fail("Another request is still being sent.");return;}
-    if(NativeTools::route(form.source,user).isEmpty() || NativeTools::route(form.action,user).isEmpty() || (form.method=="post" && user.isEmpty())){fail("Sign-in changed. Reload this page.");return;}
+    if(NativeTools::route(form.source,user).isEmpty() || NativeTools::route(form.action,user).isEmpty() || (form.method=="post" && user.isEmpty() && !NativeTools::guestSubmission(form.source,form.action))){fail("Sign-in changed. Reload this page.");return;}
     qint64 size=0;for(const auto &upload:uploads){bool offered=false;for(const auto &field:form.fields)if(field.name==upload.name && field.type=="file")offered=true;QString error;NativeTools::upload(upload.name,upload.filename,upload.bytes,error);size+=upload.bytes.size();if(!offered || !error.isEmpty() || size>8*1024*1024){fail(error.isEmpty()?"An upload is no longer available.":error);return;}}
     if(form.method=="get") {
         ToolPage page;page.forms<<form;QString error;const auto fields=NativeTools::prepare(form,page,draft,button,error);if(!error.isEmpty()){fail(error);return;}
@@ -345,7 +357,7 @@ void AO3Client::submitTools(const ToolForm &form,const QMap<QString,QStringList>
             const auto status=posted->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const auto html=finishToolsBody(posted,postedBody);
             if(postedBody->large || (ao3RequestFailed(posted) && status!=422)){page.error="Could not confirm the change. Reload this page before trying again.";page.uncertain=true;}
-            else {page=NativeTools::parse(html,NativeTools::route(posted->url().toString(),user),user);if(!*redirected)page=NativeTools::continued(page,form,form.action);if(!page.error.isEmpty()){page.error="The request was sent. Check native sign-in and reload to confirm the result.";page.uncertain=true;}}
+            else {page.source=NativeTools::route(posted->url().toString(),user);page.download=NativeTools::download(page.source,posted->header(QNetworkRequest::ContentTypeHeader).toString(),QString::fromLatin1(posted->rawHeader("Content-Disposition")),postedBody->bytes,page.error);if(!page.download.filename.isEmpty()){page.title=page.download.filename;verifyToolDownload(page,auth,revision);return;}if(!page.error.isEmpty()){page.uncertain=true;emit toolsPageFetched(page);return;}page=NativeTools::parse(html,page.source,user);if(!*redirected)page=NativeTools::continued(page,form,form.action);if(!page.error.isEmpty()){page.error="The request was sent. Check native sign-in and reload to confirm the result.";page.uncertain=true;}}
             emit toolsPageFetched(page);
             if(QRegularExpression("/(?:changed_password|changed_username|changed_email|confirm_change_email)$").match(QUrl(form.action).path()).hasMatch())checkSession();
         });

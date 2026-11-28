@@ -1,5 +1,13 @@
 # Verification
 
+## 3.2.0-rc.30
+
+2026-11-29: native authoring adds quotes, rules, alignment, direction, image placeholders and metadata, nested lists, subscript/superscript and supported formatted paste. Help, contextual documentation, policies, news/RSS and public contact/report forms have native navigation. Native news comments and account-verified spreadsheet export saving are added. A Back navigation race now discards stale native-tools results.
+
+The implementation was audited against otwcode/otwarchive commit 452391b648f2fb06b55c36133812449747634504, including TinyMCE configuration, public contact controllers/views, challenge participant/assignment/matching views and news RSS. New fixtures and controlled-network tests cover fresh public-form tokens, guest permissions, validation/redirects, role choices, export identity, byte preservation and formatting round trips. No production messages, reports or account changes are submitted by these tests.
+
+Combined release verification is in progress. Physical-device acceptance, production account writes and extended reading sessions remain pending. Browser verification and external provider authentication remain website workflows; staff/admin tools are outside scope.
+
 ## 3.2.0-rc.29
 
 2026-11-28: mobile profile pictures use circular clipping and center cropping independently of skin corner shapes. Language and translation fields have labels above their borders. Desktop editable selectors leave their internal text editor unframed and inherit the outer selector's font and palette; filter fields have a 32 px minimum height. The offline/suggestions note is removed.

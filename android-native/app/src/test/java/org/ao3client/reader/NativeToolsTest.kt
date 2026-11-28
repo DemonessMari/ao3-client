@@ -5,6 +5,25 @@ import org.junit.Test
 
 class NativeToolsTest {
     private fun fixture(name:String)=javaClass.classLoader!!.getResource("native-tools-$name.html")!!.readText()
+    @Test fun publicContactFormsAreScopedAndRefreshTokens(){
+        val html=fixture("contact");val page=NativeTools.parse(html,"/support","");assertEquals(1,page.forms.size);val form=page.forms.single();assertEquals("/feedbacks",form.action);assertTrue("posting help" to "/archive_faqs/posting-and-editing" in page.links)
+        val fields=NativeTools.prepare(form,NativeTools.parse(html.replace("contact-token","fresh-token"),"/support",""),mapOf("feedback[comment]" to listOf("Local test only")),form.submits.first());assertTrue("authenticity_token" to "fresh-token" in fields)
+        assertTrue(NativeTools.parse(html.replace("<input type=\"hidden\" name=\"feedback[referer]\"","<input type='hidden' name='_method' value='delete'><input type=\"hidden\" name=\"feedback[referer]\""),"/support","").forms.isEmpty());assertFalse(NativeTools.guestContact("/works/new","/feedbacks"));assertFalse(NativeTools.guestContact("/support","/works"));assertFalse(NativeTools.guestContact("/support","/feedbacks?_method=delete"))
+    }
+    @Test fun collectionRolesAndAssignmentsUseOnlyCurrentServerChoices(){
+        val html=fixture("role-management");val page=NativeTools.parse(html,"/collections/Event/participants","Writer");assertEquals(2,page.forms.size)
+        val form=page.forms.first();val fields=NativeTools.prepare(form,NativeTools.parse(html.replace("role-token","fresh-role-token"),page.source,"Writer"),mapOf("collection_participant[participant_role]" to listOf("Moderator")),form.submits.first());assertTrue("_method" to "patch" in fields);assertTrue("collection_participant[participant_role]" to "Moderator" in fields)
+        assertTrue(runCatching{NativeTools.prepare(form,page,mapOf("collection_participant[participant_role]" to listOf("Owner")),form.submits.first())}.isFailure)
+        val bulk=page.forms.last();val sent=NativeTools.prepare(bulk,page,mapOf("approve_7" to listOf("1"),"default_8" to listOf("1")),bulk.submits.first());assertTrue("approve_7" to "1" in sent);assertTrue("Purge assignments" to "/collections/Event/assignments/confirm_purge" in page.links);assertTrue(NativeTools.parse(html,page.source,"").forms.isEmpty())
+    }
+    @Test fun newsFeedsAndContextHelpHaveNativeNavigation(){
+        val feed=NativeTools.parse(javaClass.classLoader!!.getResource("native-tools-news.rss")!!.readText(),"/admin_posts.rss","");assertTrue(feed.feed);assertEquals("AO3 News",feed.title);assertEquals(listOf("A news post" to "/admin_posts/42"),feed.links);assertTrue(feed.text.contains("News & notes"))
+        val help=NativeTools.parse("<a href='/users/login'>Log in</a><div id='main'><h4>Work languages</h4><p><a href='/support'>Contact Support</a></p></div>","/help/works_languages","");assertEquals("Work languages",help.title);assertTrue("Contact Support" to "/support" in help.links)
+    }
+    @Test fun newsCommentsUseOnlyTheOfferedGuestOrAccountForm(){
+        val html=fixture("news-comment");val page=NativeTools.parse(html,"/admin_posts/42","");assertEquals(1,page.forms.size);val form=page.forms.single();val sent=NativeTools.prepare(form,NativeTools.parse(html.replace("comment-token","fresh-comment-token"),page.source,""),mapOf("comment[name]" to listOf("Guest"),"comment[email]" to listOf("guest@example.org"),"comment[comment_content]" to listOf("Local fixture only")),form.submits.first());assertTrue("comment[commentable_type]" to "AdminPost" in sent)
+        val signedIn=html.replace("href=\"/users/login\"","href=\"/users/Writer\">Writer</a><a href=\"/users/logout\"");assertTrue(NativeTools.parse(signedIn,page.source,"").forms.isEmpty())
+    }
     @Test fun workPostingUsesTheChosenButtonAndNeverParsesStoryForms() {
         val html=fixture("work");val page=NativeTools.parse(html,"/works/new","Writer");assertEquals(1,page.forms.size)
         val form=page.forms.single();assertEquals(3,form.submits.size);assertEquals(5,form.fields.size)

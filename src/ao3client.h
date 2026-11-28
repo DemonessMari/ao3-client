@@ -29,6 +29,7 @@ public:
 
     void search(const QString &query, int page = 1, const SearchFilters &filters = {});
     void fetchSearchOptions();
+    void discardToolsRequest(){++m_toolsRevision;}
     void fetchToolsPage(const QString &path);
     void submitTools(const ToolForm &form,const QMap<QString,QStringList> &draft,const ToolSubmit &button,const QVector<ToolUpload> &uploads={});
     void fetchAccountForm(const QString &kind,const QString &id={});
@@ -106,6 +107,7 @@ signals:
     void authorWorksFetched(const QString &username, bool bookmarks, const SearchResult &result);
 
 private:
+    void verifyToolDownload(ToolPage page,quint64 auth,quint64 revision);
     void loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects);
     quint64 m_avatarRevision=0;
     quint64 m_toolsRevision=0;

@@ -47,11 +47,12 @@
 
 class FixtureReply : public QNetworkReply {
 public:
-    FixtureReply(const QNetworkRequest &request, const QByteArray &data, QObject *parent, bool fail = false, int status = 200)
+    FixtureReply(const QNetworkRequest &request, const QByteArray &data, QObject *parent, bool fail = false, int status = 200, const QMap<QByteArray,QByteArray> &headers={})
         : QNetworkReply(parent), data(data) {
         setRequest(request); setUrl(request.url());
         if (fail) setError(QNetworkReply::TimeoutError, QStringLiteral("Fixture timeout"));
         setAttribute(QNetworkRequest::HttpStatusCodeAttribute, status);
+        for(auto i=headers.cbegin();i!=headers.cend();++i)setRawHeader(i.key(),i.value());
         open(QIODevice::ReadOnly);
         QTimer::singleShot(0, this, [this] { setFinished(true); emit readyRead(); emit finished(); });
     }
@@ -74,6 +75,7 @@ public:
     QList<QByteArray> bodies;
     QByteArray page;
     QList<QByteArray> pages;
+    QList<QMap<QByteArray,QByteArray>> responseHeaders;
     bool fail = false;
     int status = 200;
 protected:
@@ -81,7 +83,7 @@ protected:
         requests.append(request.url());
         operations.append(operation);
         bodies.append(body ? body->readAll() : QByteArray());
-        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail, status);
+        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail, status,responseHeaders.isEmpty()?QMap<QByteArray,QByteArray>():responseHeaders.takeFirst());
     }
 };
 
@@ -99,6 +101,14 @@ class FunctionalTest : public QObject {
         return network;
     }
 private slots:
+    void nativeExportsVerifyTheAccountBeforeOfferingSave(){
+        MainWindow window;auto *network=installNetwork(window);QTest::qWait(30);window.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->requests.clear();
+        const QByteArray csv("Name,Words\nExample,123\n");const QByteArray home("<nav id='greeting'><a href='/users/Writer'>Writer</a><a href='/users/logout'>Out</a></nav><div id='main'><h2>Home</h2></div>");
+        network->pages={csv,home};network->responseHeaders={{{"Content-Type","text/csv"},{"Content-Disposition","attachment; filename=report.csv"}},{{"Content-Type","text/html"}}};QSignalSpy finished(window.m_client,&AO3Client::toolsPageFetched);window.showNativeTools("/users/Writer/stats.csv");QTRY_COMPARE(finished.size(),1);QCOMPARE(window.m_tools.download.bytes,csv);QCOMPARE(network->requests.size(),2);QCOMPARE(network->requests.last().path(),QString("/"));
+        bool save=false;for(auto *button:window.m_toolsWidget->findChildren<QPushButton *>())save |= button->text()=="Save export";QVERIFY(save);
+        network->pages={csv,QByteArray(home).replace("Writer","Other")};network->responseHeaders={{{"Content-Type","text/csv"}},{{"Content-Type","text/html"}}};finished.clear();window.showNativeTools("/users/Writer/stats.csv",true);QTRY_COMPARE(finished.size(),1);const auto failed=qvariant_cast<ToolPage>(finished.first().first());QVERIFY(!failed.error.isEmpty());QVERIFY(failed.download.bytes.isEmpty());
+        finished.clear();network->page=home;window.m_client->fetchToolsPage("/content");window.m_client->discardToolsRequest();QTest::qWait(30);QVERIFY(finished.isEmpty());
+    }
     void nativeToolsBindAuthoringDraftsAndSubmitOnlyTheSelectedAction() {
         QFile file(QStringLiteral(AO3_FIXTURE_DIR "/native-tools-work.html"));QVERIFY(file.open(QIODevice::ReadOnly));const auto html=QString::fromUtf8(file.readAll());
         MainWindow window;auto *network=installNetwork(window);QTest::qWait(30);window.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->page=html.toUtf8();window.showNativeTools("/works/new");QTRY_COMPARE(window.m_tools.forms.size(),1);

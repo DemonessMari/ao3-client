@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ArchiveNetworkTest {
-    private class Reply(url:URL,val code:Int,val html:String,val location:String?=null):HttpURLConnection(url) {
+    private class Reply(url:URL,val code:Int,val html:String,val location:String?=null,val headers:Map<String,String> = emptyMap()):HttpURLConnection(url) {
         val written=java.io.ByteArrayOutputStream()
         override fun getOutputStream()=written
         var closed=false
@@ -18,7 +18,20 @@ class ArchiveNetworkTest {
         override fun getInputStream()=ByteArrayInputStream(html.toByteArray())
         override fun getErrorStream()=ByteArrayInputStream(html.toByteArray())
         override fun getHeaderFields():Map<String,List<String>> = emptyMap()
-        override fun getHeaderField(name:String)=if(name=="Location")location else null
+        override fun getHeaderField(name:String)=if(name=="Location")location else headers[name]
+    }
+    @Test fun privateExportsAreByteExactAndRequireAMatchingAccount(){
+        val csv="Name,Words\nExample,123\n";val calls=mutableListOf<Reply>()
+        val home="<nav id='greeting'><a href='/users/Writer'>Writer</a><a href='/users/logout'>Out</a></nav><div id='main'><h2>Home</h2></div>"
+        fun client(user:String)=Archive(MemoryPreferences(),connectionFactory={url->if(url.path=="/")Reply(url,200,home.replace("Writer",user)) else Reply(url,200,csv,headers=mapOf("Content-Type" to "text/csv","Content-Disposition" to "attachment; filename*=UTF-8''..%2Freport%2Btest.csv")).also{calls+=it}})
+        val page=client("Writer").toolsPage("/users/Writer/stats.csv","Writer");assertArrayEquals(csv.toByteArray(),page.download!!.bytes);assertEquals("report_test.csv",page.download!!.filename);assertTrue(page.forms.isEmpty());assertTrue(runCatching{client("Other").toolsPage("/users/Writer/stats.csv","Writer")}.isFailure)
+        assertTrue(runCatching{NativeTools.download("/collections/Event/signups.xls","text/html","","<html>Maintenance</html>".toByteArray())}.isFailure)
+    }
+    @Test fun guestContactSubmitsOnceAndShowsTheHomeConfirmation(){
+        val html=javaClass.classLoader!!.getResource("native-tools-contact.html")!!.readText();val form=NativeTools.parse(html,"/support","").forms.single();val calls=mutableListOf<Reply>()
+        val client=Archive(MemoryPreferences(),connectionFactory={url->val r=when(calls.size){0->Reply(url,200,html.replace("contact-token","fresh-token"));1->Reply(url,302,"","/");else->Reply(url,200,"<html><nav id='greeting'><a href='/users/login'>Log in</a></nav><div class='flash notice'>Report received</div><div id='main'><h2>AO3</h2></div></html>")};calls+=r;r})
+        val page=client.submitTools(form,mapOf("feedback[comment]" to listOf("Local fixture only")),form.submits.first(),emptyList(),"")
+        assertEquals(listOf("GET","POST","GET"),calls.map{it.requestMethod});assertEquals("/",page.source);assertTrue(page.notices.contains("Report received"));assertTrue(java.net.URLDecoder.decode(calls[1].written.toString("UTF-8"),"UTF-8").contains("authenticity_token=fresh-token"))
     }
     @Test fun toolsSubmitFreshDraftActionAndFollowItsPreviewRedirect() {
         val html=javaClass.classLoader!!.getResource("native-tools-work.html")!!.readText()

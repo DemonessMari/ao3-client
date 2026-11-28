@@ -20,6 +20,10 @@ import kotlinx.coroutines.Dispatchers
 
 @Composable internal fun NativeToolsScreen(vm:ClientState) {
     val page=vm.toolPage
+    val context=LocalContext.current
+    val resolver=context.applicationContext.contentResolver
+    var pendingExport by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf("")}
+    val saveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(page?.download?.mime ?: "application/octet-stream")){uri->if(uri!=null)vm.saveToolExport(pendingExport){resolver.openOutputStream(uri,"wt") ?: error("Could not open this export destination.")};pendingExport=""}
     var expanded by remember(page?.source,page?.forms){mutableStateOf(if(page?.forms?.size==1)page.forms.first().key else "")}
     var previewOpen by remember{mutableStateOf(false)}
     var pageFilter by remember(page?.source){mutableStateOf("")}
@@ -32,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
                 SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+page.source)}){Text("Open page on AO3")}
                 if(page.previewHtml.isNotEmpty())SkinOutlinedButton(onClick={previewOpen=true}){Text("View formatted preview")}
             }}
+            page.download?.let{file->item{SkinButton(enabled=!vm.loading,onClick={pendingExport=file.id;saveExport.launch(file.filename)}){Text("Save export")}}}
             items(page.notices){Text(it)}
             if(vm.toolUncertain)item{Text("Reload this page to check the result before trying again.")}
             items(page.forms,key={it.key}){form->
@@ -60,7 +65,7 @@ import kotlinx.coroutines.Dispatchers
             }
             if(page.links.isNotEmpty())item{Text("Pages and actions",style=MaterialTheme.typography.titleMedium)}
             if(page.links.size>8)item{SkinOutlinedTextField(pageFilter,{pageFilter=it},Modifier.fillMaxWidth(),label={Text("Find page or action")},singleLine=true)}
-            items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->MenuRow(label,onClick={vm.showTools(path)},enabled=!vm.toolSending)}
+            items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->val external=java.net.URI(path).host?.takeIf{it!="archiveofourown.org"};MenuRow(label,supportingText=external.orEmpty(),onClick={if(external!=null){try{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:android.content.ActivityNotFoundException){vm.error="No app can open this link."}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)},enabled=!vm.toolSending)}
             if(page.text.isNotBlank())item{HorizontalDivider()}
             if(page.text.isNotBlank())items(page.text.chunked(8000)){androidx.compose.foundation.text.selection.SelectionContainer{Text(it)}}
         }

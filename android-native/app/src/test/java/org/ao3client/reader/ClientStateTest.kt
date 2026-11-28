@@ -21,6 +21,11 @@ class ClientStateTest {
     @After fun cleanup() { models.forEach { it.viewModelScope.cancel() }; Dispatchers.resetMain() }
     private fun state(app:TestApp)=ClientState(app,checkSession=false).also { models+=it }
     private fun awaitLoaded(vm:ClientState)=runBlocking { withTimeout(5000) { while(vm.loading) delay(10) } }
+    @Test fun nativeExportsCloseTheDestinationAndRejectStalePickerResults(){
+        val vm=state(TestApp(directory.newFolder(),MemoryPreferences()));val file=ToolDownload("report.csv","text/csv","Name,Words\nExample,123\n".toByteArray());vm.toolPage=ToolPage("/users/Writer/stats.csv","Writer",file.filename,"",emptyList(),emptyList(),emptyList(),download=file)
+        var closed=false;val output=object:java.io.ByteArrayOutputStream(){override fun close(){closed=true;super.close()}};vm.saveToolExport(file.id){output};awaitLoaded(vm);assertTrue(closed);assertArrayEquals(file.bytes,output.toByteArray())
+        vm.toolPage=null;var opened=false;vm.saveToolExport(file.id){opened=true;output};awaitLoaded(vm);assertFalse(opened);assertNotNull(vm.error)
+    }
     @Test fun nativeToolsKeepWritingAcrossHelpAndClearPasswordsAndPrivateState() {
         val calls=java.util.Collections.synchronizedList(mutableListOf<String>())
         val vm=ClientState(TestApp(directory.newFolder(),MemoryPreferences()),false,{prefs->Archive(prefs,connectionFactory={url->

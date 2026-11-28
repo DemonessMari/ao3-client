@@ -10,7 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 @Composable fun AboutControls() {
     val context=LocalContext.current; var file by remember { mutableStateOf<String?>(null) }; var text by remember { mutableStateOf("") }
-    Text("AO3 Client 3.1.0 · unofficial",style=MaterialTheme.typography.bodySmall)
+    val version=remember(context){runCatching{context.packageManager.getPackageInfo(context.packageName,0).versionName.orEmpty()}.getOrDefault("")}
+    Text("AO3 Client $version · unofficial",style=MaterialTheme.typography.bodySmall)
     SkinTextButton(onClick={file="PRIVACY.md"}) { Text("Privacy") }
     SkinTextButton(onClick={file="THIRD-PARTY-NOTICES.txt"}) { Text("Third-party notices and licenses") }
     LaunchedEffect(file) { file?.let { name -> text=withContext(Dispatchers.IO) {
