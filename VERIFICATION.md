@@ -8,6 +8,8 @@ The implementation was audited against otwcode/otwarchive commit 452391b648f2fb0
 
 All seven desktop suites pass on GitHub, including 18 native-tool/editor checks. The local desktop build passes the same 18 checks; the installed executable matches that build and passes isolated startup. Android passes 199 offline tests, with two optional live checks skipped, including six phone configurations and 114 screen states. Release lint reports no errors, 48 warnings and 2 hints. Interactive editor coverage includes undo, image metadata entry and saving, and switching modes. The dialog-input check uses a 320 dp simulated width to avoid Robolectric issue 8460, reproduced separately with standard Material components.
 
+Optional live searches returned distinct real results and a readable chapter. The public-help check caught an incorrect FAQ menu path, which was corrected to the official `/faq` route in both editions. Further public-page requests encountered HTTP 429 and were stopped; live help/contact acceptance remains pending.
+
 Physical-device acceptance, production account writes and extended reading sessions remain pending. Browser verification and external provider authentication remain website workflows; staff/admin tools are outside scope. This remains a prerelease.
 
 ## 3.2.0-rc.29
