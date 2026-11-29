@@ -6,7 +6,9 @@
 
 The implementation was audited against otwcode/otwarchive commit 452391b648f2fb06b55c36133812449747634504, including TinyMCE configuration, public contact controllers/views, challenge participant/assignment/matching views and news RSS. New fixtures and controlled-network tests cover fresh public-form tokens, guest permissions, validation/redirects, role choices, export identity, byte preservation and formatting round trips. No production messages, reports or account changes are submitted by these tests.
 
-Combined release verification is in progress. Physical-device acceptance, production account writes and extended reading sessions remain pending. Browser verification and external provider authentication remain website workflows; staff/admin tools are outside scope.
+All seven desktop suites pass on GitHub, including 18 native-tool/editor checks. The local desktop build passes the same 18 checks; the installed executable matches that build and passes isolated startup. Android passes 199 offline tests, with two optional live checks skipped, including six phone configurations and 114 screen states. Release lint reports no errors, 48 warnings and 2 hints. Interactive editor coverage includes undo, image metadata entry and saving, and switching modes. The dialog-input check uses a 320 dp simulated width to avoid Robolectric issue 8460, reproduced separately with standard Material components.
+
+Physical-device acceptance, production account writes and extended reading sessions remain pending. Browser verification and external provider authentication remain website workflows; staff/admin tools are outside scope. This remains a prerelease.
 
 ## 3.2.0-rc.29
 
