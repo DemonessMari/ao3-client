@@ -17,7 +17,7 @@ class LiveArchiveTest {
     }    @Test fun publicHelpAndContactPagesAreReadableWithoutSubmitting(){
         assumeTrue("Set AO3_LIVE_TEST=1 for live AO3 requests",System.getenv("AO3_LIVE_TEST")=="1")
         val client=Archive(MemoryPreferences())
-        for(path in listOf("/archive_faqs","/admin_posts","/admin_posts.rss","/help/works_languages","/support","/abuse_reports/new")){
+        for(path in listOf("/faq","/admin_posts","/admin_posts.rss","/help/works_languages","/support","/abuse_reports/new")){
             val page=client.toolsPage(path,"");assertTrue(page.title.isNotBlank());assertTrue(page.text.isNotBlank() || page.forms.isNotEmpty());assertTrue(page.forms.filter{it.method=="post"}.all{NativeTools.guestContact(path,it.action)})
             println("Live public native page: $path; ${page.forms.size} form(s); no submission.");Thread.sleep(1000)
         }

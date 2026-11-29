@@ -6,7 +6,7 @@ import org.junit.Test
 class NativeToolsTest {
     private fun fixture(name:String)=javaClass.classLoader!!.getResource("native-tools-$name.html")!!.readText()
     @Test fun publicContactFormsAreScopedAndRefreshTokens(){
-        val html=fixture("contact");val page=NativeTools.parse(html,"/support","");assertEquals(1,page.forms.size);val form=page.forms.single();assertEquals("/feedbacks",form.action);assertTrue("posting help" to "/archive_faqs/posting-and-editing" in page.links)
+        val html=fixture("contact");val page=NativeTools.parse(html,"/support","");assertEquals(1,page.forms.size);val form=page.forms.single();assertEquals("/feedbacks",form.action);assertTrue("posting help" to "/faq/posting-and-editing" in page.links)
         val fields=NativeTools.prepare(form,NativeTools.parse(html.replace("contact-token","fresh-token"),"/support",""),mapOf("feedback[comment]" to listOf("Local test only")),form.submits.first());assertTrue("authenticity_token" to "fresh-token" in fields)
         assertTrue(NativeTools.parse(html.replace("<input type=\"hidden\" name=\"feedback[referer]\"","<input type='hidden' name='_method' value='delete'><input type=\"hidden\" name=\"feedback[referer]\""),"/support","").forms.isEmpty());assertFalse(NativeTools.guestContact("/works/new","/feedbacks"));assertFalse(NativeTools.guestContact("/support","/works"));assertFalse(NativeTools.guestContact("/support","/feedbacks?_method=delete"))
     }

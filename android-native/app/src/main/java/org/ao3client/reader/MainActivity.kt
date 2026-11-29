@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
         if(vm.libraryEntries.isEmpty())item{Text("Your recent reads will appear here.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
         item {HorizontalDivider();MenuRow("AO3 help",onClick={helpExpanded=!helpExpanded},trailing={Text(if(helpExpanded)"−" else "+")})}
-        if(helpExpanded)item {Column {listOf("Help and FAQs" to "/archive_faqs","News" to "/admin_posts","News feed" to "/admin_posts.rss","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new").forEach{(title,path)->MenuRow(title,onClick={vm.showTools(path)})}}}
+        if(helpExpanded)item {Column {listOf("Help and FAQs" to "/faq","News" to "/admin_posts","News feed" to "/admin_posts.rss","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new").forEach{(title,path)->MenuRow(title,onClick={vm.showTools(path)})}}}
         item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){Text("Browse AO3 website")}}
     }
 }

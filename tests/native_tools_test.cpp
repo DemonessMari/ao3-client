@@ -27,7 +27,7 @@ private slots:
   auto *table=new QMimeData;table->setHtml("<table><tr><td>A</td><td>B</td></tr></table>");table->setText("A B");QApplication::clipboard()->setMimeData(table);editor.visual->paste();QVERIFY(!draft.contains("<table"));QVERIFY(editor.visual->toPlainText().contains("A B"));
  }
  void publicHelpFormsAreScopedAndUseFreshTokens(){
-  const auto html=fixture("contact");const auto p=NativeTools::parse(html,"/support",{});QVERIFY(p.error.isEmpty());QCOMPARE(p.forms.size(),1);QCOMPARE(p.forms.first().action,QString("/feedbacks"));QVERIFY(p.links.contains(qMakePair(QString("posting help"),QString("/archive_faqs/posting-and-editing"))));
+  const auto html=fixture("contact");const auto p=NativeTools::parse(html,"/support",{});QVERIFY(p.error.isEmpty());QCOMPARE(p.forms.size(),1);QCOMPARE(p.forms.first().action,QString("/feedbacks"));QVERIFY(p.links.contains(qMakePair(QString("posting help"),QString("/faq/posting-and-editing"))));
   QString error;const auto fields=NativeTools::prepare(p.forms.first(),NativeTools::parse(QString(html).replace("contact-token","fresh-token"),"/support",{}),{{"feedback[comment]",{"Local test only"}}},p.forms.first().submits.first(),error);QVERIFY2(error.isEmpty(),qPrintable(error));QCOMPARE(fields.value("authenticity_token"),QStringList{"fresh-token"});
   const auto forged=QString(html).replace("<input type=\"hidden\" name=\"feedback[referer]\"", "<input type='hidden' name='_method' value='delete'><input type=\"hidden\" name=\"feedback[referer]\"");QVERIFY(NativeTools::parse(forged,"/support",{}).forms.isEmpty());QVERIFY(!NativeTools::guestContact("/works/new","/feedbacks"));QVERIFY(!NativeTools::guestContact("/support","/works"));QVERIFY(!NativeTools::guestContact("/support","/feedbacks?_method=delete"));
  }
