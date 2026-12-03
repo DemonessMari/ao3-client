@@ -162,6 +162,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                 val entry = saved.getJSONObject(i)
                 cookies.put(URI("https://archiveofourown.org/"), mapOf("Set-Cookie" to listOf(entry.getString("value"))))
             }
+            cookies.cookieStore.cookies.forEach { it.version=0 }
         } catch (_: Exception) { prefs.edit().remove("cookies").apply() }
     }
     companion object {
@@ -220,6 +221,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                 synchronized(cookieLock) {
                 if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
                 cookieJar.put(url.toURI(), connection.headerFields.filterKeys { it != null })
+                cookieJar.cookieStore.cookies.forEach { it.version=0 }
                 if(persist)persistCookies()
 
                 }
@@ -518,7 +520,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
     private fun persistCookies(user:String?=null,agent:String?=null) {
         val saved=JSONArray()
         cookies.cookieStore.cookies.filterNot {it.hasExpired()}.forEach {cookie ->
-            val attributes=cookie.toString()+"; Domain=${cookie.domain ?: "archiveofourown.org"}; Path=${cookie.path ?: "/"}"+(if(cookie.secure) "; Secure" else "")+(if(cookie.isHttpOnly) "; HttpOnly" else "")+(if(cookie.maxAge>=0) "; Max-Age=${cookie.maxAge}" else "")
+            val attributes=cookie.name+"="+cookie.value+"; Domain=${cookie.domain ?: "archiveofourown.org"}; Path=${cookie.path ?: "/"}"+(if(cookie.secure) "; Secure" else "")+(if(cookie.isHttpOnly) "; HttpOnly" else "")+(if(cookie.maxAge>=0) "; Max-Age=${cookie.maxAge}" else "")
             saved.put(JSONObject().put("value",attributes))
         }
         val editor=prefs.edit().putString("cookies",saved.toString())

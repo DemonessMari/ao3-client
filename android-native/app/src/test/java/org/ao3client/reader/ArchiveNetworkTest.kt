@@ -18,7 +18,7 @@ class ArchiveNetworkTest {
         override fun getResponseCode()=code
         override fun getInputStream()=ByteArrayInputStream(html.toByteArray())
         override fun getErrorStream()=ByteArrayInputStream(html.toByteArray())
-        override fun getHeaderFields():Map<String,List<String>> = emptyMap()
+        override fun getHeaderFields():Map<String,List<String>> = headers.mapValues{listOf(it.value)}
         override fun getHeaderField(name:String)=if(name=="Location")location else headers[name]
     }
     @Test fun canceledReadCannotOpenAnotherConnection()=runBlocking {
@@ -219,6 +219,19 @@ class ArchiveNetworkTest {
         val prefs=MemoryPreferences();prefs.edit().putString("sessionUsername","Writer").putString("cookies","""[{"value":"_session_id=test; Path=/; Secure; Domain=archiveofourown.org"}]""").apply()
         val calls=mutableListOf<Reply>();val client=Archive(prefs,connectionFactory={url->Reply(url,if(url.path=="/")200 else 404,"<div id='greeting'><a href='/users/Writer'>Hi</a><a href='/users/logout'>Log out</a></div>").also{calls+=it}})
         assertTrue(runCatching{client.read("123")}.isFailure);assertEquals("Writer",client.session());assertEquals(listOf("/works/123","/"),calls.map{it.url.path});assertTrue(calls.all{it.getRequestProperty("Cookie").orEmpty().contains("_session_id=test")})
+    }
+    @Test fun refreshedPersistentCookiesUseBrowserFormatAfterRestart() {
+        val prefs=MemoryPreferences();val page="<nav id='greeting'><a href='/users/Writer'>Writer</a><a href='/users/logout'>Log out</a></nav>"
+        val token="encrypted%2Fvalue%3D--signature";val calls=mutableListOf<Reply>()
+        val first=Archive(prefs,connectionFactory={url->Reply(url,200,page,headers=mapOf("Set-Cookie" to "remember_user_token=$token; Max-Age=1209600; Path=/; Secure; HttpOnly; SameSite=Lax")).also{calls+=it}})
+        assertEquals("Writer",first.session());assertEquals("Writer",first.session())
+        assertEquals("remember_user_token=$token",calls.last().getRequestProperty("Cookie"))
+        val reopened=Archive(prefs,connectionFactory={url->Reply(url,200,page).also{calls+=it}})
+        assertEquals("Writer",reopened.rememberedUsername());assertEquals("Writer",reopened.session())
+        assertEquals("remember_user_token=$token",calls.last().getRequestProperty("Cookie"))
+        prefs.edit().putString("cookies",org.json.JSONArray().put(org.json.JSONObject().put("value","remember_user_token=\"$token\";\$Path=\"/\";\$Domain=\"archiveofourown.org\"; Domain=archiveofourown.org; Path=/; Secure; HttpOnly; Max-Age=1209600")).toString()).apply()
+        assertEquals("Writer",Archive(prefs,connectionFactory={url->Reply(url,200,page).also{calls+=it}}).session())
+        assertEquals("remember_user_token=$token",calls.last().getRequestProperty("Cookie"))
     }
     @Test fun ambiguousSessionResponseKeepsStoredIdentityAndCookies() {
         val prefs=MemoryPreferences()

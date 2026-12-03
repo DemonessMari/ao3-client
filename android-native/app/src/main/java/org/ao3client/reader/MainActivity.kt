@@ -105,7 +105,9 @@ class MainActivity : ComponentActivity() {
     SkinImageCanvas("window",Modifier.matchParentSize())
     Scaffold(containerColor=Color.Transparent,contentColor=MaterialTheme.colorScheme.onBackground,
         topBar = { ClientTopBar(vm) },
-        bottomBar = { if (vm.screen in listOf("home", "search", "library", "settings")) BoxWithConstraints {
+        bottomBar = { Column {
+            RequestStatus(vm.loading,vm::cancelLoad,if(vm.screen in listOf("home", "search", "library", "settings"))Modifier else Modifier.navigationBarsPadding())
+            if (vm.screen in listOf("home", "search", "library", "settings")) BoxWithConstraints {
             val density=androidx.compose.ui.platform.LocalDensity.current
             val lines=if(density.fontScale>=1.5f)2 else 1
             val labelHeight=with(density){(MaterialTheme.typography.labelMedium.lineHeight*lines).toDp()}
@@ -116,10 +118,9 @@ class MainActivity : ComponentActivity() {
             NavigationBarItem(selected = vm.screen == "search" && !vm.ownWorks, onClick = { vm.ownWorks = false; vm.navigate("search") }, icon = { Icon(Icons.Default.Search, null) }, label = { navLabel("Search") })
             NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { navLabel("Library") })
             NavigationBarItem(selected = vm.screen == "settings", onClick = { vm.navigate("settings") }, icon = { Icon(Icons.Default.Settings, null) }, label = { navLabel("Settings") })
-        } } }
+        } } } }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            if (vm.loading) { LinearProgressIndicator(Modifier.fillMaxWidth()); SkinTextButton(onClick=vm::cancelLoad) { Text("Cancel request") } }
             vm.error?.let { ErrorCard(it) { vm.error = null } }
             when(vm.screen) {
                 "home" -> HomeScreen(vm)
@@ -142,6 +143,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+}
+@Composable internal fun RequestStatus(loading:Boolean,onCancel:()->Unit,modifier:Modifier=Modifier) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) { visible=false;if(loading){kotlinx.coroutines.delay(500);visible=true} }
+    if(loading && visible) Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
+            Text("Loading…",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+            IconButton(onClick=onCancel){Icon(Icons.Default.Close,"Cancel request")}
+        }
+    }
 }
 @Composable private fun ClientTopBar(vm: ClientState) {
     val showBack=vm.screen in listOf("nativeTools","accountForm","skins","archiveBookmark","comments","filters","details","login","profile","series","archiveList") || vm.screen=="settings" && vm.settingsReturn=="reader"

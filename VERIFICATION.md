@@ -1,5 +1,9 @@
 # Verification
 
+## 3.2.0-rc.32
+
+2026-12-03: Android storage actions use outlined skin-aware buttons. Slow requests have a delayed bottom status row with an accessible Cancel icon. Refreshed and restored native cookies use browser-format request headers instead of RFC 2965 metadata. The cookie-header regression reproduced before the fix. Verification is in progress.
+
 ## 3.2.0-rc.31
 
 2026-12-03: avatar caching, action icons, offline-copy updates and storage controls, local writing recovery, and shared rate-limit cooldowns. Recovered comments retain the selected pseud; unavailable choices require reselection. Offline updates refresh work metadata without removing reading data, and backups preserve the original saved date.

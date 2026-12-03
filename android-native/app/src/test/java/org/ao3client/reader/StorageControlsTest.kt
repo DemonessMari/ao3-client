@@ -45,6 +45,17 @@ class StorageControlsTest {
    val library=ReadingLibrary(File(RuntimeEnvironment.getApplication().filesDir,"reading-library"));val entry=library.entries().single{it.fic.id==fic.id};assertFalse(entry.offline);assertTrue(entry.favorite);assertEquals("Here",library.bookmarks(fic.id).single().title)
   }finally{compose.runOnUiThread{controller.pause().stop().destroy()};vm.viewModelScope.cancel()}
  }
+ @Test fun requestStatusWaitsForSlowRequestsAndKeepsCancelAccessible(){
+  val loading=mutableStateOf(true);var canceled=0;val controller=Robolectric.buildActivity(ComponentActivity::class.java);compose.mainClock.autoAdvance=false
+  try{
+   compose.runOnUiThread{controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar);controller.setup().visible().get().setContent{MaterialTheme{RequestStatus(loading.value,{canceled++})}}}
+   compose.waitForIdle();compose.onNodeWithContentDescription("Cancel request").assertDoesNotExist()
+   compose.mainClock.advanceTimeBy(600);compose.waitForIdle();compose.runOnUiThread{arrange(controller.get())};compose.waitForIdle()
+   compose.onNodeWithContentDescription("Cancel request").assertIsDisplayed().performClick();assertEquals(1,canceled)
+   System.getenv("AO3_REQUEST_RENDER")?.let{path->compose.runOnUiThread{val bitmap=Bitmap.createBitmap(320,800,Bitmap.Config.ARGB_8888);controller.get().window.decorView.draw(Canvas(bitmap));File(path).outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}}
+   compose.runOnUiThread{loading.value=false};compose.mainClock.advanceTimeByFrame();compose.waitForIdle();compose.onNodeWithContentDescription("Cancel request").assertDoesNotExist()
+  }finally{compose.mainClock.autoAdvance=true;compose.runOnUiThread{controller.pause().stop().destroy()}}
+ }
  @Test fun favoriteIconHasAnAccessibleCheckedStateAndDoesNotOpenTheWork(){
   val vm=model();val controller=Robolectric.buildActivity(ComponentActivity::class.java)
   try{
