@@ -2,7 +2,13 @@
 
 ## 3.2.0-rc.31
 
-2026-12-03: avatar caching, action icons, offline-copy updates and storage controls, local writing recovery, and shared rate-limit cooldowns. Verification is in progress. No production account writes are used for testing.
+2026-12-03: avatar caching, action icons, offline-copy updates and storage controls, local writing recovery, and shared rate-limit cooldowns. Recovered comments retain the selected pseud; unavailable choices require reselection. Offline updates refresh work metadata without removing reading data, and backups preserve the original saved date.
+
+Both GitHub jobs pass for implementation commit 5b52564. All seven local desktop suites pass, including 78 functional and 22 native-tool checks. Android passes 218 offline tests with two optional live checks skipped; release lint reports no errors, 47 warnings and 2 hints. Tests cover warm avatar reuse across Settings navigation, request sharing and retry delays, account isolation, canceled queued reads, numeric and HTTP-date cooldowns, draft recreation and uncertain submissions, fresh comment tokens, pseud recovery, confirmed storage deletion, accessible favorite controls and backup migration. Six simulated phone configurations cover 114 screen states; phone-width storage and large-text library renders were inspected.
+
+Signed APK and app bundle signatures verify with the RC30 signing identity, Android version code 46. APK 16 KB alignment verifies, bundled privacy text matches the source, and release DEX files contain no test framework classes. The desktop installation in ~/Applications/ao3-client matches the tested binary and passes isolated startup from /tmp.
+
+No production account writes are used for testing. Physical-device acceptance, live provider/account behavior and extended reading sessions remain pending. This remains a prerelease.
 
 ## 3.2.0-rc.30
 
