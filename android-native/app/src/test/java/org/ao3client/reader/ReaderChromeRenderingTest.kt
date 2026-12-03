@@ -59,6 +59,9 @@ class ReaderChromeRenderingTest {
             val before=compose.onNodeWithText("Save offline").fetchSemanticsNode().boundsInRoot
             val kudos=compose.onNodeWithText("Give guest kudos").fetchSemanticsNode().boundsInRoot
             val after=compose.onNodeWithText("Series").fetchSemanticsNode().boundsInRoot
+            val iconLabel=compose.onNodeWithText("Save offline",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val plainLabel=compose.onNodeWithText("Series",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertEquals(iconLabel.left,plainLabel.left,1f)
             assertEquals(before.width,kudos.width,1f);assertEquals(before.height,kudos.height,1f);assertEquals(after.height,kudos.height,1f)
             compose.onNodeWithText("Give guest kudos").performClick();compose.runOnIdle{assertEquals(1,count);enabled=false};compose.waitForIdle();compose.onNodeWithText("Give guest kudos").assertIsNotEnabled()
         }finally{compose.runOnUiThread{controller.pause().stop().destroy()};compose.waitForIdle()}

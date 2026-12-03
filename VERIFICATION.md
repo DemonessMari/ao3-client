@@ -2,7 +2,7 @@
 
 ## 3.2.0-rc.32
 
-2026-12-03: Android storage actions use outlined skin-aware buttons. Home has an outlined entry to a dedicated help screen instead of an expanding text block. Slow requests have a delayed bottom status row with an accessible Cancel icon. Refreshed and restored native cookies use browser-format request headers instead of RFC 2965 metadata. The cookie-header regression reproduced before the fix. Verification is in progress.
+2026-12-03: Android storage actions and menu actions use outlined skin-aware controls, with aligned labels and trailing icons. Home has an outlined entry to a dedicated help screen instead of an expanding text block. Slow requests have a delayed bottom status row with an accessible Cancel icon. Refreshed and restored native cookies use browser-format request headers instead of RFC 2965 metadata. The cookie-header regression reproduced before the fix. Verification is in progress.
 
 ## 3.2.0-rc.31
 
