@@ -11,7 +11,7 @@
 #include <QDateTime>
 
 namespace LocalDrafts {
-inline bool field(const QString &name){return QRegularExpression("^(?:work|chapter|comment|collection|series)(?:\\[[A-Za-z0-9_]+\\])*\\[(?:title|content|summary|notes|endnotes|description|rating_string|archive_warning_ids|category_ids|fandom_string|relationship_string|character_string|freeform_string|tag_string|restricted|anonymous|unrevealed|hidden|moderated|language_id|pseud_ids|complete|expected_number_of_chapters)\\](?:\\[\\])?$").match(name).hasMatch();}
+inline bool field(const QString &name){return QRegularExpression("^(?:work|chapter|comment|collection|series)(?:\\[[A-Za-z0-9_]+\\])*\\[(?:title|content|summary|notes|endnotes|description|rating_string|archive_warning_ids|category_ids|fandom_string|relationship_string|character_string|freeform_string|tag_string|restricted|anonymous|unrevealed|hidden|moderated|language_id|pseud_ids|pseud_id|complete|expected_number_of_chapters)\\](?:\\[\\])?$").match(name).hasMatch();}
 inline QString root(){return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+"/drafts";}
 inline QString path(const QString &owner,const QString &target){return root()+"/"+QString::fromLatin1(QCryptographicHash::hash((owner+QChar(0)+target).toUtf8(),QCryptographicHash::Sha256).toHex())+".json";}
 inline QJsonObject load(const QString &owner,const QString &target,QString *error=nullptr){

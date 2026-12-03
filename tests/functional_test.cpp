@@ -1,3 +1,4 @@
+#include <QMessageBox>
 #include "localdrafts.h"
 #include "discoverysearch.h"
 #include <QTabWidget>
@@ -587,6 +588,17 @@ private slots:
         QVERIFY(window.navigateBack());QVERIFY(window.m_contentStack->currentWidget()!=window.m_commentsPage);
     }
     void init(){QVERIFY(QCoreApplication::applicationName().startsWith("ao3-functional-"));QDir(LocalDrafts::root()).removeRecursively();}
+    void updatingOfflineCopiesRefreshesMetadataWithoutRemovingReadingData(){
+        Work old;old.id="998877";old.title="Old title";old.rating="General Audiences";QVERIFY(ReadingLibrary().saveOffline(old,{{"One","Old body"}}));QVERIFY(ReadingLibrary().favorite(old.id,true));const QVariantList marks{QVariantMap{{"title","Keep here"},{"chapter",0}}};QSettings().setValue("bookmarks/"+old.id,marks);
+        QFile file(QString(AO3_FIXTURE_DIR)+"/work-notes.html");QVERIFY(file.open(QIODevice::ReadOnly));auto html=file.readAll();html.replace(R"html(<div class="preface group">)html",R"html(<div class="preface group"><h2 class="title">New title</h2>)html");html.prepend(R"html(<dl class="work meta"><dd class="rating tags"><a>Explicit</a></dd><dd class="warning tags"><a>Graphic Depictions Of Violence</a></dd></dl>)html");
+        MainWindow window;window.show();auto *network=installNetwork(window);QTest::qWait(30);network->pages={html,html};window.showLibrary();for(int i=0;i<window.m_libraryList->count();++i){auto *item=window.m_libraryList->item(i);if(ReadingLibrary::work(QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap())).id==old.id)window.m_libraryList->setCurrentItem(item);}
+        auto *update=window.m_libraryPage->findChild<QPushButton *>("updateOfflineCopy");QVERIFY(update);QTimer::singleShot(0,[]{if(auto *box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))box->button(QMessageBox::Yes)->click();});update->click();QTRY_VERIFY(window.updateSavedCopy.isEmpty());QJsonObject saved;for(const auto &value:ReadingLibrary().entries())if(ReadingLibrary::work(value.toObject()).id==old.id)saved=value.toObject();QCOMPARE(ReadingLibrary::work(saved).title,QString("New title"));QCOMPARE(ReadingLibrary::work(saved).rating,QString("Explicit"));QCOMPARE(ReadingLibrary::work(saved).warnings,QString("Graphic Depictions Of Violence"));QVERIFY(saved.value("favorite").toBool());QCOMPARE(QSettings().value("bookmarks/"+old.id).toList(),marks);QCOMPARE(window.m_contentStack->currentWidget(),window.m_libraryPage);
+    }
+    void commentRecoveryKeepsPseudChoiceAndRequiresAChoiceIfItDisappears(){
+        QFile file(QString(AO3_FIXTURE_DIR)+"/comment-form.html");QVERIFY(file.open(QIODevice::ReadOnly));const auto html=file.readAll();MainWindow first;first.show();auto *network=installNetwork(first);QTest::qWait(30);first.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->page=html;first.m_commentsWork="123";first.m_contentStack->setCurrentWidget(first.m_commentsPage);first.composeComment();QTRY_VERIFY(first.m_commentEditor->isVisible());first.m_commentDraft->setPlainText("Recovered comment");first.m_commentPseud->setCurrentIndex(first.m_commentPseud->findData("9"));QVERIFY(first.saveLocalDrafts());
+        MainWindow reopened;reopened.show();auto *second=installNetwork(reopened);QTest::qWait(30);reopened.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});second->page=html;reopened.m_commentsWork="123";reopened.m_contentStack->setCurrentWidget(reopened.m_commentsPage);reopened.composeComment();QTRY_VERIFY(reopened.m_commentEditor->isVisible());QCOMPARE(reopened.m_commentPseud->currentData().toString(),QString("9"));QCOMPARE(reopened.m_commentDraft->toPlainText(),QString("Recovered comment"));
+        second->page=QByteArray(html).replace(R"html(<option value="9">First</option>)html","");QSignalSpy forms(reopened.m_client,&AO3Client::commentFormFetched);reopened.composeComment();QTRY_COMPARE(forms.size(),1);QCOMPARE(reopened.m_commentPseud->currentIndex(),-1);QVERIFY(!reopened.m_commentPost->isEnabled());reopened.m_commentPseud->setCurrentIndex(0);QVERIFY(reopened.m_commentPost->isEnabled());for(const auto operation:second->operations)QCOMPARE(operation,QNetworkAccessManager::GetOperation);
+    }
     void nativeWritingRecoverySurvivesWindowRecreationAndBlocksUnknownSubmissions(){
         QFile file(QString(AO3_FIXTURE_DIR)+"/native-tools-work.html");QVERIFY(file.open(QIODevice::ReadOnly));const auto html=file.readAll();MainWindow first;auto *network=installNetwork(first);QTest::qWait(30);first.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->page=html;first.showNativeTools("/works/new");QTRY_COMPARE(first.m_tools.forms.size(),1);
         const auto form=first.m_tools.forms.first();first.m_toolDraft[form.key]["work[title]"]={"Recovered title"};first.m_toolDraft[form.key]["work[restricted]"]={"1"};first.m_submittedDraftTarget="tools|"+form.source+"|"+form.key;first.m_toolSending=true;QVERIFY(first.saveLocalDrafts());first.m_toolSending=false;
@@ -603,6 +615,10 @@ private slots:
         QSettings().clear();
         QFile::remove(settingsFile);
         QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).removeRecursively();
+    }
+    void backupsPreserveOfflineCopyDatesAndDoNotInventDatesForLegacyFiles(){
+        QTemporaryDir source,destination,legacyDestination;ReadingLibrary library(source.path());Work work;work.id="556644";work.title="Earlier copy";QVERIFY(library.saveOffline(work,{{"One","Earlier text"}}));const auto stamp=QString("2020-09-13T12:26:40.000Z");QVERIFY(library.remember(work,stamp));const auto snapshot=LibraryBackup::snapshot(library);QString error;QVERIFY2(LibraryBackup::merge(snapshot,&error,ReadingLibrary(destination.path())),qPrintable(error));QCOMPARE(ReadingLibrary(destination.path()).entries().first().toObject().value("savedAt").toString(),stamp);
+        auto legacy=snapshot;auto entries=legacy.value("works").toArray();auto entry=entries.first().toObject();entry.remove("savedAt");entries[0]=entry;legacy["works"]=entries;QVERIFY2(LibraryBackup::merge(legacy,&error,ReadingLibrary(legacyDestination.path())),qPrintable(error));QVERIFY(ReadingLibrary(legacyDestination.path()).entries().first().toObject().value("savedAt").toString().isEmpty());
     }
     void libraryBackupRoundTripAndValidation() {
         QTemporaryDir source,destination; QFile fixture(QString(AO3_FIXTURE_DIR)+"/library-backup-v1.json"); QVERIFY(fixture.open(QIODevice::ReadOnly));

@@ -39,17 +39,20 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     internal fun importedFontBytes()=File(getApplication<Application>().filesDir,"fonts").walkTopDown().filter{it.isFile}.sumOf{it.length()}
     internal fun exportLocalDrafts(owner:String,openStream:()->java.io.OutputStream)=load {
         check(owner==username.orEmpty()){"The account changed. Start the export again."};check(flushDrafts()){"Could not save pending drafts"}
-        val snapshot=localDrafts.export(owner).toString();withContext(Dispatchers.IO+ArchiveRequestContext()){openStream().use{it.write(snapshot.toByteArray())}};notice="Local drafts exported"
+        withContext(Dispatchers.IO+ArchiveRequestContext()){val snapshot=localDrafts.export(owner).toString();currentCoroutineContext().ensureActive();check(owner==username.orEmpty()){"The account changed. Start the export again."};openStream().use{it.write(snapshot.toByteArray())}};notice="Local drafts exported"
     }
     internal fun removeAllOffline()=load {withContext(Dispatchers.IO+ArchiveRequestContext()){library.entries().filter{it.offline}.forEach{library.removeOffline(it.fic.id)}};refreshLibrary();notice="Offline copies removed. Bookmarks and reading positions kept."}
     private fun commentDraftOwner(form:CommentForm)=if(form.guest) "" else form.actor.ifEmpty{username.orEmpty()}
     private fun commentDraftTarget(form:CommentForm)= "comment|$commentsWork|${form.action}|${form.context}|${form.editing}"
-    private fun persistCommentDraft(uncertain:Boolean=commentUncertain){val form=commentForm ?: return;queueDraft(LocalDraft(commentDraftOwner(form),commentDraftTarget(form),mapOf("comment[content]" to listOf(commentDraft)),uncertain))}
+    private fun persistCommentDraft(uncertain:Boolean=commentUncertain){val form=commentForm ?: return;queueDraft(LocalDraft(commentDraftOwner(form),commentDraftTarget(form),mapOf("comment[content]" to listOf(commentDraft),"comment[pseud_id]" to listOf(commentPseud)),uncertain))}
+    internal fun selectCommentPseud(id:String){commentPseud=id;persistCommentDraft()}
     internal fun editCommentDraft(text:String){commentDraft=text;persistCommentDraft()}
     private fun recoverCommentDraft(form:CommentForm){
         flushDrafts();val draft=localDrafts.load(commentDraftOwner(form),commentDraftTarget(form)) ?: return
         commentDraft=draft.fields["comment[content]"]?.firstOrNull().orEmpty();commentUncertain=draft.uncertain
+        draft.fields["comment[pseud_id]"]?.firstOrNull()?.let{saved->if(!form.guest)commentPseud=saved.takeIf{id->form.pseuds.any{it.first==id}}.orEmpty()}
         notice=if(draft.uncertain)"Recovered comment. It may already have been sent; check AO3 before posting again." else "Recovered unsent comment"
+        if(!form.guest && form.pseuds.isNotEmpty() && commentPseud.isBlank())notice=notice+" Choose an available pseud before posting."
     }
     private fun toolDraftTarget(form:ToolForm)="tools|${form.source}|${form.authorityKey.ifEmpty{form.key}}"
     internal fun allowCommentRetry(){commentUncertain=false;persistCommentDraft(false)}
@@ -317,7 +320,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val user=username ?: return
         if(action=="Edit"){
             val revision=++commentFormRevision
-            load {val form=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;recoverCommentDraft(form);commentPseud=form.hidden["comment[pseud_id]"].orEmpty()}}
+            load {val form=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;commentPseud=form.hidden["comment[pseud_id]"].orEmpty();recoverCommentDraft(form)}}
         }else {
             commentSending=true;error=null;val context=commentsWork
             viewModelScope.launch {try{val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.manageComment(id,action,user)};if(username==user && commentsWork==context && screen=="comments"){commentUncertain=result.uncertain;if(result.error.isNotBlank())error=result.error else {notice=result.notice;if(action=="Delete" && commentsWork=="comment:$id"){commentForm=null;commentDraft="";val back=commentsReturn;navigate(back);if(back=="archiveList")showArchiveList(archiveKind,archiveId,archiveList?.page ?: 1)}else showComments(commentsWork,commentsPage?.page ?: 1)}}}catch(e:Exception){if(e is CancellationException)throw e;error=e.message}finally{commentSending=false}}
@@ -326,7 +329,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun closeComment() { if(!commentSending) { ++commentFormRevision;commentForm=null } }
     fun sendComment() {
         val form=commentForm ?: return
-        if(commentSending || commentUncertain || commentDraft.isBlank()) return
+        if(commentSending || commentUncertain || commentDraft.isBlank() || (!form.guest && form.pseuds.isNotEmpty() && commentPseud.isBlank())) return
         val work=commentsWork;val actor=username;val revision=commentFormRevision;val text=commentDraft;val pseud=commentPseud;val name=commentName;val email=commentEmail
         persistCommentDraft(true);if(!flushDrafts())return;commentSending=true;error=null
         viewModelScope.launch {

@@ -21,6 +21,16 @@ class ClientStateTest {
     @After fun cleanup() { models.forEach { it.viewModelScope.cancel() }; Dispatchers.resetMain() }
     private fun state(app:TestApp)=ClientState(app,checkSession=false).also { models+=it }
     private fun awaitLoaded(vm:ClientState)=runBlocking { withTimeout(5000) { while(vm.loading) delay(10) } }
+    @Test fun commentRecoveryKeepsTheChosenPseudAndRequiresAChoiceIfItDisappears(){
+        val app=TestApp(directory.newFolder(),MemoryPreferences());var removed=false;var posts=0
+        fun model()=ClientState(app,false,{prefs->Archive(prefs,connectionFactory={url->
+            val source=javaClass.classLoader!!.getResource(if(url.path.endsWith("/comments/new"))"comment-form.html" else "comments-page.html")!!.readText();val html=if(removed)source.replace("""<option value="9">First</option>""","") else source
+            object:java.net.HttpURLConnection(url){override fun connect(){};override fun disconnect(){};override fun usingProxy()=false;override fun getResponseCode():Int{if(requestMethod=="POST")posts++;return 200};override fun getOutputStream()=java.io.ByteArrayOutputStream();override fun getInputStream()=html.byteInputStream();override fun getHeaderFields():Map<String,List<String>> = emptyMap()}
+        })}).also{models+=it;it.username="Writer";it.showComments("123");awaitLoaded(it);it.composeComment();awaitLoaded(it)}
+        val first=model();first.editCommentDraft("Saved comment");first.selectCommentPseud("9");assertTrue(first.flushDrafts())
+        val reopened=model();assertEquals("Saved comment",reopened.commentDraft);assertEquals("9",reopened.commentPseud)
+        removed=true;val changed=model();assertEquals("Saved comment",changed.commentDraft);assertEquals("",changed.commentPseud);changed.sendComment();assertEquals(0,posts);assertFalse(changed.commentSending);changed.selectCommentPseud("12");assertEquals("12",changed.commentPseud)
+    }
     @Test fun nativeWritingRecoversAfterProcessRestartWithoutSendingAnything(){
         val app=TestApp(directory.newFolder(),MemoryPreferences());var posts=0
         fun model()=ClientState(app,false,{prefs->Archive(prefs,connectionFactory={url->

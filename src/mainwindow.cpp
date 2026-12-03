@@ -670,13 +670,15 @@ void MainWindow::setupUI()
         if (!ReadingLibrary().favorite(ReadingLibrary::work(entry).id, !entry.value("favorite").toBool())) onError("Could not update favorite");
         refreshLibrary();
     });
-    auto *updateSaved=new QPushButton("Update offline copy",m_libraryPage);setActionIcon(updateSaved,"refresh");libraryActions->addWidget(updateSaved);
-    connect(updateSaved,&QPushButton::clicked,this,[this,updateSaved]{if(!updateSavedCopy.isEmpty())return;auto *item=m_libraryList->currentItem();if(!item)return;const auto entry=QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap());if(!entry.value("offline").toBool())return;const auto work=ReadingLibrary::work(entry);if(QMessageBox::question(this,"Update offline copy?","Fetch the latest chapters from AO3 and replace this saved copy? Reading positions and bookmarks are kept.")!=QMessageBox::Yes)return;updateSavedCopy=work.id;updateSaved->setEnabled(false);m_client->fetchWorkContent(work.id);});
+    auto updatedWork=std::make_shared<Work>();
+    auto *updateSaved=new QPushButton("Update offline copy",m_libraryPage);setActionIcon(updateSaved,"refresh");updateSaved->setObjectName("updateOfflineCopy");updateSaved->setEnabled(false);connect(m_libraryList,&QListWidget::currentItemChanged,this,[this,updateSaved](QListWidgetItem *item){updateSaved->setEnabled(updateSavedCopy.isEmpty() && item && item->data(Qt::UserRole).toMap().value("offline").toBool());});libraryActions->addWidget(updateSaved);
+    connect(updateSaved,&QPushButton::clicked,this,[this,updateSaved,updatedWork]{if(!updateSavedCopy.isEmpty())return;auto *item=m_libraryList->currentItem();if(!item)return;const auto entry=QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap());if(!entry.value("offline").toBool())return;const auto work=ReadingLibrary::work(entry);if(QMessageBox::question(this,"Update offline copy?","Fetch the latest chapters from AO3 and replace this saved copy? Reading positions and bookmarks are kept.")!=QMessageBox::Yes)return;*updatedWork=work;updateSavedCopy=work.id;updateSaved->setEnabled(false);m_client->fetchWorkDetails(work.id);});
+    connect(m_client,&AO3Client::workDetailsFetched,this,[this,updatedWork](const Work &work){if(work.id==updateSavedCopy){*updatedWork=work;m_client->fetchWorkContent(work.id);}});
     connect(m_client,&AO3Client::errorOccurred,updateSaved,[updateSaved]{updateSaved->setEnabled(true);});
-    connect(m_client,&AO3Client::workChaptersFetched,this,[this,updateSaved](const QString &id,const QString &title,const QVector<WorkChapter> &content){
+    connect(m_client,&AO3Client::workChaptersFetched,this,[this,updateSaved,updatedWork](const QString &id,const QString &title,const QVector<WorkChapter> &content){
         if(id!=updateSavedCopy)return;updateSavedCopy.clear();updateSaved->setEnabled(true);if(content.isEmpty())return;
         QJsonObject entry;for(const auto &value:ReadingLibrary().entries())if(ReadingLibrary::work(value.toObject()).id==id){entry=value.toObject();break;}if(entry.isEmpty() || !entry.value("offline").toBool())return;
-        auto work=ReadingLibrary::work(entry);if(!title.isEmpty())work.title=title;auto saved=content;
+        auto work=updatedWork->id==id?*updatedWork:ReadingLibrary::work(entry);if(!title.isEmpty())work.title=title;auto saved=content;
 #ifdef AO3_WEBENGINE
         bool images=entry.value("includesImages").toBool();if(!images)for(const auto &old:ReadingLibrary().load(id))images |= old.html.contains("data:image/");
         if(images){QString error;if(!saveFormattedImages(this,saved,error)){onError(error);return;}}
@@ -708,31 +710,32 @@ void MainWindow::setupUI()
     m_commentNew=new QPushButton("Add comment",m_commentsPage);commentsNavigation->addWidget(m_commentNew);
     m_commentEditor=new QWidget(m_commentsPage);auto *editorLayout=new QVBoxLayout(m_commentEditor);
     m_commentNotice=new QLabel(m_commentEditor);m_commentNotice->setWordWrap(true);editorLayout->addWidget(m_commentNotice);
-    m_commentPseud=new QComboBox(m_commentEditor);editorLayout->addWidget(m_commentPseud);
+    m_commentPseud=new QComboBox(m_commentEditor);m_commentPseud->setAccessibleName("Comment pseud");editorLayout->addWidget(m_commentPseud);
     m_commentName=new QLineEdit(m_commentEditor);m_commentName->setPlaceholderText("Name");editorLayout->addWidget(m_commentName);
     m_commentEmail=new QLineEdit(m_commentEditor);m_commentEmail->setPlaceholderText("Email (not displayed)");editorLayout->addWidget(m_commentEmail);
     m_commentDraft=new QTextEdit(m_commentEditor);m_commentDraft->setAcceptRichText(false);m_commentDraft->setPlaceholderText("Comment");m_commentDraft->setMaximumHeight(160);editorLayout->addWidget(m_commentDraft);
     auto *editorActions=new QHBoxLayout;m_commentPost=new QPushButton("Post",m_commentEditor);m_commentClose=new QPushButton("Close",m_commentEditor);editorActions->addWidget(m_commentPost);editorActions->addWidget(m_commentClose);editorLayout->addLayout(editorActions);
     commentsLayout->insertWidget(1,m_commentEditor);m_commentEditor->hide();
+    connect(m_commentPseud,&QComboBox::currentIndexChanged,this,[this]{m_commentPost->setEnabled(!m_commentSending && !m_commentUncertain && (m_commentForm.guest || m_commentForm.pseuds.isEmpty() || m_commentPseud->currentIndex()>=0));queueLocalDrafts();});
     connect(m_commentDraft,&QTextEdit::textChanged,this,[this]{queueLocalDrafts();});
-    auto *allowCommentRetry=new QPushButton("I checked AO3; allow posting again",m_commentEditor);editorLayout->addWidget(allowCommentRetry);allowCommentRetry->hide();connect(allowCommentRetry,&QPushButton::clicked,this,[this,allowCommentRetry]{m_commentUncertain=false;m_commentPost->setEnabled(true);m_commentNew->setEnabled(true);allowCommentRetry->hide();saveLocalDrafts();});
+    auto *allowCommentRetry=new QPushButton("I checked AO3; allow posting again",m_commentEditor);editorLayout->addWidget(allowCommentRetry);allowCommentRetry->hide();connect(allowCommentRetry,&QPushButton::clicked,this,[this,allowCommentRetry]{m_commentUncertain=false;m_commentPost->setEnabled(m_commentForm.guest || m_commentForm.pseuds.isEmpty() || m_commentPseud->currentIndex()>=0);m_commentNew->setEnabled(true);allowCommentRetry->hide();saveLocalDrafts();});
     connect(m_commentNew,&QPushButton::clicked,this,[this] {composeComment();});
     connect(m_commentClose,&QPushButton::clicked,this,[this] {if(!m_commentSending)m_commentEditor->hide();});
     connect(m_commentsText,&QTextBrowser::anchorClicked,this,[this](const QUrl &url) {if(url.scheme()=="reply")composeComment(url.path());else if(url.scheme()=="manage"){const auto path=url.path(QUrl::FullyDecoded);manageComment(path.section('/',0,0),path.section('/',1));}});
     connect(m_client,&AO3Client::commentFormFetched,this,[this,allowCommentRetry](const QString &id,const CommentForm &form) {
         if(id!=m_commentsWork || form.context!=m_commentContext)return;
         if(!form.error.isEmpty()) {onError(form.error);return;}
-        m_commentForm=form;m_commentDraftOwner=form.guest?QString():m_loginManager->username();
-        {QSignalBlocker block(m_commentDraft);m_commentDraft->setPlainText(form.initialText);QString error;const auto saved=LocalDrafts::load(m_commentDraftOwner,commentDraftTarget(),&error);if(!saved.isEmpty()){const auto body=saved.value("fields").toObject().value("comment[content]").toArray();m_commentDraft->setPlainText(body.isEmpty()?QString():body.first().toString());m_commentUncertain=saved.value("uncertain").toBool();statusBar()->showMessage(m_commentUncertain?"Recovered comment. Check whether it was already posted.":"Recovered unsent comment");}if(!error.isEmpty())onError(error);}
+        m_commentForm=form;m_commentDraftOwner=form.guest?QString():m_loginManager->username();QString recoveredPseud;bool hasRecoveredPseud=false;
+        {QSignalBlocker block(m_commentDraft);m_commentDraft->setPlainText(form.initialText);QString error;const auto saved=LocalDrafts::load(m_commentDraftOwner,commentDraftTarget(),&error);if(!saved.isEmpty()){const auto body=saved.value("fields").toObject().value("comment[content]").toArray();m_commentDraft->setPlainText(body.isEmpty()?QString():body.first().toString());hasRecoveredPseud=saved.value("fields").toObject().contains("comment[pseud_id]");const auto pseud=saved.value("fields").toObject().value("comment[pseud_id]").toArray();recoveredPseud=pseud.isEmpty()?QString():pseud.first().toString();m_commentUncertain=saved.value("uncertain").toBool();statusBar()->showMessage(m_commentUncertain?"Recovered comment. Check whether it was already posted.":"Recovered unsent comment");}if(!error.isEmpty())onError(error);}
         allowCommentRetry->setVisible(m_commentUncertain);m_commentNotice->setText((form.editing?QString("Edit comment"):form.context.isEmpty()?QString("New comment"):QString("Reply to comment #%1").arg(form.context))+"\n"+form.notice);m_commentPseud->clear();
         for(const auto &p:form.pseuds)m_commentPseud->addItem(p.second,p.first);
-        m_commentPseud->setCurrentIndex(qMax(0,m_commentPseud->findData(form.hidden.value("comment[pseud_id]"))));m_commentPseud->setVisible(form.pseuds.size()>1);
-        m_commentName->setVisible(form.guest);m_commentEmail->setVisible(form.guest);m_commentPost->setText(form.editing?"Save changes":"Post");m_commentPost->setEnabled(!m_commentUncertain);
+        m_commentPseud->setCurrentIndex(hasRecoveredPseud && !form.guest?m_commentPseud->findData(recoveredPseud):qMax(0,m_commentPseud->findData(form.hidden.value("comment[pseud_id]"))));m_commentPseud->setVisible(form.pseuds.size()>1 || (!form.guest && m_commentPseud->currentIndex()<0));if(!form.guest && !form.pseuds.isEmpty() && m_commentPseud->currentIndex()<0)m_commentNotice->setText(m_commentNotice->text()+"\nChoose an available pseud before posting.");
+        m_commentName->setVisible(form.guest);m_commentEmail->setVisible(form.guest);m_commentPost->setText(form.editing?"Save changes":"Post");m_commentPost->setEnabled(!m_commentUncertain && (form.guest || form.pseuds.isEmpty() || m_commentPseud->currentIndex()>=0));
         m_commentEditor->show();m_commentDraft->setFocus();
     });
     connect(m_commentPost,&QPushButton::clicked,this,[this] {
-        if(m_commentSending || m_commentUncertain || m_commentDraft->toPlainText().trimmed().isEmpty())return;
-        if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}}},true)){onError("Could not save comment recovery data. Save a separate copy before posting.");return;}
+        if(m_commentSending || m_commentUncertain || m_commentDraft->toPlainText().trimmed().isEmpty() || (!m_commentForm.guest && !m_commentForm.pseuds.isEmpty() && m_commentPseud->currentIndex()<0))return;
+        if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}},{"comment[pseud_id]",{m_commentPseud->currentData().toString()}}},true)){onError("Could not save comment recovery data. Save a separate copy before posting.");return;}
         m_commentSending=true;m_commentEditor->setEnabled(false);m_commentNew->setEnabled(false);
         m_client->submitComment(m_commentsWork,m_commentForm,m_commentDraft->toPlainText(),m_commentPseud->currentData().toString(),m_commentName->text(),m_commentEmail->text());
     });
@@ -934,7 +937,7 @@ void MainWindow::onLoginRequested(const QString &login, const QString &password)
 
 void MainWindow::onLoginSuccessful(const UserInfo &user)
 {
-    saveLocalDrafts();
+    updateSavedCopy.clear();saveLocalDrafts();
     clearArchiveBookmark();m_reader->saveProgress();m_reader->clear();m_showingUserWorks=false;m_readingMode.clear();m_listingAuthor.clear();m_currentResult={};m_workList->clear();m_detailWidget->clear();m_paginationWidget->hide();m_profileText->clear();m_profileAvatar->clear();m_profileUsername.clear();
     m_commentSending=false;m_commentUncertain=false;m_commentEditor->setEnabled(true);m_commentEditor->hide();m_commentDraft->clear();m_commentEmail->clear();m_commentsWork.clear();
     m_loginView->clearInputs();
@@ -970,7 +973,7 @@ void MainWindow::onSessionChecked(bool valid, const UserInfo &user)
 
 void MainWindow::onLogout()
 {
-    saveLocalDrafts();
+    updateSavedCopy.clear();saveLocalDrafts();
     m_accountForm={};m_accountDraft.clear();m_accountSending=false;m_accountUncertain=false;m_accountFormMessage.clear();
     if (m_contentStack->currentWidget() == m_reader) closeReader();
     m_reader->clear();
@@ -1246,7 +1249,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
 void MainWindow::showLibrary()
 {
     if (m_contentStack->currentWidget() == m_reader) closeReader();
-    m_pendingReadId.clear(); refreshLibrary(); m_contentStack->setCurrentWidget(m_libraryPage);
+    m_pendingReadId.clear();if(auto *update=m_libraryPage->findChild<QPushButton *>("updateOfflineCopy"))update->setEnabled(updateSavedCopy.isEmpty());refreshLibrary(); m_contentStack->setCurrentWidget(m_libraryPage);
 }
 void MainWindow::refreshLibrary()
 {
@@ -1616,7 +1619,7 @@ bool MainWindow::saveLocalDrafts(){
         QMap<QString,QStringList> values;for(const auto &field:form.fields)if(field.type!="password" && field.type!="file")values[field.name]=m_toolDraft.value(form.key).value(field.name,field.values);
         if(!LocalDrafts::save(m_tools.user,target,values,(m_toolSending || m_tools.uncertain) && target==m_submittedDraftTarget,&error)){onError(error);return false;}
     }
-    if(m_commentDraft && m_commentEditor->isVisible() && !m_commentsWork.isEmpty() && !m_commentForm.action.isEmpty())if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}}},m_commentSending || m_commentUncertain,&error)){onError(error);return false;}
+    if(m_commentDraft && m_commentEditor->isVisible() && !m_commentsWork.isEmpty() && !m_commentForm.action.isEmpty())if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}},{"comment[pseud_id]",{m_commentPseud->currentData().toString()}}},m_commentSending || m_commentUncertain,&error)){onError(error);return false;}
     return true;
 }
 void MainWindow::recoverLocalToolDrafts(){

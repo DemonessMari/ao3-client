@@ -4,6 +4,8 @@ import org.jsoup.Jsoup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.unit.dp
@@ -47,14 +49,14 @@ fun CommentsScreen(vm:ClientState) {
                 Text(if(form.editing)"Edit comment" else if(form.context.isBlank()) "New comment" else "Reply to comment #${form.context}",style=MaterialTheme.typography.titleMedium)
                 if(form.notice.isNotBlank()) Text(form.notice)
                 if(vm.commentUncertain)MenuRow("I checked AO3; allow posting again",onClick={vm.allowCommentRetry()})
-                if(form.pseuds.size>1) form.pseuds.forEach { (id,label) -> Row { RadioButton(selected=vm.commentPseud==id,onClick={vm.commentPseud=id},enabled=!vm.commentSending);Text(label) } }
+                if(form.pseuds.size>1 || (!form.guest && vm.commentPseud.isBlank())) form.pseuds.forEach { (id,label) -> Row(Modifier.fillMaxWidth().heightIn(min=48.dp).selectable(selected=vm.commentPseud==id,enabled=!vm.commentSending,role=Role.RadioButton,onClick={vm.selectCommentPseud(id)}),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { RadioButton(selected=vm.commentPseud==id,onClick=null,enabled=!vm.commentSending);Text(label) } }
                 if(form.guest) {
                     SkinOutlinedTextField(value=vm.commentName,onValueChange={vm.commentName=it},label={Text("Name")},enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                     SkinOutlinedTextField(value=vm.commentEmail,onValueChange={vm.commentEmail=it},label={Text("Email (not displayed)")},enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 }
                 SkinOutlinedTextField(value=vm.commentDraft,onValueChange={vm.editCommentDraft(it)},label={Text("Comment")},minLines=4,enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (!form.guest || (vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank()))) { Text(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
+                    SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (if(form.guest)vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank() else form.pseuds.isEmpty() || vm.commentPseud.isNotBlank())) { Text(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
                     SkinTextButton(onClick={vm.closeComment()},enabled=!vm.commentSending) { Text("Close") }
                 }
             }
@@ -94,7 +96,8 @@ fun parseCommentForm(html:String):CommentForm {
     check(validCommentAction(form.attr("action"))) { "AO3 returned an invalid comment form" }
     val hidden=linkedMapOf<String,String>()
     form.select("input[type=hidden][name], input[type=submit][name]").filterNot { it.hasAttr("disabled") }.forEach { hidden[it.attr("name")]=it.attr("value") }
-    val pseuds=form.select("select[name='comment[pseud_id]'] option").map { it.attr("value") to it.text() }
+    val guest=form.select("input[name='comment[name]'], input[name='comment[email]']").isNotEmpty()
+    val pseuds=form.select("select[name='comment[pseud_id]'] option").map { it.attr("value") to it.text() }.ifEmpty{if(!guest && !hidden["comment[pseud_id]"].isNullOrBlank())listOf(hidden.getValue("comment[pseud_id]") to "Default pseud") else emptyList()}
     if(pseuds.isNotEmpty()) hidden["comment[pseud_id]"]=form.selectFirst("select[name='comment[pseud_id]'] option[selected]")?.attr("value") ?: pseuds.first().first
     val editing=ao3Path(form.attr("action"))?.matches(Regex("/comments/[0-9]+"))==true
     check(!hidden["authenticity_token"].isNullOrBlank() && if(editing)hidden["_method"]=="put" else "_method" !in hidden) { "AO3 did not return a valid new-comment form" }

@@ -42,7 +42,7 @@ public:
         if (!valid(work.id)) return false;
         auto list = entries(); QJsonArray updated; QJsonObject entry;
         for (const auto &value : list) { const auto item = value.toObject(); if (ReadingLibrary::work(item).id == work.id) entry = item; else updated.append(item); }
-        if(!savedAt.isEmpty()){entry["savedAt"]=savedAt;entry["includesImages"]=includesImages;}
+        if(!savedAt.isNull()){entry["savedAt"]=savedAt;entry["includesImages"]=includesImages;}
         entry["work"] = metadata(work); entry["openedAt"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         entry["offline"] = QFile::exists(cachePath(work.id)); updated.prepend(entry);
         return write(m_root + "/index.json", {{"entries", updated}});

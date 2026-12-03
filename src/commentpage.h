@@ -127,6 +127,7 @@ inline CommentForm parseCommentForm(const QString &html) {
             }
             if(hasClass(part,"notice"))result.notice+=text(html.mid(part.begin,part.end-part.begin))+"\n";
         }
+        if(!result.guest && result.pseuds.isEmpty() && !result.hidden.value("comment[pseud_id]").isEmpty())result.pseuds.append({result.hidden.value("comment[pseud_id]"),"Default pseud"});
         result.editing=QRegularExpression("^/comments/[0-9]+$").match(QUrl(result.action).path()).hasMatch();
         for(int j=i+1;j<list.size();++j)if(beneath(list,j,i) && list[j].tag=="textarea" && list[j].attrs.value("name")=="comment[comment_content]"){QTextDocument draft;draft.setHtml("<pre>"+html.mid(list[j].begin,list[j].end-list[j].begin)+"</pre>");result.initialText=draft.toPlainText();break;}
         if(result.hidden.value("authenticity_token").isEmpty() || (result.editing?result.hidden.value("_method")!="put":result.hidden.contains("_method")))result.error="AO3 did not return a valid new-comment form";

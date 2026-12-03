@@ -778,8 +778,9 @@ Work AO3Client::parseWorkDetails(const QString &html, const QString &workId)
     const auto parts=CommentHtml::nodes(html);
     QStringList authors;
     for(int i=0;i<parts.size();++i) {
-        const auto &node=parts[i];bool preface=false,skin=false,story=false,byline=false;
-        for(int p=i;p>=0;p=parts[p].parent){preface|=CommentHtml::hasClass(parts[p],"preface");skin|=parts[p].attrs.value("id")=="workskin";story|=CommentHtml::hasClass(parts[p],"userstuff");byline|=CommentHtml::hasClass(parts[p],"byline");}
+        const auto &node=parts[i];bool preface=false,skin=false,story=false,byline=false,meta=false;
+        for(int p=i;p>=0;p=parts[p].parent){meta |= parts[p].tag=="dl" && CommentHtml::hasClass(parts[p],"work") && CommentHtml::hasClass(parts[p],"meta");preface|=CommentHtml::hasClass(parts[p],"preface");skin|=parts[p].attrs.value("id")=="workskin";story|=CommentHtml::hasClass(parts[p],"userstuff");byline|=CommentHtml::hasClass(parts[p],"byline");}
+        if(meta && !story && node.tag=="dd"){const auto value=CommentHtml::text(html.mid(node.begin,node.end-node.begin));if(CommentHtml::hasClass(node,"rating"))work.rating=value;if(CommentHtml::hasClass(node,"warning"))work.warnings=value;if(CommentHtml::hasClass(node,"language"))work.language=value;}
         if(!skin || !preface || story)continue;
         const auto text=CommentHtml::text(html.mid(node.begin,node.end-node.begin));
         if(node.tag=="h2" && CommentHtml::hasClass(node,"title") && work.title.isEmpty())work.title=text;
@@ -841,7 +842,7 @@ Work AO3Client::parseWorkDetails(const QString &html, const QString &workId)
 
     QRegularExpression ratingRx(QStringLiteral(R"regex(<span[^>]*class="[^"]*rating[^"]*"[^>]*title="([^"]*)"[^>]*>)regex"));
     QRegularExpressionMatch rm = ratingRx.match(html);
-    if (rm.hasMatch())
+    if (work.rating.isEmpty() && rm.hasMatch())
         work.rating = rm.captured(1).trimmed();
 
     return work;

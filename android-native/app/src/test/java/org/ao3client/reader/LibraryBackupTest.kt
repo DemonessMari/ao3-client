@@ -9,6 +9,11 @@ import java.io.File
 class LibraryBackupTest {
     @get:Rule val directory=TemporaryFolder()
     private fun fixture()=JSONObject(javaClass.classLoader!!.getResourceAsStream("library-backup-v1.json")!!.bufferedReader().use { it.readText() })
+    @Test fun backupsKeepTheOriginalOfflineDateAndLegacyBackupsDoNotPretendToBeFresh(){
+        val source=ReadingLibrary(directory.newFolder());val fic=Fic("123","Earlier copy","Writer");source.saveOffline(fic,listOf(Chapter("One","Earlier text")));source.remember(fic,savedAt=1_600_000_000_000)
+        val backup=LibraryBackup.snapshot(source,MemoryPreferences());val destination=ReadingLibrary(directory.newFolder());LibraryBackup.merge(backup,destination,MemoryPreferences());assertEquals(1_600_000_000_000,destination.entries().single().savedAt)
+        backup.getJSONArray("works").getJSONObject(0).remove("savedAt");val legacy=ReadingLibrary(directory.newFolder());LibraryBackup.merge(backup,legacy,MemoryPreferences());assertEquals(0L,legacy.entries().single().savedAt)
+    }
     @Test fun notesSurviveBackupAndLegacyCopiesStillLoad() {
         val source=ReadingLibrary(directory.newFolder()); val destination=ReadingLibrary(directory.newFolder())
         val chapters=listOf(Chapter("One","Story text","Before 世界","After chapter"))

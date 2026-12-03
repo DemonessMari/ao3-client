@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.AtomicMoveNotSupportedException
 import java.security.MessageDigest
 
-internal fun recoverableDraftField(name:String)=Regex("^(?:work|chapter|comment|collection|series)(?:\\[[A-Za-z0-9_]+\\])*\\[(?:title|content|summary|notes|endnotes|description|rating_string|archive_warning_ids|category_ids|fandom_string|relationship_string|character_string|freeform_string|tag_string|restricted|anonymous|unrevealed|hidden|moderated|language_id|pseud_ids|complete|expected_number_of_chapters)\\](?:\\[\\])?$").matches(name)
+internal fun recoverableDraftField(name:String)=Regex("^(?:work|chapter|comment|collection|series)(?:\\[[A-Za-z0-9_]+\\])*\\[(?:title|content|summary|notes|endnotes|description|rating_string|archive_warning_ids|category_ids|fandom_string|relationship_string|character_string|freeform_string|tag_string|restricted|anonymous|unrevealed|hidden|moderated|language_id|pseud_ids|pseud_id|complete|expected_number_of_chapters)\\](?:\\[\\])?$").matches(name)
 internal data class LocalDraft(val owner:String,val target:String,val fields:Map<String,List<String>>,val uncertain:Boolean=false)
 internal class LocalDrafts(private val root:File) {
     private fun file(owner:String,target:String):File {val hash=MessageDigest.getInstance("SHA-256").digest((owner+"\u0000"+target).toByteArray()).joinToString(""){"%02x".format(it)};return File(root,"$hash.json")}
