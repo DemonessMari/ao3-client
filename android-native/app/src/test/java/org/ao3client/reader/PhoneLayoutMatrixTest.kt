@@ -78,6 +78,8 @@ class PhoneLayoutMatrixTest {
             compose.runOnUiThread{controller.create();controller.get().viewModelStore.put("androidx.lifecycle.ViewModelProvider.DefaultKey:"+ClientState::class.java.canonicalName,vm);controller.start().resume().visible()}
             compose.waitForIdle();compose.runOnUiThread{assertSame(vm,ViewModelProvider(controller.get())[ClientState::class.java])}
             screen("home");capture("home")
+            compose.runOnUiThread{vm.loading=true};compose.mainClock.advanceTimeBy(600);capture("request-status");compose.onNodeWithContentDescription("Cancel request").assertIsDisplayed().performClick();assertFalse(vm.loading)
+            compose.onNodeWithText("AO3 help").performScrollTo().performClick();assertEquals("help",vm.screen);capture("help");compose.onNodeWithContentDescription("Back").performClick();assertEquals("home",vm.screen)
             screen("search");compose.runOnUiThread{vm.query="Sample";vm.search()};compose.waitUntil(10000){org.robolectric.shadows.ShadowLooper.idleMainLooper();!vm.loading};capture("search");compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("$title 1"));capture("search-results")
             screen("filters");capture("filters");compose.onNodeWithText("Apply and search").assertIsDisplayed()
             screen("details");capture("details");compose.onNodeWithText("Read fic").assertIsDisplayed()

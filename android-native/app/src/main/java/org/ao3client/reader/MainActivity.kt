@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
     BackHandler(vm.screen !in listOf("home", "reader")) {
         keyboard?.hide()
         if(vm.screen=="nativeTools"){vm.toolsBack();return@BackHandler}
-        vm.navigate(when (vm.screen) { "nativeTools"->vm.toolReturn; "accountForm"->vm.accountFormReturn; "skins" -> vm.skinReturn; "settings" -> vm.settingsReturn; "archiveBookmark" -> vm.bookmarkReturn; "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "filters" -> "search"; "details" -> vm.detailsReturn; "profile" -> vm.profileReturn; else -> "home" })
+        vm.navigate(when (vm.screen) { "nativeTools"->vm.toolReturn; "accountForm"->vm.accountFormReturn; "skins" -> vm.skinReturn; "settings" -> vm.settingsReturn; "archiveBookmark" -> vm.bookmarkReturn; "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "filters" -> "search"; "details" -> vm.detailsReturn; "profile" -> vm.profileReturn; "help" -> "home"; else -> "home" })
     }
     if(vm.screen=="website") {key(vm.websiteRevision) {ArchiveWebsiteScreen(vm)};return}
     if (vm.screen == "reader") { key(vm.selected?.id, vm.chapter, vm.readerRevision) { ReaderScreen(vm) }; return }
@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
             vm.error?.let { ErrorCard(it) { vm.error = null } }
             when(vm.screen) {
                 "home" -> HomeScreen(vm)
+                "help" -> HelpScreen(vm)
                 "search" -> SearchScreen(vm)
                 "library" -> LibraryScreen(vm)
                 "archiveBookmark" -> ArchiveBookmarkScreen(vm)
@@ -156,11 +157,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable private fun ClientTopBar(vm: ClientState) {
-    val showBack=vm.screen in listOf("nativeTools","accountForm","skins","archiveBookmark","comments","filters","details","login","profile","series","archiveList") || vm.screen=="settings" && vm.settingsReturn=="reader"
+    val showBack=vm.screen in listOf("nativeTools","accountForm","skins","archiveBookmark","comments","filters","details","login","profile","series","archiveList","help") || vm.screen=="settings" && vm.settingsReturn=="reader"
     val navigation: @Composable () -> Unit = {
         if(showBack)IconButton(onClick={if(vm.screen=="nativeTools")vm.toolsBack() else vm.navigate(when(vm.screen) {
             "nativeTools" -> vm.toolReturn; "accountForm" -> vm.accountFormReturn; "skins" -> vm.skinReturn; "settings" -> vm.settingsReturn; "archiveBookmark" -> vm.bookmarkReturn
-            "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "profile" -> vm.profileReturn; "login" -> "home"; "details" -> vm.detailsReturn; else -> "search"
+            "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "profile" -> vm.profileReturn; "login" -> "home"; "help" -> "home"; "details" -> vm.detailsReturn; else -> "search"
         })}) {Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
     }
     val account: @Composable () -> Unit = {
@@ -197,7 +198,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     } else TopAppBar(title={Text(when(vm.screen) {
-        "nativeTools" -> vm.toolPage?.title ?: "AO3 tools"; "accountForm" -> vm.accountForm?.title ?: "AO3 account"; "skins" -> "App skin"; "archiveBookmark" -> "AO3 bookmark"; "comments" -> "Comments"; "filters" -> "Search filters"
+        "help" -> "AO3 help"; "nativeTools" -> vm.toolPage?.title ?: "AO3 tools"; "accountForm" -> vm.accountForm?.title ?: "AO3 account"; "skins" -> "App skin"; "archiveBookmark" -> "AO3 bookmark"; "comments" -> "Comments"; "filters" -> "Search filters"
         "archiveList" -> vm.archiveList?.title.orEmpty(); "series" -> "Series"; "details" -> "About this fic"; "login" -> "Sign in"; "profile" -> vm.profileUser; else -> "Archive of Our Own"
     },maxLines=1,overflow=TextOverflow.Ellipsis)},navigationIcon=navigation,actions={account()},colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,scrolledContainerColor=Color.Transparent))
     }
@@ -212,7 +213,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable fun HomeScreen(vm:ClientState) {
-    var helpExpanded by rememberSaveable{mutableStateOf(false)}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("Home",style=MaterialTheme.typography.headlineMedium)}
         item {Text("${vm.libraryEntries.size} recent works · ${vm.libraryEntries.count{it.offline}} offline · ${vm.libraryEntries.count{it.favorite}} favorites")}
@@ -220,9 +220,15 @@ class MainActivity : ComponentActivity() {
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
         if(vm.libraryEntries.isEmpty())item{Text("Your recent reads will appear here.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
-        item {HorizontalDivider();MenuRow("AO3 help",onClick={helpExpanded=!helpExpanded},trailing={Text(if(helpExpanded)"−" else "+")})}
-        if(helpExpanded)item {Column {listOf("Help and FAQs" to "/faq","News" to "/admin_posts","News feed" to "/admin_posts.rss","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new").forEach{(title,path)->MenuRow(title,onClick={vm.showTools(path)})}}}
+        item {SkinOutlinedButton(onClick={vm.navigate("help")},modifier=Modifier.fillMaxWidth()){Text("AO3 help")}}
         item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){Text("Browse AO3 website")}}
+    }
+}
+@Composable private fun HelpScreen(vm:ClientState) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        items(listOf("Help and FAQs" to "/faq","News" to "/admin_posts","News feed" to "/admin_posts.rss","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy")) { (title,path) ->
+            SkinOutlinedButton(onClick={vm.showTools(path)},modifier=Modifier.fillMaxWidth()){Text(title)}
+        }
     }
 }
 @Composable fun SearchScreen(vm: ClientState) {
