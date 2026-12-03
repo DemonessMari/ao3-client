@@ -2,6 +2,8 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QDateTime>
+#include <QLocale>
+#include <QTimeZone>
 #include <QTimer>
 #include <memory>
 #include <limits>
@@ -12,7 +14,8 @@ struct RequestCooldown {
     void observe(int status,const QByteArray &retry,qint64 now=QDateTime::currentMSecsSinceEpoch()){
         if(status!=429)return;
         bool ok=false;const auto seconds=retry.trimmed().toLongLong(&ok);
-        const auto date=QDateTime::fromString(QString::fromLatin1(retry),Qt::RFC2822Date);
+        auto date=QDateTime::fromString(QString::fromLatin1(retry),Qt::RFC2822Date);
+        if(!date.isValid() && retry.trimmed().endsWith(" GMT")){date=QLocale::c().toDateTime(QString::fromLatin1(retry).trimmed(),"ddd, dd MMM yyyy HH:mm:ss 'GMT'");date.setTimeZone(QTimeZone(0));}
         const auto next=ok && seconds>=0?now+qMin(seconds,(std::numeric_limits<qint64>::max()-now)/1000)*1000:date.isValid()?date.toMSecsSinceEpoch():now+60000;
         until=qMax(until,qMax(now+1000,next));
     }

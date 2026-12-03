@@ -26,7 +26,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     private val draftJobs=mutableMapOf<String,Job>()
     private fun queueDraft(draft:LocalDraft){
         val key=draft.owner+"|"+draft.target;pendingDrafts[key]=draft;draftJobs.remove(key)?.cancel()
-        draftJobs[key]=viewModelScope.launch{delay(300);try{withContext(Dispatchers.IO){localDrafts.save(draft)};if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message}}
+        draftJobs[key]=viewModelScope.launch{delay(300);try{withContext(Dispatchers.IO+ArchiveRequestContext()){localDrafts.save(draft)};if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message}}
     }
     internal fun flushDrafts():Boolean {var ok=true;for((key,draft) in pendingDrafts.toMap())try{localDrafts.save(draft);if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:Exception){ok=false;error=e.message};return ok}
     private fun discardDraft(owner:String,target:String){val key=owner+"|"+target;draftJobs.remove(key)?.cancel();pendingDrafts.remove(key);localDrafts.remove(owner,target)}
@@ -39,9 +39,9 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     internal fun importedFontBytes()=File(getApplication<Application>().filesDir,"fonts").walkTopDown().filter{it.isFile}.sumOf{it.length()}
     internal fun exportLocalDrafts(owner:String,openStream:()->java.io.OutputStream)=load {
         check(owner==username.orEmpty()){"The account changed. Start the export again."};check(flushDrafts()){"Could not save pending drafts"}
-        val snapshot=localDrafts.export(owner).toString();withContext(Dispatchers.IO){openStream().use{it.write(snapshot.toByteArray())}};notice="Local drafts exported"
+        val snapshot=localDrafts.export(owner).toString();withContext(Dispatchers.IO+ArchiveRequestContext()){openStream().use{it.write(snapshot.toByteArray())}};notice="Local drafts exported"
     }
-    internal fun removeAllOffline()=load {withContext(Dispatchers.IO){library.entries().filter{it.offline}.forEach{library.removeOffline(it.fic.id)}};refreshLibrary();notice="Offline copies removed. Bookmarks and reading positions kept."}
+    internal fun removeAllOffline()=load {withContext(Dispatchers.IO+ArchiveRequestContext()){library.entries().filter{it.offline}.forEach{library.removeOffline(it.fic.id)}};refreshLibrary();notice="Offline copies removed. Bookmarks and reading positions kept."}
     private fun commentDraftOwner(form:CommentForm)=if(form.guest) "" else form.actor.ifEmpty{username.orEmpty()}
     private fun commentDraftTarget(form:CommentForm)= "comment|$commentsWork|${form.action}|${form.context}|${form.editing}"
     private fun persistCommentDraft(uncertain:Boolean=commentUncertain){val form=commentForm ?: return;queueDraft(LocalDraft(commentDraftOwner(form),commentDraftTarget(form),mapOf("comment[content]" to listOf(commentDraft)),uncertain))}
@@ -101,7 +101,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun tapZone(region:String,value:Int) {val action=value.coerceIn(-1,2);when(region){"Left"->tapLeft=action;"Center"->tapCenter=action;"Right"->tapRight=action;else->return};storage.edit().putInt("tap$region",action).apply()}
     fun tapEdge(value:Int) {tapEdge=value.coerceIn(20,40);storage.edit().putInt("tapEdge",tapEdge).apply()}
     fun verifyNativeSession()=load {
-        val previous=username;val confirmed=withContext(Dispatchers.IO){archive.session()}
+        val previous=username;val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.session()}
         if(confirmed==null){logout();notice="AO3 reports that the native session is signed out. Sign in again."}
         else if(previous!=null && confirmed!=previous){logout();notice="The native session belongs to a different account. Sign in again."}
         else {username=confirmed;notice="AO3 verified the native sign-in as $confirmed. A work can still be unavailable or restricted."}
@@ -126,7 +126,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         fontImporting=true; fontError=null
         viewModelScope.launch {
             try {
-                val font=withContext(Dispatchers.IO) {
+                val font=withContext(Dispatchers.IO+ArchiveRequestContext()) {
                     val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { cursor -> if(cursor.moveToFirst())cursor.getString(0) else null } ?: "Imported font"
                     resolver.openInputStream(uri)?.use { fontStore.import(it,name) } ?: error("Cannot read the font.")
                 }
@@ -182,7 +182,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val generation=kudosGeneration;websiteImporting=true;error=null;sessionJob?.cancel()
         viewModelScope.launch {
             try {
-                val user=withContext(Dispatchers.IO) {archive.useWebsiteSession(header,agent,expected)}
+                val user=withContext(Dispatchers.IO+ArchiveRequestContext()) {archive.useWebsiteSession(header,agent,expected)}
                 if(generation!=kudosGeneration)return@launch
                 ++kudosGeneration;kudosStates.clear();accountPending.clear()
                 archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision
@@ -208,7 +208,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(!refresh && archiveBookmark?.workId==id)return
         archiveBookmark=null;bookmarkUncertain=false
         load {
-            val form=withContext(Dispatchers.IO) {archive.archiveBookmark(id,expected)}
+            val form=withContext(Dispatchers.IO+ArchiveRequestContext()) {archive.archiveBookmark(id,expected)}
             if(revision==bookmarkRevision)archiveBookmark=form
         }
     }
@@ -219,7 +219,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         bookmarkSending=true;accountPending[draft.workId]=true;error=null
         viewModelScope.launch {
             try {
-                val result=withContext(Dispatchers.IO) {archive.saveArchiveBookmark(draft,deleting,expected)}
+                val result=withContext(Dispatchers.IO+ArchiveRequestContext()) {archive.saveArchiveBookmark(draft,deleting,expected)}
                 if(generation!=kudosGeneration || revision!=bookmarkRevision)return@launch
                 bookmarkUncertain=result.uncertain
                 if(result.success) {archiveBookmark=null;if(screen=="archiveBookmark")navigate(bookmarkReturn);notice=result.message}
@@ -240,7 +240,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         accountPending[id]=true
         viewModelScope.launch {
             try {
-                val message=withContext(Dispatchers.IO) {action(expected)}
+                val message=withContext(Dispatchers.IO+ArchiveRequestContext()) {action(expected)}
                 if(generation==kudosGeneration)notice=message
             } catch(e:CancellationException) {throw e}
               catch(e:Exception) {if(generation==kudosGeneration)error=e.message ?: "Account action unavailable"}
@@ -256,7 +256,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         kudosStates[id]="Sending kudos…"
         viewModelScope.launch {
             try {
-                val result=withContext(Dispatchers.IO) { archive.giveKudos(id,expected) }
+                val result=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.giveKudos(id,expected) }
                 if(generation!=kudosGeneration)return@launch
                 kudosStates[id]=if(result.success) "Kudos given" else if(result.uncertain) "Check kudos on AO3" else "Kudos unavailable"
                 notice=result.message
@@ -266,12 +266,12 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     var officialDownloads by mutableStateOf<List<OfficialDownload>?>(null)
     fun fetchOfficialDownloads(id:String)=load {
-        val formats=withContext(Dispatchers.IO) { archive.downloads(id) }
+        val formats=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.downloads(id) }
         if(selected?.id==id) officialDownloads=formats
     }
     fun saveOfficialDownload(id:String,item:OfficialDownload,uri:android.net.Uri,websiteCookie:String?=null,websiteAgent:String?=null)=load {
         officialDownloads=null
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO+ArchiveRequestContext()) {
             val session=if(websiteAgent!=null)websiteCookie to websiteAgent else archive.downloadSession(item,id)
             val bytes=OfficialDownloads.fetch(item,id,session.first,session.second)
             ensureActive()
@@ -292,7 +292,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(screen!="comments") { commentsReturn=screen;commentsPage=null; }
         if(commentsWork!=workId) { commentForm=null;commentDraft="";commentUncertain=false;++commentFormRevision }
         commentsWork=workId; navigate("comments")
-        load { commentsPage=withContext(Dispatchers.IO) { archive.comments(workId,page) };commentUncertain=false }
+        load { commentsPage=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.comments(workId,page) };commentUncertain=false }
     }
     var commentForm by mutableStateOf<CommentForm?>(null)
     var commentDraft by mutableStateOf("")
@@ -306,7 +306,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(commentSending || commentUncertain) return
         val revision=++commentFormRevision;val work=commentsWork
         load {
-            val form=withContext(Dispatchers.IO) { archive.commentForm(work,replyId) }
+            val form=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.commentForm(work,replyId) }
             if(revision==commentFormRevision && work==commentsWork) {
                 commentForm=form;commentDraft=form.initialText;commentPseud=form.hidden["comment[pseud_id]"].orEmpty();recoverCommentDraft(form)
             }
@@ -317,10 +317,10 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val user=username ?: return
         if(action=="Edit"){
             val revision=++commentFormRevision
-            load {val form=withContext(Dispatchers.IO){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;recoverCommentDraft(form);commentPseud=form.hidden["comment[pseud_id]"].orEmpty()}}
+            load {val form=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;recoverCommentDraft(form);commentPseud=form.hidden["comment[pseud_id]"].orEmpty()}}
         }else {
             commentSending=true;error=null;val context=commentsWork
-            viewModelScope.launch {try{val result=withContext(Dispatchers.IO){archive.manageComment(id,action,user)};if(username==user && commentsWork==context && screen=="comments"){commentUncertain=result.uncertain;if(result.error.isNotBlank())error=result.error else {notice=result.notice;if(action=="Delete" && commentsWork=="comment:$id"){commentForm=null;commentDraft="";val back=commentsReturn;navigate(back);if(back=="archiveList")showArchiveList(archiveKind,archiveId,archiveList?.page ?: 1)}else showComments(commentsWork,commentsPage?.page ?: 1)}}}catch(e:Exception){if(e is CancellationException)throw e;error=e.message}finally{commentSending=false}}
+            viewModelScope.launch {try{val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.manageComment(id,action,user)};if(username==user && commentsWork==context && screen=="comments"){commentUncertain=result.uncertain;if(result.error.isNotBlank())error=result.error else {notice=result.notice;if(action=="Delete" && commentsWork=="comment:$id"){commentForm=null;commentDraft="";val back=commentsReturn;navigate(back);if(back=="archiveList")showArchiveList(archiveKind,archiveId,archiveList?.page ?: 1)}else showComments(commentsWork,commentsPage?.page ?: 1)}}}catch(e:Exception){if(e is CancellationException)throw e;error=e.message}finally{commentSending=false}}
         }
     }
     fun closeComment() { if(!commentSending) { ++commentFormRevision;commentForm=null } }
@@ -331,7 +331,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         persistCommentDraft(true);if(!flushDrafts())return;commentSending=true;error=null
         viewModelScope.launch {
             try {
-                val result=withContext(Dispatchers.IO) { archive.postComment(form,text,pseud,name,email) }
+                val result=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.postComment(form,text,pseud,name,email) }
                 if(work==commentsWork && actor==username && revision==commentFormRevision) {
                     commentUncertain=result.uncertain;persistCommentDraft(result.uncertain)
                     if(result.error.isNotBlank() || result.uncertain) error=result.error.ifBlank{result.notice}
@@ -370,7 +370,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     var readerRevision by mutableIntStateOf(0)
     private var requestRevision = 0
     private var sessionJob: Job? = null
-    init { if(ReaderFontStore.validId(preferences.fontFamily) && importedFonts.none { it.id==preferences.fontFamily })appearance(family="serif"); if(preferences.service=="https://translate.cutie.dating") { preferences=preferences.copy(service=""); storage.edit().putString("service","").putBoolean("translationConsented",false).apply() }; refreshLibrary(); if(storage.getBoolean("resumeReader",false)) libraryEntries.firstOrNull { it.fic.id==storage.getString("lastFic","") }?.let { openLibrary(it) }; if(checkSession) sessionJob = viewModelScope.launch { try { val confirmed=withContext(Dispatchers.IO) { archive.session() };if(username!=confirmed){clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false};username=confirmed } catch (_: Exception) { /* Browsing remains usable offline. */ } } }
+    init { if(ReaderFontStore.validId(preferences.fontFamily) && importedFonts.none { it.id==preferences.fontFamily })appearance(family="serif"); if(preferences.service=="https://translate.cutie.dating") { preferences=preferences.copy(service=""); storage.edit().putString("service","").putBoolean("translationConsented",false).apply() }; refreshLibrary(); if(storage.getBoolean("resumeReader",false)) libraryEntries.firstOrNull { it.fic.id==storage.getString("lastFic","") }?.let { openLibrary(it) }; if(checkSession) sessionJob = viewModelScope.launch { try { val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.session() };if(username!=confirmed){clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false};username=confirmed } catch (_: Exception) { /* Browsing remains usable offline. */ } } }
     private fun load(block: suspend () -> Unit) {
         loadJob?.cancel(); val revision = ++requestRevision; error = null; loading = true
         loadJob = viewModelScope.launch {
@@ -413,7 +413,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         screen = "search"
         val account = ownWorks; val mode=accountList; val user = username; val querySnapshot = appliedQuery; val filterSnapshot = appliedFilters
         load {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO+ArchiveRequestContext()) {
                 if (account) {val name=user ?: error("Please sign in first");if(mode=="works")archive.works(name,page) else archive.accountReadings(name,page,mode=="later")}
                 else archive.search(querySnapshot, page, filterSnapshot)
             }
@@ -427,13 +427,13 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(screen != "details" || detailsReturn != "profile") profileReturn = screen
         profileUser = name; profile = null; profileListing = null; profileTab = "profile"; screen = "profile"
         subscriptionState("User",name)
-        load { profile = withContext(Dispatchers.IO) { archive.profile(name) } }
+        load { profile = withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.profile(name) } }
     }
     fun profileWorks(bookmarks: Boolean, page: Int = 1) {
         profileTab = if(bookmarks) "bookmarks" else "works"
         if(page == 1) profileListing = null
         val name = profileUser
-        load { profileListing = withContext(Dispatchers.IO) { archive.authorWorks(name, page, bookmarks) } }
+        load { profileListing = withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.authorWorks(name, page, bookmarks) } }
     }
     fun myWorks() {
         if (username == null) { navigate("login"); return }
@@ -450,13 +450,13 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     private fun subscriptionState(type:String,target:String) {
         val user=username ?: return;val key="$type:$target";if(entitySubscriptionPending[key]==true)return
         val revision=(subscriptionRevisions[key] ?: 0)+1;subscriptionRevisions[key]=revision
-        viewModelScope.launch {try{val state=withContext(Dispatchers.IO){archive.entitySubscription(type,target,user)};if(user==username && subscriptionRevisions[key]==revision && state!=null)entitySubscriptions[key]=state}catch(e:Exception){if(e is CancellationException)throw e}}
+        viewModelScope.launch {try{val state=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.entitySubscription(type,target,user)};if(user==username && subscriptionRevisions[key]==revision && state!=null)entitySubscriptions[key]=state}catch(e:Exception){if(e is CancellationException)throw e}}
     }
     fun setEntitySubscription(type:String,target:String,subscribed:Boolean) {
         val user=username ?: return;val key="$type:$target";if(entitySubscriptionPending[key]==true)return
         subscriptionRevisions[key]=(subscriptionRevisions[key] ?: 0)+1
         entitySubscriptionPending[key]=true
-        viewModelScope.launch {try{val state=withContext(Dispatchers.IO){archive.entitySubscription(type,target,user,subscribed)};if(user==username){if(state!=null){entitySubscriptions[key]=state;notice="Subscription confirmed by AO3."}else error="AO3 does not offer a subscription here."}}catch(e:Exception){if(e is CancellationException)throw e;if(user==username){error=e.message;entitySubscriptions.remove(key)}}finally{entitySubscriptionPending.remove(key)}}
+        viewModelScope.launch {try{val state=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.entitySubscription(type,target,user,subscribed)};if(user==username){if(state!=null){entitySubscriptions[key]=state;notice="Subscription confirmed by AO3."}else error="AO3 does not offer a subscription here."}}catch(e:Exception){if(e is CancellationException)throw e;if(user==username){error=e.message;entitySubscriptions.remove(key)}}finally{entitySubscriptionPending.remove(key)}}
     }
     private var archiveOrigin:SeriesOrigin?=null
     private val archiveTrail=mutableListOf<Triple<String,String,Int>>()
@@ -497,7 +497,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(!reload && path==toolPage?.source)return
         val user=username.orEmpty();val route=NativeTools.route(path,user) ?: run{error="This AO3 page is unavailable in native tools.";return}
         val revision=++toolRevision;toolPath=route;toolPage=null;toolDraft=emptyMap();toolUploads=emptyMap();toolUncertain=false
-        load{val page=withContext(Dispatchers.IO){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty()){toolPage=page;recoverToolDrafts(page)}}
+        load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty()){toolPage=page;recoverToolDrafts(page)}}
     }
     internal fun addToolSection(formKey:String,sectionKey:String) {
         if(toolSending || toolUncertain)return
@@ -507,7 +507,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     internal fun saveToolExport(id:String,openStream:()->java.io.OutputStream)=load {
         val file=toolPage?.download?.takeIf{it.id==id} ?: error("This export is no longer available.")
-        withContext(Dispatchers.IO){openStream().use{it.write(file.bytes)}}
+        withContext(Dispatchers.IO+ArchiveRequestContext()){openStream().use{it.write(file.bytes)}}
         notice="Export saved."
     }
     internal fun submitTool(form:ToolForm,button:ToolSubmit) {
@@ -515,10 +515,10 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         persistToolDraft(form,true);if(!flushDrafts())return;val revision=++toolRevision;val draft=toolDraft[form.key].orEmpty();val uploads=toolUploads[form.key].orEmpty().values.toList();toolSending=true;error=null
         toolJob=viewModelScope.launch {
             try {
-                val next=withContext(Dispatchers.IO){archive.submitTools(form,draft,button,uploads,page.user)}
+                val next=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.submitTools(form,draft,button,uploads,page.user)}
                 if(revision==toolRevision && page.user==username.orEmpty()){if(next.inProgress){persistToolDraft(form,false)}else discardDraft(page.user,toolDraftTarget(form));toolPage=next;toolPath=next.source;toolDraft=emptyMap();toolUploads=emptyMap();if(form.action.contains("/pseuds"))avatarRevision++}
             }catch(e:CancellationException){throw e}catch(e:ToolSubmissionUncertain){if(revision==toolRevision){toolUncertain=true;error=e.message}}catch(e:Exception){if(revision==toolRevision)error=e.message ?: "Could not open this AO3 page."}finally{if(revision==toolRevision){toolSending=false;if(form.method=="post" && (form.action.contains(Regex("/(?:changed_password|changed_username|changed_email|confirm_change_email)$"))))viewModelScope.launch {
-                    try{val confirmed=withContext(Dispatchers.IO){archive.session()};if(username==page.user){val expected=draft["new_login"]?.firstOrNull().orEmpty();if(confirmed==null){clearAccountEditor();username=null;notice="AO3 signed out the native session. Sign in again to continue.";navigate("login")}else if(confirmed!=page.user){if(expected.isNotEmpty() && confirmed.equals(expected,true)){clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed;notice="AO3 verified your new username.";navigate("account")}else{logout();notice="The native session changed. Sign in again."}}}}catch(e:CancellationException){throw e}catch(_:Exception){}
+                    try{val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.session()};if(username==page.user){val expected=draft["new_login"]?.firstOrNull().orEmpty();if(confirmed==null){clearAccountEditor();username=null;notice="AO3 signed out the native session. Sign in again to continue.";navigate("login")}else if(confirmed!=page.user){if(expected.isNotEmpty() && confirmed.equals(expected,true)){clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed;notice="AO3 verified your new username.";navigate("account")}else{logout();notice="The native session changed. Sign in again."}}}}catch(e:CancellationException){throw e}catch(_:Exception){}
                 }}}
         }
     }
@@ -534,14 +534,14 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         navigate("accountForm")
         if(!reload && original?.source==source){return}
         accountFormKind=kind;accountFormId=id;accountForm=null;accountDraft=emptyMap();accountUncertain=false
-        load {val form=withContext(Dispatchers.IO){archive.accountForm(kind,id,user)};if(user==username){accountForm=form;accountDraft=form.fields.associate{it.name to it.values}}}
+        load {val form=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.accountForm(kind,id,user)};if(user==username){accountForm=form;accountDraft=form.fields.associate{it.name to it.values}}}
     }
     internal fun saveAccountEditor() {
         val original=accountForm ?: return;if(accountSending || accountUncertain || original.user!=username)return
         val draft=accountDraft;val revision=++accountSaveRevision;accountSending=true;error=null
         accountSaveJob=viewModelScope.launch {
             try {
-                val result=withContext(Dispatchers.IO){archive.saveAccountForm(original,draft)}
+                val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.saveAccountForm(original,draft)}
                 if(revision!=accountSaveRevision || username!=original.user || accountForm?.source!=original.source)return@launch
                 accountUncertain=result.uncertain
                 if(result.success){if(original.kind=="pseud")avatarRevision++;accountForm=null;accountDraft=emptyMap();notice=result.message;if(screen=="accountForm"){navigate(accountFormReturn);if(screen=="archiveList")showArchiveList(archiveKind,archiveId,archiveList?.page ?: 1) else if(screen=="profile")showProfile("/users/$profileUser")}}
@@ -564,21 +564,21 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             val mode=kind.removePrefix("search:")
             if(page==0){archiveList=ArchivePage(DiscoverySearch.title(mode),emptyList(),0,1);return}
             val values=discoveryApplied[mode].orEmpty()
-            load {archiveList=withContext(Dispatchers.IO){archive.discovery(mode,values,page)}};return
+            load {archiveList=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.discovery(mode,values,page)}};return
         }
-        load {val result=withContext(Dispatchers.IO){archive.archivePage(kind,user,id,page)};if(kind in listOf("series","media","fandoms") || username==user)archiveList=result}
+        load {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePage(kind,user,id,page)};if(kind in listOf("series","media","fandoms") || username==user)archiveList=result}
         if(kind=="series")subscriptionState("Series",id)
     }
     internal fun actOnInboxSelection(ids:Set<String>,label:String) {
         if(loading || archiveUncertain || archiveKind!="inbox")return
         val user=username ?: return;val page=archiveList?.page ?: return
-        load {try {val result=withContext(Dispatchers.IO){archive.archiveInboxBatch(user,page,ids,label)};if(username==user){archiveList=result;notice="Changes confirmed by AO3."}}catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}}
+        load {try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archiveInboxBatch(user,page,ids,label)};if(username==user){archiveList=result;notice="Changes confirmed by AO3."}}catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}}
     }
     internal fun actOnArchiveEntry(entry:ArchiveEntry,label:String) {
         if(loading || archiveUncertain)return
         val user=username ?: return;val kind=archiveKind;val id=archiveId;val page=archiveList?.page ?: return
         load {
-            try {val result=withContext(Dispatchers.IO){archive.archivePageAction(kind,user,id,page,entry.id,label)};if(username==user){archiveList=result;notice="Change confirmed by AO3."}}
+            try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePageAction(kind,user,id,page,entry.id,label)};if(username==user){archiveList=result;notice="Change confirmed by AO3."}}
             catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}
         }
     }
@@ -600,7 +600,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         }
     }
     private fun openListedWork(id:String)=load {
-        val fic=withContext(Dispatchers.IO){archive.workDetails(id)}
+        val fic=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.workDetails(id)}
         officialDownloads=null;selected=fic;chapters=emptyList();translation=null;detailsReturn="archiveList";readerReturn="details";screen="details"
     }
     private data class SeriesOrigin(val fic:Fic,val chapters:List<Chapter>,val chapter:Int,val translation:String?,val detailsReturn:String,val readerReturn:String)
@@ -612,17 +612,17 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(screen=="reader")saveProgress()
         seriesOrigin=SeriesOrigin(fic,chapters,chapter,translation,if(detailsReturn=="series") "home" else detailsReturn,readerReturn)
         seriesReturn=screen;workSeries=null;navigate("series")
-        load {workSeries=withContext(Dispatchers.IO){archive.series(fic.id)}}
+        load {workSeries=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.series(fic.id)}}
     }
     fun openSeriesWork(id:String) = load {
-        val fic=withContext(Dispatchers.IO){archive.workDetails(id)}
+        val fic=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.workDetails(id)}
         officialDownloads=null;translation=null;selected=fic;chapters=emptyList();detailsReturn="series";readerReturn="details";screen="details"
     }
     fun showDetails(fic: Fic) { officialDownloads=null; detailsReturn = screen; readerReturn = "details"; if(selected?.id != fic.id) chapters = emptyList(); selected = fic; navigate("details") }
     fun read() {
         val fic = selected ?: return
         load {
-            val result = withContext(Dispatchers.IO) { val content = library.load(fic.id) ?: archive.read(fic.id).first; library.remember(fic); content }
+            val result = withContext(Dispatchers.IO+ArchiveRequestContext()) { val content = library.load(fic.id) ?: archive.read(fic.id).first; library.remember(fic); content }
             chapters = result
             storage.edit().putString("lastFic",fic.id).putBoolean("resumeReader",true).apply()
             refreshLibrary(); refreshBookmarks()
@@ -633,11 +633,11 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
 
     fun exportLibrary(openStream: () -> java.io.OutputStream, includeDownloads:Boolean = true) = load {
         saveProgress()
-        withContext(Dispatchers.IO) { openStream().bufferedWriter().use { val data=LibraryBackup.snapshot(library,storage,includeDownloads).toString(); require(data.toByteArray(Charsets.UTF_8).size<=LibraryBackup.MAX_BYTES) { "Backup exceeds 100 MB. Export reading data without downloads, and save large fics separately as text." }; it.write(data) } }
+        withContext(Dispatchers.IO+ArchiveRequestContext()) { openStream().bufferedWriter().use { val data=LibraryBackup.snapshot(library,storage,includeDownloads).toString(); require(data.toByteArray(Charsets.UTF_8).size<=LibraryBackup.MAX_BYTES) { "Backup exceeds 100 MB. Export reading data without downloads, and save large fics separately as text." }; it.write(data) } }
         notice="Library backup exported. Keep it private: it contains reading history and downloaded text."
     }
     fun importLibrary(openStream: () -> java.io.InputStream) = load {
-        withContext(Dispatchers.IO) { openStream().use {
+        withContext(Dispatchers.IO+ArchiveRequestContext()) { openStream().use {
             val bytes=readBackupBytes(it); require(bytes.size<=LibraryBackup.MAX_BYTES) { "Backup exceeds 100 MB" }
             LibraryBackup.merge(JSONObject(String(bytes,Charsets.UTF_8)),library,storage)
         } }
@@ -648,11 +648,11 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun saveOffline(images:Boolean=false) {
         val fic = selected ?: return; val content = chapters
         if(content.isEmpty()) return
-        load { val saved=withContext(Dispatchers.IO) { val context=currentCoroutineContext();val saved=if(images)cacheChapterImages(content){url->context.ensureActive();fetchReadingImage(url)} else content;context.ensureActive();library.saveOffline(fic, saved);saved }; if(selected?.id==fic.id)chapters=saved; refreshLibrary();notice="Saved offline" }
+        load { val saved=withContext(Dispatchers.IO+ArchiveRequestContext()) { val context=currentCoroutineContext();val saved=if(images)cacheChapterImages(content){url->context.ensureActive();fetchReadingImage(url)} else content;context.ensureActive();library.saveOffline(fic, saved);saved }; if(selected?.id==fic.id)chapters=saved; refreshLibrary();notice="Saved offline" }
     }
     fun favorite(ficId: String, value: Boolean) { try { library.favorite(ficId, value); refreshLibrary() } catch(e: Exception) { error = e.message } }
     fun updateOffline(entry:LibraryEntry)=load {
-        val downloaded=withContext(Dispatchers.IO){
+        val downloaded=withContext(Dispatchers.IO+ArchiveRequestContext()){
             val current=archive.workDetails(entry.fic.id);val content=archive.read(entry.fic.id).first
             val images=entry.includesImages || library.load(entry.fic.id).orEmpty().any{it.html.contains("data:image/")}
             val saved=if(images)cacheChapterImages(content){fetchReadingImage(it)} else content
@@ -716,12 +716,12 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         ++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision
         sessionJob?.cancel()
         val editor=toolPage;val editorHistory=toolHistory;val editorDraft=toolDraft;val editorUploads=toolUploads;val uncertain=toolUncertain
-        val confirmed=withContext(Dispatchers.IO) { archive.login(name.trim(), password) };clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed
+        val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.login(name.trim(), password) };clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed
         val writing=editor!=null && editor.user==confirmed && editor.forms.any{form->form.fields.any{field->field.name.startsWith("work[") || field.name.startsWith("chapter[") || field.name.startsWith("collection[") || field.name.startsWith("series[")}} && (editor.inProgress || editorDraft.isNotEmpty() || editorUploads.isNotEmpty() || editorHistory.any{it.page.user==confirmed && (it.page.inProgress || it.draft.isNotEmpty() || it.uploads.isNotEmpty())})
         if(writing){toolHistory=editorHistory.filter{it.page.user==confirmed};toolPage=editor;toolPath=editor!!.source;toolDraft=editorDraft.mapValues{(_,fields)->fields.filterKeys{!it.contains("password",true)}};toolUploads=editorUploads;toolUncertain=uncertain;screen="nativeTools";notice="Signed in. Your unsaved editor was kept."}else screen = "home"
     }
     fun logout() { clearAccountEditor(); entitySubscriptions.clear();entitySubscriptionPending.clear();++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision;sessionJob?.cancel(); loadJob?.cancel(); archive.logout(); username = null; commentsPage=null; commentsWork="";commentForm=null;commentDraft="";commentEmail="";++commentFormRevision; searchListing = null; accountListing = null; archiveList=null;selected = null; chapters = emptyList(); ownWorks = false; navigate("home") }
-    suspend fun suggestions(type: String, term: String) = withContext(Dispatchers.IO) { archive.suggest(type, term) }
+    suspend fun suggestions(type: String, term: String) = withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.suggest(type, term) }
     fun savePreferences(value: Preferences) {
         val code = value.language.trim().lowercase()
         if (!code.matches(Regex("[a-z]{2,3}(?:-[a-z]{2,4})?")) || (value.service.isNotBlank() && !validTranslationService(value.service.trim()))) { error = "Enter a language code and an HTTPS translation URL, or leave it blank. HTTP is allowed for localhost only."; return }
@@ -760,7 +760,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
                 for ((i, piece) in pieces.withIndex()) {
                     ensureActive(); translationProgress = "Translating ${i + 1} of ${pieces.size}"
                     if(i > 0) result.append("\n")
-                    result.append(withContext(Dispatchers.IO) {
+                    result.append(withContext(Dispatchers.IO+ArchiveRequestContext()) {
                         val base = URL(prefs.service)
                         val endpoint = if (base.path.trim('/').endsWith("translate")) base else URL(prefs.service.trimEnd('/') + "/translate")
                         val connection = endpoint.openConnection() as HttpURLConnection

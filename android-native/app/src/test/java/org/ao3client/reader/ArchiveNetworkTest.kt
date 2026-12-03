@@ -5,6 +5,7 @@ import java.net.URL
 import java.io.ByteArrayInputStream
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.*
 
 class ArchiveNetworkTest {
     private class Reply(url:URL,val code:Int,val html:String,val location:String?=null,val headers:Map<String,String> = emptyMap()):HttpURLConnection(url) {
@@ -19,6 +20,12 @@ class ArchiveNetworkTest {
         override fun getErrorStream()=ByteArrayInputStream(html.toByteArray())
         override fun getHeaderFields():Map<String,List<String>> = emptyMap()
         override fun getHeaderField(name:String)=if(name=="Location")location else headers[name]
+    }
+    @Test fun canceledReadCannotOpenAnotherConnection()=runBlocking {
+        val entered=java.util.concurrent.CountDownLatch(1);val resume=java.util.concurrent.CountDownLatch(1);var calls=0
+        val client=Archive(MemoryPreferences(),connectionFactory={url->calls++;Reply(url,200,"<p>Not requested</p>")})
+        val job=launch(Dispatchers.IO+ArchiveRequestContext()){entered.countDown();resume.await();client.search("old query",1,emptyMap())}
+        entered.await();job.cancel();resume.countDown();job.join();assertTrue(job.isCancelled);assertEquals(0,calls)
     }
     @Test fun commentsUseFreshTokensAndCannotBeRepostedAfterAnAccountChange(){
         val html=javaClass.classLoader!!.getResource("comment-form.html")!!.readText();val calls=mutableListOf<Reply>()

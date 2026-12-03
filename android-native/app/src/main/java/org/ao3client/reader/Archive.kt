@@ -185,6 +185,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
     private val requestCooldown=RequestCooldown()
     private val networkSlots=java.util.concurrent.Semaphore(2,true)
     private fun request(path: String, form: Map<String,String>? = null, expectedGeneration:Int? = null, referer:String? = null, cookieJar:CookieManager=cookies, userAgent:String?=null, persist:Boolean=true,extraFields:List<Pair<String,String>> = emptyList(),uploads:List<ToolUpload> = emptyList(),resolved:((String)->Unit)?=null,onRedirect:(()->Unit)?=null,received:((String,ByteArray,String,String)->Boolean)?=null): String {
+        ArchiveRequestContext.check()
         val generation = expectedGeneration ?: cookieGeneration
         var url = URL(BASE + path)
         var post = form
@@ -192,7 +193,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
             if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
             require(url.protocol == "https" && url.host == "archiveofourown.org" && url.port in listOf(-1,443) && url.userInfo==null) { "Unexpected redirect from AO3" }
             networkSlots.acquire()
-            val connection=try {requestCooldown.check();connectionFactory(url)}catch(e:Exception){networkSlots.release();throw e}
+            val connection=try {ArchiveRequestContext.check();requestCooldown.check();connectionFactory(url)}catch(e:Exception){networkSlots.release();throw e}
             try {
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
@@ -206,6 +207,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                 }
                 if (!cookieHeader.isNullOrEmpty()) connection.setRequestProperty("Cookie", cookieHeader.joinToString("; "))
                 if(referer!=null)connection.setRequestProperty("Referer",BASE+referer)
+                ArchiveRequestContext.check()
                 post?.let { values ->
                     connection.requestMethod = "POST"; connection.doOutput = true
                     val fields=values.entries.map{it.key to it.value}+extraFields
@@ -239,6 +241,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                         if (body.contains("archive is down for maintenance", true)) error("AO3 is down for maintenance (HTTP $status). Try again later.")
                         error("AO3 returned HTTP $status. Please try again later.")
                     }
+                    ArchiveRequestContext.check()
                     resolved?.invoke(url.toURI().rawPath+(url.toURI().rawQuery?.let{"?$it"} ?: ""))
                     return body
                 }
