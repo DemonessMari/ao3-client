@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QTimer>
 #include <QTextEdit>
 #include <QDockWidget>
 #include <QLineEdit>
@@ -52,6 +53,12 @@ private slots:
     void showLoginView();
 
 private:
+    QTimer *m_draftTimer=nullptr;
+    QString m_commentDraftOwner,m_submittedDraftTarget;
+    bool saveLocalDrafts();
+    void queueLocalDrafts();
+    void recoverLocalToolDrafts();
+    QString commentDraftTarget() const;
     void showNativeTools(const QString &path,bool reload=false);
     void renderNativeTools();
     QWidget *m_toolsWidget=nullptr;
@@ -154,6 +161,7 @@ private:
     int m_beforeReader = 2;
     QLabel *m_mobileStatus = nullptr;
     QString m_pendingReadId;
+    QString updateSavedCopy;
     void showSeries(const QString &id);
     QWidget *m_seriesPage=nullptr;
     QVBoxLayout *m_seriesLayout=nullptr;

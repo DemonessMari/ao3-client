@@ -21,6 +21,48 @@ data class Preferences(val language: String = "en", val filterLanguage: Boolean 
 class ClientState @JvmOverloads constructor(app: Application, checkSession: Boolean = true, archiveFactory:(android.content.SharedPreferences)->Archive={Archive(it)}) : AndroidViewModel(app) {
     val storage = app.getSharedPreferences("native-reader", Context.MODE_PRIVATE)
     private val archive = archiveFactory(storage)
+    private val localDrafts=LocalDrafts(File(app.filesDir,"drafts"))
+    private val pendingDrafts=mutableMapOf<String,LocalDraft>()
+    private val draftJobs=mutableMapOf<String,Job>()
+    private fun queueDraft(draft:LocalDraft){
+        val key=draft.owner+"|"+draft.target;pendingDrafts[key]=draft;draftJobs.remove(key)?.cancel()
+        draftJobs[key]=viewModelScope.launch{delay(300);try{withContext(Dispatchers.IO){localDrafts.save(draft)};if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message}}
+    }
+    internal fun flushDrafts():Boolean {var ok=true;for((key,draft) in pendingDrafts.toMap())try{localDrafts.save(draft);if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:Exception){ok=false;error=e.message};return ok}
+    private fun discardDraft(owner:String,target:String){val key=owner+"|"+target;draftJobs.remove(key)?.cancel();pendingDrafts.remove(key);localDrafts.remove(owner,target)}
+    internal fun savedDraftBytes()=localDrafts.size()
+    internal fun discardAllDrafts(){
+        if(toolSending || commentSending)return
+        val owner=username.orEmpty();for((key,draft) in pendingDrafts.toMap())if(draft.owner==owner){draftJobs.remove(key)?.cancel();pendingDrafts.remove(key)}
+        localDrafts.clear(owner);clearTools();commentForm=null;commentDraft="";notice="Local drafts discarded"
+    }
+    internal fun importedFontBytes()=File(getApplication<Application>().filesDir,"fonts").walkTopDown().filter{it.isFile}.sumOf{it.length()}
+    internal fun exportLocalDrafts(owner:String,openStream:()->java.io.OutputStream)=load {
+        check(owner==username.orEmpty()){"The account changed. Start the export again."};check(flushDrafts()){"Could not save pending drafts"}
+        val snapshot=localDrafts.export(owner).toString();withContext(Dispatchers.IO){openStream().use{it.write(snapshot.toByteArray())}};notice="Local drafts exported"
+    }
+    internal fun removeAllOffline()=load {withContext(Dispatchers.IO){library.entries().filter{it.offline}.forEach{library.removeOffline(it.fic.id)}};refreshLibrary();notice="Offline copies removed. Bookmarks and reading positions kept."}
+    private fun commentDraftOwner(form:CommentForm)=if(form.guest) "" else form.actor.ifEmpty{username.orEmpty()}
+    private fun commentDraftTarget(form:CommentForm)= "comment|$commentsWork|${form.action}|${form.context}|${form.editing}"
+    private fun persistCommentDraft(uncertain:Boolean=commentUncertain){val form=commentForm ?: return;queueDraft(LocalDraft(commentDraftOwner(form),commentDraftTarget(form),mapOf("comment[content]" to listOf(commentDraft)),uncertain))}
+    internal fun editCommentDraft(text:String){commentDraft=text;persistCommentDraft()}
+    private fun recoverCommentDraft(form:CommentForm){
+        flushDrafts();val draft=localDrafts.load(commentDraftOwner(form),commentDraftTarget(form)) ?: return
+        commentDraft=draft.fields["comment[content]"]?.firstOrNull().orEmpty();commentUncertain=draft.uncertain
+        notice=if(draft.uncertain)"Recovered comment. It may already have been sent; check AO3 before posting again." else "Recovered unsent comment"
+    }
+    private fun toolDraftTarget(form:ToolForm)="tools|${form.source}|${form.authorityKey.ifEmpty{form.key}}"
+    internal fun allowCommentRetry(){commentUncertain=false;persistCommentDraft(false)}
+    internal fun allowToolRetry(){toolUncertain=false;toolPage?.forms?.forEach{persistToolDraft(it,false)}}
+    internal fun discardToolRecovery(form:ToolForm){discardDraft(username.orEmpty(),toolDraftTarget(form));notice="Local draft discarded"}
+    private fun persistToolDraft(form:ToolForm,uncertain:Boolean=false){queueDraft(LocalDraft(username.orEmpty(),toolDraftTarget(form),form.fields.filter{recoverableDraftField(it.name) && it.type !in listOf("password","file")}.associate{it.name to it.values}+toolDraft[form.key].orEmpty(),uncertain))}
+    private fun recoverToolDrafts(page:ToolPage){
+        flushDrafts();for(form in page.forms){val saved=localDrafts.load(page.user,toolDraftTarget(form)) ?: continue
+            val fields=saved.fields.filterKeys{name->form.fields.any{it.name==name && it.type!="password" && it.type!="file"}}
+            if(fields.isNotEmpty()){toolDraft=toolDraft+(form.key to fields);toolUncertain=toolUncertain || saved.uncertain;notice=if(saved.uncertain)"Recovered editor. A previous submission may have completed; check AO3 before submitting again." else "Recovered local draft. Review it before submitting."}
+        }
+    }
+    internal val avatarCache=AvatarCache<android.graphics.Bitmap>({it.byteCount})
     internal var avatarRevision by mutableIntStateOf(0);private set
     internal var toolPage by mutableStateOf<ToolPage?>(null);private set
     internal var toolPath="";private set
@@ -266,7 +308,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         load {
             val form=withContext(Dispatchers.IO) { archive.commentForm(work,replyId) }
             if(revision==commentFormRevision && work==commentsWork) {
-                commentForm=form;commentPseud=form.hidden["comment[pseud_id]"].orEmpty()
+                commentForm=form;commentDraft=form.initialText;commentPseud=form.hidden["comment[pseud_id]"].orEmpty();recoverCommentDraft(form)
             }
         }
     }
@@ -275,7 +317,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val user=username ?: return
         if(action=="Edit"){
             val revision=++commentFormRevision
-            load {val form=withContext(Dispatchers.IO){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;commentPseud=form.hidden["comment[pseud_id]"].orEmpty()}}
+            load {val form=withContext(Dispatchers.IO){archive.editComment(id,user)};if(revision==commentFormRevision && username==user){commentForm=form;commentDraft=form.initialText;recoverCommentDraft(form);commentPseud=form.hidden["comment[pseud_id]"].orEmpty()}}
         }else {
             commentSending=true;error=null;val context=commentsWork
             viewModelScope.launch {try{val result=withContext(Dispatchers.IO){archive.manageComment(id,action,user)};if(username==user && commentsWork==context && screen=="comments"){commentUncertain=result.uncertain;if(result.error.isNotBlank())error=result.error else {notice=result.notice;if(action=="Delete" && commentsWork=="comment:$id"){commentForm=null;commentDraft="";val back=commentsReturn;navigate(back);if(back=="archiveList")showArchiveList(archiveKind,archiveId,archiveList?.page ?: 1)}else showComments(commentsWork,commentsPage?.page ?: 1)}}}catch(e:Exception){if(e is CancellationException)throw e;error=e.message}finally{commentSending=false}}
@@ -285,19 +327,19 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun sendComment() {
         val form=commentForm ?: return
         if(commentSending || commentUncertain || commentDraft.isBlank()) return
-        val work=commentsWork;val text=commentDraft;val pseud=commentPseud;val name=commentName;val email=commentEmail
-        commentSending=true;error=null
+        val work=commentsWork;val actor=username;val revision=commentFormRevision;val text=commentDraft;val pseud=commentPseud;val name=commentName;val email=commentEmail
+        persistCommentDraft(true);if(!flushDrafts())return;commentSending=true;error=null
         viewModelScope.launch {
             try {
                 val result=withContext(Dispatchers.IO) { archive.postComment(form,text,pseud,name,email) }
-                if(work==commentsWork) {
-                    commentUncertain=result.uncertain
-                    if(result.error.isNotBlank()) error=result.error
-                    else { notice=result.notice;commentDraft="";commentForm=null;if(screen=="comments")showComments(work,commentsPage?.page ?: 1) }
+                if(work==commentsWork && actor==username && revision==commentFormRevision) {
+                    commentUncertain=result.uncertain;persistCommentDraft(result.uncertain)
+                    if(result.error.isNotBlank() || result.uncertain) error=result.error.ifBlank{result.notice}
+                    else {discardDraft(commentDraftOwner(form),commentDraftTarget(form));notice=result.notice;commentDraft="";commentForm=null;if(screen=="comments")showComments(work,commentsPage?.page ?: 1) }
                 }
             } catch(_:Exception) {
-                if(work==commentsWork) { commentUncertain=true;error="Could not confirm whether the comment was posted. Refresh comments before trying again." }
-            } finally { commentSending=false }
+                if(work==commentsWork && actor==username && revision==commentFormRevision) { commentUncertain=true;error="Could not confirm whether the comment was posted. Refresh comments before trying again." }
+            } finally { if(revision==commentFormRevision)commentSending=false }
         }
     }
     var username by mutableStateOf<String?>(archive.rememberedUsername())
@@ -337,6 +379,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     fun cancelLoad() { ++requestRevision; loadJob?.cancel(); loading=false }
     fun navigate(destination: String) {
+        if(screen in listOf("nativeTools","comments") && destination!=screen)flushDrafts()
         if(screen=="nativeTools" && destination!="nativeTools") {
             toolPage?.forms?.forEach{form->form.fields.filter{it.type=="password"}.forEach{field->editToolField(form.key,field.name,listOf(""))}}
         }
@@ -423,13 +466,14 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     var archiveReturn="home";private set
     var archiveUncertain by mutableStateOf(false);private set
     private fun clearTools(){++toolRevision;toolJob?.cancel();toolSending=false;toolUncertain=false;toolPage=null;toolDraft=emptyMap();toolUploads=emptyMap();pendingTools=null;toolHistory=emptyList()}
-    internal fun editToolField(form:String,name:String,value:List<String>){toolDraft=toolDraft+(form to (toolDraft[form].orEmpty()+(name to value)))}
+    internal fun editToolField(form:String,name:String,value:List<String>){toolDraft=toolDraft+(form to (toolDraft[form].orEmpty()+(name to value)));if(recoverableDraftField(name))toolPage?.forms?.firstOrNull{it.key==form}?.let{persistToolDraft(it)}}
     internal fun addToolUpload(form:String,file:ToolUpload){if(toolPage?.user!=username.orEmpty() || toolPage?.forms?.none{f->f.key==form && f.fields.any{it.name==file.name && it.type=="file"}}!=false)return;require(toolUploads.values.sumOf{m->m.values.sumOf{it.bytes.size}}+file.bytes.size-(toolUploads[form]?.get(file.name)?.bytes?.size ?: 0)<=8*1024*1024){"Selected images are too large."};toolUploads=toolUploads+(form to (toolUploads[form].orEmpty()+(file.name to file)))}
     internal fun removeToolUpload(form:String,name:String){toolUploads=toolUploads+(form to (toolUploads[form].orEmpty()-name))}
     internal fun toolsBack(discard:Boolean=false) {
         if(toolSending){error="A request is still being sent.";return}
         val changed=NativeTools.dirty(toolPage,toolDraft,toolUploads)
         if(changed && !discard){pendingTools="@back" to false;return}
+        if(discard)toolPage?.forms?.forEach{discardToolRecovery(it)}
         if(toolHistory.isNotEmpty()){val previous=toolHistory.last();toolHistory=toolHistory.dropLast(1);toolPage=previous.page;toolPath=previous.page.source;toolDraft=previous.draft;toolUploads=previous.uploads;toolUncertain=previous.uncertain} else {toolDraft=emptyMap();toolUploads=emptyMap();navigate(toolReturn)}
     }
     internal fun showTools(path:String,reload:Boolean=false,discard:Boolean=false) {
@@ -437,6 +481,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(toolSending){error="A request is still being sent.";return}
         val changed=NativeTools.dirty(toolPage,toolDraft,toolUploads)
         if(!discard && changed && reload){pendingTools=path to reload;return}
+        if(discard)toolPage?.forms?.forEach{discardToolRecovery(it)}
         if(!reload && path!=toolPage?.source && toolPage!=null) {
             val safeDraft=toolDraft.mapValues{(_,values)->values.filterKeys{!it.contains("password",true)}}.filterValues{it.isNotEmpty()}
             var history=toolHistory+ToolHistory(toolPage!!,safeDraft,toolUploads,toolUncertain)
@@ -452,7 +497,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(!reload && path==toolPage?.source)return
         val user=username.orEmpty();val route=NativeTools.route(path,user) ?: run{error="This AO3 page is unavailable in native tools.";return}
         val revision=++toolRevision;toolPath=route;toolPage=null;toolDraft=emptyMap();toolUploads=emptyMap();toolUncertain=false
-        load{val page=withContext(Dispatchers.IO){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty())toolPage=page}
+        load{val page=withContext(Dispatchers.IO){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty()){toolPage=page;recoverToolDrafts(page)}}
     }
     internal fun addToolSection(formKey:String,sectionKey:String) {
         if(toolSending || toolUncertain)return
@@ -467,17 +512,17 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     internal fun submitTool(form:ToolForm,button:ToolSubmit) {
         val page=toolPage ?: return;if(toolSending || toolUncertain || form !in page.forms)return
-        val revision=++toolRevision;val draft=toolDraft[form.key].orEmpty();val uploads=toolUploads[form.key].orEmpty().values.toList();toolSending=true;error=null
+        persistToolDraft(form,true);if(!flushDrafts())return;val revision=++toolRevision;val draft=toolDraft[form.key].orEmpty();val uploads=toolUploads[form.key].orEmpty().values.toList();toolSending=true;error=null
         toolJob=viewModelScope.launch {
             try {
                 val next=withContext(Dispatchers.IO){archive.submitTools(form,draft,button,uploads,page.user)}
-                if(revision==toolRevision && page.user==username.orEmpty()){toolPage=next;toolPath=next.source;toolDraft=emptyMap();toolUploads=emptyMap();if(form.action.contains("/pseuds"))avatarRevision++}
+                if(revision==toolRevision && page.user==username.orEmpty()){if(next.inProgress){persistToolDraft(form,false)}else discardDraft(page.user,toolDraftTarget(form));toolPage=next;toolPath=next.source;toolDraft=emptyMap();toolUploads=emptyMap();if(form.action.contains("/pseuds"))avatarRevision++}
             }catch(e:CancellationException){throw e}catch(e:ToolSubmissionUncertain){if(revision==toolRevision){toolUncertain=true;error=e.message}}catch(e:Exception){if(revision==toolRevision)error=e.message ?: "Could not open this AO3 page."}finally{if(revision==toolRevision){toolSending=false;if(form.method=="post" && (form.action.contains(Regex("/(?:changed_password|changed_username|changed_email|confirm_change_email)$"))))viewModelScope.launch {
                     try{val confirmed=withContext(Dispatchers.IO){archive.session()};if(username==page.user){val expected=draft["new_login"]?.firstOrNull().orEmpty();if(confirmed==null){clearAccountEditor();username=null;notice="AO3 signed out the native session. Sign in again to continue.";navigate("login")}else if(confirmed!=page.user){if(expected.isNotEmpty() && confirmed.equals(expected,true)){clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed;notice="AO3 verified your new username.";navigate("account")}else{logout();notice="The native session changed. Sign in again."}}}}catch(e:CancellationException){throw e}catch(_:Exception){}
                 }}}
         }
     }
-    private fun clearAccountEditor(){clearTools();++accountSaveRevision;accountSaveJob?.cancel();accountForm=null;accountDraft=emptyMap();accountSending=false;accountUncertain=false;pendingAccountForm=null}
+    private fun clearAccountEditor(){flushDrafts();++commentFormRevision;commentForm=null;commentDraft="";commentSending=false;commentsPage=null;commentsWork="";commentEmail="";commentName="";avatarCache.clear();clearTools();++accountSaveRevision;accountSaveJob?.cancel();accountForm=null;accountDraft=emptyMap();accountSending=false;accountUncertain=false;pendingAccountForm=null}
     internal fun showAccountEditor(kind:String,id:String="",reload:Boolean=false,discard:Boolean=false) {
         val user=username ?: run{navigate("login");return}
         if(accountSending){error="An account change is still being sent.";return}
@@ -606,6 +651,17 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         load { val saved=withContext(Dispatchers.IO) { val context=currentCoroutineContext();val saved=if(images)cacheChapterImages(content){url->context.ensureActive();fetchReadingImage(url)} else content;context.ensureActive();library.saveOffline(fic, saved);saved }; if(selected?.id==fic.id)chapters=saved; refreshLibrary();notice="Saved offline" }
     }
     fun favorite(ficId: String, value: Boolean) { try { library.favorite(ficId, value); refreshLibrary() } catch(e: Exception) { error = e.message } }
+    fun updateOffline(entry:LibraryEntry)=load {
+        val downloaded=withContext(Dispatchers.IO){
+            val current=archive.workDetails(entry.fic.id);val content=archive.read(entry.fic.id).first
+            val images=entry.includesImages || library.load(entry.fic.id).orEmpty().any{it.html.contains("data:image/")}
+            val saved=if(images)cacheChapterImages(content){fetchReadingImage(it)} else content
+            currentCoroutineContext().ensureActive();library.saveOffline(current,saved);current to saved
+        }
+        if(selected?.id==entry.fic.id){saveProgress();selected=downloaded.first;chapters=downloaded.second;chapter=chapter.coerceIn(chapters.indices);restorePosition()}
+        refreshLibrary();notice="Offline copy updated"
+    }
+    fun clearAvatarCache(){avatarCache.clear();avatarRevision++;notice="Profile picture cache cleared"}
     fun removeOffline(ficId: String) { try { library.removeOffline(ficId); refreshLibrary() } catch(e: Exception) { error = e.message } }
     fun refreshBookmarks() { try { bookmarks = selected?.let { library.bookmarks(it.id) }.orEmpty() } catch(e: Exception) { error = e.message } }
     fun addBookmark(title: String) {

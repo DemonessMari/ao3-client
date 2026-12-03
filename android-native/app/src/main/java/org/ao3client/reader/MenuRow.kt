@@ -22,9 +22,10 @@ import androidx.compose.ui.unit.dp
 ) {
     ListItem(
         headlineContent = { Text(title) },
+        leadingContent = ActionIcons.forLabel(title)?.let { image -> { androidx.compose.material3.Icon(image,null) } },
         supportingContent = supportingText?.let { text -> { Text(text) } },
         trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent,headlineColor=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .38f),supportingColor=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=if(enabled)1f else .38f)),
+        colors = ListItemDefaults.colors(leadingIconColor=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .38f),containerColor = Color.Transparent,headlineColor=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .38f),supportingColor=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=if(enabled)1f else .38f)),
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .clickable(enabled=enabled,role = Role.Button, onClick = onClick)
     )

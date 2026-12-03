@@ -1,3 +1,6 @@
+#include "storagedialog.h"
+#include "localdrafts.h"
+#include "actionicon.h"
 #include "flowlayout.h"
 #include "authoringeditor.h"
 #include <QUuid>
@@ -53,6 +56,7 @@ MainWindow::MainWindow(QWidget *parent)
     , m_client(new AO3Client(m_loginManager, this))
     , m_currentPage(1)
 {
+    m_draftTimer=new QTimer(this);m_draftTimer->setSingleShot(true);m_draftTimer->setInterval(300);connect(m_draftTimer,&QTimer::timeout,this,[this]{saveLocalDrafts();});connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{saveLocalDrafts();});
     setupUI();
     m_defaultLanguageApplied = true;
     if (QSettings().value(QStringLiteral("reader/filterLanguage"), false).toBool()) {
@@ -62,6 +66,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
 
+    connect(m_reader,&ReaderWidget::storageRequested,this,[this]{if(m_toolSending || m_commentSending){onError("Wait for the current submission to finish before managing local drafts.");return;}saveLocalDrafts();showStorageDialog(this,m_loginManager->isLoggedIn()?m_loginManager->username():QString(),[this]{m_client->invalidateAvatars();},[this]{m_draftTimer->stop();m_toolDraft.clear();m_toolUploads.clear();m_toolsHistory.clear();m_tools={};if(m_toolsWidget)renderNativeTools();m_commentEditor->hide();m_commentDraft->clear();});refreshLibrary();});
     connect(m_client, &AO3Client::searchOptionsFetched, this, [this](const SearchOptions &options) {
         m_filterChoicesLoaded = options.error.isEmpty();
         m_filterPanel->setOptions(options);
@@ -650,8 +655,10 @@ void MainWindow::setupUI()
         refreshLibrary(); statusBar()->showMessage("Library backup imported. Existing downloads and reading positions were kept.");
     });
     m_libraryList = new QListWidget(m_libraryPage); m_libraryList->setWordWrap(true); libraryLayout->addWidget(m_libraryList, 1);
-    auto *libraryActions = new QHBoxLayout;
-    auto *openSaved = new QPushButton("Open / continue", m_libraryPage); auto *favorite = new QPushButton("Toggle favorite", m_libraryPage); auto *removeSaved = new QPushButton("Remove offline copy", m_libraryPage);
+    auto *libraryActions = new FlowLayout(nullptr);
+    auto *openSaved = new QPushButton("Open / continue", m_libraryPage); auto *favorite = new QPushButton(m_libraryPage); auto *removeSaved = new QPushButton("Remove offline copy", m_libraryPage);
+    setActionIcon(favorite,"favorite");favorite->setCheckable(true);favorite->setMinimumSize(40,40);favorite->setEnabled(false);favorite->setAccessibleName("Local favorite");favorite->setToolTip("Add local favorite");
+    connect(m_libraryList,&QListWidget::currentItemChanged,this,[favorite](QListWidgetItem *item){favorite->setEnabled(item!=nullptr);const bool checked=item && item->data(Qt::UserRole).toMap().value("favorite").toBool();favorite->setChecked(checked);favorite->setToolTip(checked?"Remove local favorite":"Add local favorite");});
     libraryActions->addWidget(openSaved); libraryActions->addWidget(favorite); libraryActions->addWidget(removeSaved); libraryLayout->addLayout(libraryActions);
     m_contentStack->addWidget(m_libraryPage);
     connect(m_libraryFilter, &QComboBox::currentIndexChanged, this, [this] { refreshLibrary(); });
@@ -663,9 +670,23 @@ void MainWindow::setupUI()
         if (!ReadingLibrary().favorite(ReadingLibrary::work(entry).id, !entry.value("favorite").toBool())) onError("Could not update favorite");
         refreshLibrary();
     });
+    auto *updateSaved=new QPushButton("Update offline copy",m_libraryPage);setActionIcon(updateSaved,"refresh");libraryActions->addWidget(updateSaved);
+    connect(updateSaved,&QPushButton::clicked,this,[this,updateSaved]{if(!updateSavedCopy.isEmpty())return;auto *item=m_libraryList->currentItem();if(!item)return;const auto entry=QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap());if(!entry.value("offline").toBool())return;const auto work=ReadingLibrary::work(entry);if(QMessageBox::question(this,"Update offline copy?","Fetch the latest chapters from AO3 and replace this saved copy? Reading positions and bookmarks are kept.")!=QMessageBox::Yes)return;updateSavedCopy=work.id;updateSaved->setEnabled(false);m_client->fetchWorkContent(work.id);});
+    connect(m_client,&AO3Client::errorOccurred,updateSaved,[updateSaved]{updateSaved->setEnabled(true);});
+    connect(m_client,&AO3Client::workChaptersFetched,this,[this,updateSaved](const QString &id,const QString &title,const QVector<WorkChapter> &content){
+        if(id!=updateSavedCopy)return;updateSavedCopy.clear();updateSaved->setEnabled(true);if(content.isEmpty())return;
+        QJsonObject entry;for(const auto &value:ReadingLibrary().entries())if(ReadingLibrary::work(value.toObject()).id==id){entry=value.toObject();break;}if(entry.isEmpty() || !entry.value("offline").toBool())return;
+        auto work=ReadingLibrary::work(entry);if(!title.isEmpty())work.title=title;auto saved=content;
+#ifdef AO3_WEBENGINE
+        bool images=entry.value("includesImages").toBool();if(!images)for(const auto &old:ReadingLibrary().load(id))images |= old.html.contains("data:image/");
+        if(images){QString error;if(!saveFormattedImages(this,saved,error)){onError(error);return;}}
+#endif
+        if(!ReadingLibrary().saveOffline(work,saved)){onError("Could not update the offline copy. The previous copy was kept where possible.");return;}refreshLibrary();statusBar()->showMessage("Offline copy updated");
+    });
     connect(removeSaved, &QPushButton::clicked, this, [this] {
         auto *item = m_libraryList->currentItem(); if (!item) return;
         const auto entry = QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap());
+        if(QMessageBox::question(this,"Remove offline copy?","Remove the saved text? Your bookmarks and reading position are kept.")!=QMessageBox::Yes)return;
         if (!ReadingLibrary().removeOffline(ReadingLibrary::work(entry).id)) onError("Could not remove offline copy");
         refreshLibrary();
     });
@@ -693,13 +714,17 @@ void MainWindow::setupUI()
     m_commentDraft=new QTextEdit(m_commentEditor);m_commentDraft->setAcceptRichText(false);m_commentDraft->setPlaceholderText("Comment");m_commentDraft->setMaximumHeight(160);editorLayout->addWidget(m_commentDraft);
     auto *editorActions=new QHBoxLayout;m_commentPost=new QPushButton("Post",m_commentEditor);m_commentClose=new QPushButton("Close",m_commentEditor);editorActions->addWidget(m_commentPost);editorActions->addWidget(m_commentClose);editorLayout->addLayout(editorActions);
     commentsLayout->insertWidget(1,m_commentEditor);m_commentEditor->hide();
+    connect(m_commentDraft,&QTextEdit::textChanged,this,[this]{queueLocalDrafts();});
+    auto *allowCommentRetry=new QPushButton("I checked AO3; allow posting again",m_commentEditor);editorLayout->addWidget(allowCommentRetry);allowCommentRetry->hide();connect(allowCommentRetry,&QPushButton::clicked,this,[this,allowCommentRetry]{m_commentUncertain=false;m_commentPost->setEnabled(true);m_commentNew->setEnabled(true);allowCommentRetry->hide();saveLocalDrafts();});
     connect(m_commentNew,&QPushButton::clicked,this,[this] {composeComment();});
     connect(m_commentClose,&QPushButton::clicked,this,[this] {if(!m_commentSending)m_commentEditor->hide();});
     connect(m_commentsText,&QTextBrowser::anchorClicked,this,[this](const QUrl &url) {if(url.scheme()=="reply")composeComment(url.path());else if(url.scheme()=="manage"){const auto path=url.path(QUrl::FullyDecoded);manageComment(path.section('/',0,0),path.section('/',1));}});
-    connect(m_client,&AO3Client::commentFormFetched,this,[this](const QString &id,const CommentForm &form) {
+    connect(m_client,&AO3Client::commentFormFetched,this,[this,allowCommentRetry](const QString &id,const CommentForm &form) {
         if(id!=m_commentsWork || form.context!=m_commentContext)return;
         if(!form.error.isEmpty()) {onError(form.error);return;}
-        m_commentForm=form;if(form.editing)m_commentDraft->setPlainText(form.initialText);m_commentNotice->setText((form.editing?QString("Edit comment"):form.context.isEmpty()?QString("New comment"):QString("Reply to comment #%1").arg(form.context))+"\n"+form.notice);m_commentPseud->clear();
+        m_commentForm=form;m_commentDraftOwner=form.guest?QString():m_loginManager->username();
+        {QSignalBlocker block(m_commentDraft);m_commentDraft->setPlainText(form.initialText);QString error;const auto saved=LocalDrafts::load(m_commentDraftOwner,commentDraftTarget(),&error);if(!saved.isEmpty()){const auto body=saved.value("fields").toObject().value("comment[content]").toArray();m_commentDraft->setPlainText(body.isEmpty()?QString():body.first().toString());m_commentUncertain=saved.value("uncertain").toBool();statusBar()->showMessage(m_commentUncertain?"Recovered comment. Check whether it was already posted.":"Recovered unsent comment");}if(!error.isEmpty())onError(error);}
+        allowCommentRetry->setVisible(m_commentUncertain);m_commentNotice->setText((form.editing?QString("Edit comment"):form.context.isEmpty()?QString("New comment"):QString("Reply to comment #%1").arg(form.context))+"\n"+form.notice);m_commentPseud->clear();
         for(const auto &p:form.pseuds)m_commentPseud->addItem(p.second,p.first);
         m_commentPseud->setCurrentIndex(qMax(0,m_commentPseud->findData(form.hidden.value("comment[pseud_id]"))));m_commentPseud->setVisible(form.pseuds.size()>1);
         m_commentName->setVisible(form.guest);m_commentEmail->setVisible(form.guest);m_commentPost->setText(form.editing?"Save changes":"Post");m_commentPost->setEnabled(!m_commentUncertain);
@@ -707,13 +732,15 @@ void MainWindow::setupUI()
     });
     connect(m_commentPost,&QPushButton::clicked,this,[this] {
         if(m_commentSending || m_commentUncertain || m_commentDraft->toPlainText().trimmed().isEmpty())return;
+        if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}}},true)){onError("Could not save comment recovery data. Save a separate copy before posting.");return;}
         m_commentSending=true;m_commentEditor->setEnabled(false);m_commentNew->setEnabled(false);
         m_client->submitComment(m_commentsWork,m_commentForm,m_commentDraft->toPlainText(),m_commentPseud->currentData().toString(),m_commentName->text(),m_commentEmail->text());
     });
-    connect(m_client,&AO3Client::commentSubmitted,this,[this](const QString &id,const CommentSubmission &result) {
+    connect(m_client,&AO3Client::commentSubmitted,this,[this,allowCommentRetry](const QString &id,const CommentSubmission &result) {
         if(id!=m_commentsWork)return;
         m_commentSending=false;m_commentEditor->setEnabled(true);m_commentUncertain=result.uncertain;m_commentPost->setEnabled(!m_commentUncertain);m_commentNew->setEnabled(!m_commentUncertain);
-        if(!result.error.isEmpty()) {m_commentDeletion.clear();m_commentNotice->setText(result.error);return;}
+        if(!result.error.isEmpty() || result.uncertain) {allowCommentRetry->setVisible(result.uncertain);saveLocalDrafts();m_commentDeletion.clear();m_commentNotice->setText(result.error.isEmpty()?result.notice:result.error);return;}
+        LocalDrafts::remove(m_commentDraftOwner,commentDraftTarget());
         m_commentDraft->clear();m_commentEditor->hide();statusBar()->showMessage(result.notice);if(m_contentStack->currentWidget()==m_commentsPage && !m_commentDeletion.isEmpty() && id=="comment:"+m_commentDeletion){m_commentDeletion.clear();m_contentStack->setCurrentIndex(m_commentsReturn);if(m_contentStack->currentWidget()==m_listsPage)m_client->fetchArchivePage(m_listsKind,m_listsId,m_listsData.page);return;}m_commentDeletion.clear();if(m_contentStack->currentWidget()==m_commentsPage)showComments(id,m_commentsCurrent);
     });
     connect(commentsBack,&QPushButton::clicked,this,[this] {m_contentStack->setCurrentIndex(m_commentsReturn);});
@@ -754,9 +781,11 @@ void MainWindow::setupUI()
     connect(m_archiveBookmarkReload,&QPushButton::clicked,this,[this] {if(!m_archiveBookmarkSending && QMessageBox::question(this,"Reload bookmark?","Replace this draft with the bookmark saved on AO3?")==QMessageBox::Yes)editArchiveBookmark(m_archiveBookmarkWork,true);});
     connect(m_detailWidget,&WorkDetailWidget::nativeToolsRequested,this,[this](const QString &path){showNativeTools(path);});
     connect(m_client,&AO3Client::toolsPageFetched,this,[this](const ToolPage &page){
-        m_toolSending=false;
+        const bool submitted=m_toolSending;m_toolSending=false;
+        if(submitted && page.error.isEmpty() && !page.inProgress && !page.uncertain && !m_submittedDraftTarget.isEmpty())LocalDrafts::remove(m_tools.user,m_submittedDraftTarget);
+        else if(submitted){m_tools.uncertain=page.uncertain;saveLocalDrafts();}
         if(!page.error.isEmpty()){m_tools.error=page.error;m_tools.uncertain=page.uncertain;statusBar()->showMessage(page.error);}
-        else {m_tools=page;m_toolDraft.clear();m_toolUploads.clear();statusBar()->clearMessage();if(m_toolRefreshAvatar && m_loginManager->isLoggedIn()){m_accountPictureUser.clear();m_loginButton->setProperty("accountImage",QVariant());m_loginButton->setText(m_loginManager->username().left(1).toUpper());setLoggedInState(true);}}m_toolRefreshAvatar=false;
+        else {m_tools=page;m_toolDraft.clear();m_toolUploads.clear();statusBar()->clearMessage();recoverLocalToolDrafts();if(m_toolRefreshAvatar && m_loginManager->isLoggedIn()){m_client->invalidateAvatars();m_client->fetchAuthorProfile(m_loginManager->username());}}m_toolRefreshAvatar=false;
         if(m_toolsWidget)renderNativeTools();
     });
     connect(m_client,&AO3Client::accountFormFetched,this,[this](const AccountForm &form){
@@ -766,7 +795,7 @@ void MainWindow::setupUI()
     connect(m_client,&AO3Client::accountFormSaved,this,[this](const QString &source,const ArchiveFormResult &result){
         if(source!=m_accountForm.source)return;
         m_accountSending=false;m_accountUncertain=result.uncertain;m_accountFormMessage=result.message;
-        if(result.success){if(m_accountForm.kind=="pseud"){m_accountPictureUser.clear();m_loginButton->setProperty("accountImage",QVariant());m_loginButton->setText(m_loginManager->username().left(1).toUpper());setLoggedInState(true);}const bool visible=m_contentStack->currentWidget()==m_accountEditor;m_accountDraft.clear();m_accountForm={};statusBar()->showMessage(result.message);if(visible){m_contentStack->setCurrentIndex(m_accountEditorReturn);if(m_contentStack->currentWidget()==m_listsPage)showArchiveList(m_listsKind,m_listsId,m_listsData.page);else if(m_contentStack->currentWidget()==m_profilePage)showProfile("/users/"+m_profileUsername);}}
+        if(result.success){if(m_accountForm.kind=="pseud"){m_client->invalidateAvatars();m_client->fetchAuthorProfile(m_loginManager->username());}const bool visible=m_contentStack->currentWidget()==m_accountEditor;m_accountDraft.clear();m_accountForm={};statusBar()->showMessage(result.message);if(visible){m_contentStack->setCurrentIndex(m_accountEditorReturn);if(m_contentStack->currentWidget()==m_listsPage)showArchiveList(m_listsKind,m_listsId,m_listsData.page);else if(m_contentStack->currentWidget()==m_profilePage)showProfile("/users/"+m_profileUsername);}}
         else if(m_contentStack->currentWidget()==m_accountEditor)renderAccountEditor();
     });
     connect(m_client,&AO3Client::archiveBookmarkFetched,this,[this](const ArchiveBookmarkForm &form) {
@@ -880,7 +909,7 @@ void MainWindow::onWorkSelected(int index)
 
 void MainWindow::onError(const QString &error)
 {
-    statusBar()->showMessage(QStringLiteral("Error: %1").arg(error));
+    updateSavedCopy.clear();statusBar()->showMessage(QStringLiteral("Error: %1").arg(error));
     if(m_commentsText && m_contentStack->currentWidget()==m_commentsPage && m_commentsText->toPlainText()=="Loading comments...")m_commentsText->setPlainText(error);
 }
 
@@ -905,6 +934,7 @@ void MainWindow::onLoginRequested(const QString &login, const QString &password)
 
 void MainWindow::onLoginSuccessful(const UserInfo &user)
 {
+    saveLocalDrafts();
     clearArchiveBookmark();m_reader->saveProgress();m_reader->clear();m_showingUserWorks=false;m_readingMode.clear();m_listingAuthor.clear();m_currentResult={};m_workList->clear();m_detailWidget->clear();m_paginationWidget->hide();m_profileText->clear();m_profileAvatar->clear();m_profileUsername.clear();
     m_commentSending=false;m_commentUncertain=false;m_commentEditor->setEnabled(true);m_commentEditor->hide();m_commentDraft->clear();m_commentEmail->clear();m_commentsWork.clear();
     m_loginView->clearInputs();
@@ -940,6 +970,7 @@ void MainWindow::onSessionChecked(bool valid, const UserInfo &user)
 
 void MainWindow::onLogout()
 {
+    saveLocalDrafts();
     m_accountForm={};m_accountDraft.clear();m_accountSending=false;m_accountUncertain=false;m_accountFormMessage.clear();
     if (m_contentStack->currentWidget() == m_reader) closeReader();
     m_reader->clear();
@@ -1022,6 +1053,8 @@ void MainWindow::showLoginView()
 
 void MainWindow::setLoggedInState(bool loggedIn)
 {
+    const auto owner=loggedIn?m_loginManager->username():QString();if(!m_commentForm.action.isEmpty() && m_commentDraftOwner!=owner){saveLocalDrafts();m_commentEditor->hide();m_commentDraft->clear();m_commentForm={};m_commentSending=false;m_commentUncertain=false;m_commentsWork.clear();}
+
     if(!loggedIn || (!m_tools.user.isEmpty() && m_tools.user!=m_loginManager->username())){m_tools={};m_toolsHistory.clear();m_toolDraft.clear();m_toolUploads.clear();m_toolSending=false;m_toolRefreshAvatar=false;if(m_toolsWidget){renderNativeTools();if(m_contentStack->currentWidget()==m_toolsWidget)m_contentStack->setCurrentIndex(loggedIn?0:1);}}
     if(!loggedIn || (!m_accountForm.user.isEmpty() && m_accountForm.user!=m_loginManager->username())){m_accountForm={};m_accountDraft.clear();m_accountSending=false;m_accountUncertain=false;m_accountFormMessage.clear();if(m_accountEditor && m_contentStack->currentWidget()==m_accountEditor)m_contentStack->setCurrentIndex(loggedIn?0:1);}
     if(!loggedIn && !QStringList{"series","media","fandoms"}.contains(m_listsKind) && !m_listsKind.startsWith("search:")){m_listsData={};m_listsKind.clear();m_listsWorkTarget.clear();if(m_listsPage)renderArchiveList(m_listsData);}
@@ -1143,8 +1176,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
     for(const auto &form:m_tools.forms)for(const auto &field:form.fields)changed |= m_toolDraft.value(form.key).value(field.name,field.values)!=field.values;
     for(auto i=m_toolUploads.cbegin();i!=m_toolUploads.cend();++i)changed |= !i.value().isEmpty();
     for(const auto &field:m_accountForm.fields)changed |= m_accountDraft.value(field.name,field.values)!=field.values;
-    if((changed || m_toolSending || m_accountSending) && QMessageBox::question(this,"Close AO3 Client?",m_toolSending || m_accountSending?"A request may already have been submitted. Close the app and check AO3 before trying again?":"Discard your unsaved form changes and close the app?")!=QMessageBox::Yes){event->ignore();return;}
-    m_reader->saveProgress();QMainWindow::closeEvent(event);
+    if((changed || m_toolSending || m_accountSending) && QMessageBox::question(this,"Close AO3 Client?",m_toolSending || m_accountSending?"A request may already have been submitted. Close the app and check AO3 before trying again?":"Close the app? Writing drafts are kept locally; selected uploads and other form changes are not recovered.")!=QMessageBox::Yes){event->ignore();return;}
+    saveLocalDrafts();m_reader->saveProgress();QMainWindow::closeEvent(event);
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
@@ -1218,6 +1251,7 @@ void MainWindow::showLibrary()
 void MainWindow::refreshLibrary()
 {
     if (!m_libraryList) return;
+    const auto selected=m_libraryList->currentItem()?ReadingLibrary::work(QJsonObject::fromVariantMap(m_libraryList->currentItem()->data(Qt::UserRole).toMap())).id:QString();
     m_libraryList->clear();
     for (const auto &value : ReadingLibrary().entries()) {
         const auto entry = value.toObject(); const auto work = ReadingLibrary::work(entry);
@@ -1225,7 +1259,8 @@ void MainWindow::refreshLibrary()
         if (m_libraryFilter->currentIndex() == 1 && !entry.value("offline").toBool()) continue;
         if (m_libraryFilter->currentIndex() == 2 && !entry.value("favorite").toBool()) continue;
         auto *item = new QListWidgetItem(QStringLiteral("%1\nby %2 · %3%4").arg(work.title, work.author, entry.value("offline").toBool() ? "Saved offline" : "Online", entry.value("favorite").toBool() ? " · Favorite" : ""), m_libraryList);
-        item->setData(Qt::UserRole, entry.toVariantMap()); item->setSizeHint(QSize(0, 72));
+        if(entry.value("offline").toBool()){const auto date=QDateTime::fromString(entry.value("savedAt").toString(),Qt::ISODateWithMs);item->setText(item->text()+"\nSaved: "+(date.isValid()?QLocale().toString(date.toLocalTime(),QLocale::ShortFormat):QString("Date unavailable"))+" · "+QLocale().formattedDataSize(qint64(entry.value("savedBytes").toDouble())));}
+        item->setData(Qt::UserRole, entry.toVariantMap()); item->setSizeHint(QSize(0, entry.value("offline").toBool()?96:72));if(work.id==selected)m_libraryList->setCurrentItem(item);
     }
     statusBar()->showMessage(QStringLiteral("%1 works in this view").arg(m_libraryList->count()));
 }
@@ -1251,7 +1286,7 @@ void MainWindow::showProfile(const QString &authorUrl)
     if(path.size() < 2 || path[0] != "users") { onError("This work has no public author profile."); return; }
     if(m_contentStack->currentWidget()!=m_profilePage)m_profileReturn=m_contentStack->currentIndex();
     m_profileUsername = path[1];for(auto *button:m_profilePage->findChildren<QPushButton *>()){if(button->property("accountSelfOnly").toBool())button->setVisible(m_loginManager->isLoggedIn() && m_profileUsername==m_loginManager->username());if(button->property("accountOtherOnly").toBool())button->setVisible(m_loginManager->isLoggedIn() && m_profileUsername!=m_loginManager->username());}
-m_profileAvatar->clear();m_profileAvatar->setText(m_profileUsername.left(1).toUpper());m_profileAvatar->setAccessibleName("Profile picture for "+m_profileUsername); m_profileText->setPlainText("Loading profile..."); m_contentStack->setCurrentWidget(m_profilePage); m_client->fetchAuthorProfile(m_profileUsername);m_profileSubscription->hide();m_client->entitySubscription("User",m_profileUsername);
+const auto savedAvatar=m_client->cachedProfileAvatar(m_profileUsername);m_profileAvatar->clear();if(savedAvatar.isNull())m_profileAvatar->setText(m_profileUsername.left(1).toUpper());else m_profileAvatar->setPixmap(QPixmap::fromImage(savedAvatar).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));m_profileAvatar->setAccessibleName("Profile picture for "+m_profileUsername); m_profileText->setPlainText("Loading profile..."); m_contentStack->setCurrentWidget(m_profilePage); m_client->fetchAuthorProfile(m_profileUsername);m_profileSubscription->hide();m_client->entitySubscription("User",m_profileUsername);
 }
 void MainWindow::showAuthorListing(bool bookmarks)
 {
@@ -1263,13 +1298,14 @@ void MainWindow::showAuthorListing(bool bookmarks)
 
 void MainWindow::showNativeTools(const QString &path,bool reload)
 {
+    saveLocalDrafts();
     if(m_toolSending){statusBar()->showMessage("A request is still being sent.");return;}
     const bool changed=NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads);
-    if(changed && (reload || path=="@back") && QMessageBox::question(this,"Discard changes?","Discard this unsaved form and open the selected page?")!=QMessageBox::Yes)return;
+    if(changed && (reload || path=="@back")){if(QMessageBox::question(this,"Discard changes?","Discard this unsaved form and open the selected page?")!=QMessageBox::Yes)return;for(const auto &form:m_tools.forms)LocalDrafts::remove(m_tools.user,"tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey));}
     if(path=="@back") {
         m_client->discardToolsRequest();
         if(m_toolsHistory.isEmpty()){m_toolDraft.clear();m_toolUploads.clear();m_contentStack->setCurrentIndex(m_toolsReturn);return;}
-        const auto previous=m_toolsHistory.takeLast();m_tools=previous.page;m_toolDraft=previous.draft;m_toolUploads=previous.uploads;m_toolsPath=m_tools.source;renderNativeTools();return;
+        const auto previous=m_toolsHistory.takeLast();m_tools=previous.page;m_toolDraft=previous.draft;m_toolUploads=previous.uploads;m_toolsPath=m_tools.source;recoverLocalToolDrafts();renderNativeTools();return;
     }
     if(!m_toolsWidget){auto *scroll=new QScrollArea(m_contentStack);scroll->setWidgetResizable(true);auto *body=new QWidget;scroll->setWidget(body);m_toolsLayout=new QVBoxLayout(body);m_toolsLayout->setContentsMargins(16,16,16,16);m_toolsLayout->setSpacing(12);m_toolsWidget=scroll;scroll->installEventFilter(this);m_contentStack->addWidget(scroll);}
     if(!reload && path!=m_tools.source && !m_tools.source.isEmpty()) {
@@ -1292,7 +1328,7 @@ void MainWindow::renderNativeTools()
     const auto currentWork=QRegularExpression("^/works/([0-9]+)$").match(QUrl(m_tools.source).path());
     if(currentWork.hasMatch()){auto *read=new QPushButton("Open in reader",bar);actions->addWidget(read);connect(read,&QPushButton::clicked,this,[this,id=currentWork.captured(1)]{m_listsWorkTarget=id;m_client->fetchWorkDetails(id);});}
     if(!m_tools.previewHtml.isEmpty()){auto *preview=new QPushButton("View formatted preview",bar);actions->addWidget(preview);connect(preview,&QPushButton::clicked,this,[this]{Work work;work.id="preview";work.title=m_tools.title;WorkChapter chapter;chapter.title=m_tools.title;chapter.html=m_tools.previewHtml;chapter.workCss=m_tools.previewCss;chapter.text=CommentHtml::text(m_tools.previewHtml);showFormattedReader(m_toolsWidget,work,{chapter},0,false);});}
-    text(m_tools.title);for(const auto &notice:m_tools.notices)text(notice);text(m_tools.error);if(m_tools.uncertain)text("Reload this page to check the result before trying again.");
+    text(m_tools.title);for(const auto &notice:m_tools.notices)text(notice);text(m_tools.error);if(m_tools.uncertain){text("The previous request may have completed. Check AO3 before submitting again.");auto *allow=new QPushButton("I checked AO3; allow another submission",m_toolsWidget);m_toolsLayout->addWidget(allow);connect(allow,&QPushButton::clicked,this,[this]{m_tools.uncertain=false;saveLocalDrafts();renderNativeTools();});}
     if(!m_tools.download.filename.isEmpty()){
         auto *save=new QPushButton("Save export",m_toolsWidget);m_toolsLayout->addWidget(save);connect(save,&QPushButton::clicked,this,[this]{const auto file=m_tools.download;const auto path=QFileDialog::getSaveFileName(this,"Save AO3 export",QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)+"/"+file.filename);if(path.isEmpty())return;QSaveFile output(path);if(!output.open(QIODevice::WriteOnly) || output.write(file.bytes)!=file.bytes.size() || !output.commit()){statusBar()->showMessage("Could not save this export.");return;}statusBar()->showMessage("Export saved.");});
     }
@@ -1305,9 +1341,9 @@ void MainWindow::renderNativeTools()
                 QLineEdit *input;
                 if(field.type=="password" || suggestion.isEmpty())input=new QLineEdit(body);
                 else {auto *tags=new TagLineEdit(suggestion,body);input=tags;const auto requestKey="tools:"+QUuid::createUuid().toString(QUuid::WithoutBraces);connect(tags,&TagLineEdit::suggestionsRequested,this,[this,requestKey](const QString &type,const QString &term,quint64 revision){m_client->fetchTagSuggestions(requestKey,type,term,revision);});connect(m_client,&AO3Client::tagSuggestionsFetched,tags,[tags,requestKey](const QString &key,quint64 revision,const QStringList &names,const QString &error){if(key==requestKey)tags->showSuggestions(revision,names,error);});}
-                input->setText(values.value(0));input->setObjectName("tool_"+field.name);input->setAccessibleName(field.label);if(field.type=="password")input->setEchoMode(QLineEdit::Password);fields->addWidget(input);connect(input,&QLineEdit::textChanged,this,[this,key,name=field.name](const QString &value){m_toolDraft[key][name]={value};});}
-            else if(field.type=="area" && Authoring::field(field.name)) {auto *input=new AuthoringEditor(values.value(0),field.name,body);fields->addWidget(input);input->changed=[this,key,name=field.name](const QString &value){m_toolDraft[key][name]={value};};}
-            else if(field.type=="area") {auto *input=new QTextEdit(body);input->setAcceptRichText(false);input->setPlainText(values.value(0));input->setMinimumHeight(150);input->setMaximumHeight(300);input->setObjectName("tool_"+field.name);input->setAccessibleName(field.label);fields->addWidget(input);connect(input,&QTextEdit::textChanged,this,[this,key,name=field.name,input]{m_toolDraft[key][name]={input->toPlainText()};});}
+                input->setText(values.value(0));input->setObjectName("tool_"+field.name);input->setAccessibleName(field.label);if(field.type=="password")input->setEchoMode(QLineEdit::Password);fields->addWidget(input);connect(input,&QLineEdit::textChanged,this,[this,key,name=field.name](const QString &value){m_toolDraft[key][name]={value};queueLocalDrafts();});}
+            else if(field.type=="area" && Authoring::field(field.name)) {auto *input=new AuthoringEditor(values.value(0),field.name,body);fields->addWidget(input);input->changed=[this,key,name=field.name](const QString &value){m_toolDraft[key][name]={value};queueLocalDrafts();};}
+            else if(field.type=="area") {auto *input=new QTextEdit(body);input->setAcceptRichText(false);input->setPlainText(values.value(0));input->setMinimumHeight(150);input->setMaximumHeight(300);input->setObjectName("tool_"+field.name);input->setAccessibleName(field.label);fields->addWidget(input);connect(input,&QTextEdit::textChanged,this,[this,key,name=field.name,input]{m_toolDraft[key][name]={input->toPlainText()};queueLocalDrafts();});}
             else if(field.type=="file") {
                 auto *select=new QPushButton(m_toolUploads.value(key).contains(field.name)?m_toolUploads.value(key).value(field.name).filename:QString("Choose image"),body);fields->addWidget(select);
                 connect(select,&QPushButton::clicked,this,[this,key,name=field.name]{const auto path=QFileDialog::getOpenFileName(this,"Choose image",{},"Images (*.png *.jpg *.jpeg *.gif)");if(path.isEmpty())return;QFile file(path);if(!file.open(QIODevice::ReadOnly)){statusBar()->showMessage("Could not read this image.");return;}QString error;const auto upload=NativeTools::upload(name,QFileInfo(path).fileName(),file.read(2*1024*1024+1),error);qint64 total=upload.bytes.size()-m_toolUploads.value(key).value(name).bytes.size();for(auto i=m_toolUploads.cbegin();i!=m_toolUploads.cend();++i)for(const auto &f:i.value())total+=f.bytes.size();if(!error.isEmpty() || total>8*1024*1024){statusBar()->showMessage(error.isEmpty()?"Selected images are too large.":error);return;}m_toolUploads[key][name]=upload;renderNativeTools();});
@@ -1319,7 +1355,7 @@ void MainWindow::renderNativeTools()
             }
         }
         for(const auto &section:form.sections){auto *add=new QPushButton(section.label,body);fields->addWidget(add);add->setEnabled(!m_toolSending && !m_tools.uncertain);connect(add,&QPushButton::clicked,this,[this,key=form.key,sectionKey=section.key]{for(auto &current:m_tools.forms)if(current.key==key){QString error;const auto next=NativeTools::addSection(current,sectionKey,m_tools.user,error);if(!error.isEmpty()){statusBar()->showMessage(error);return;}current=next;m_tools.inProgress=true;m_toolExpanded.insert(key);renderNativeTools();return;}});}
-        for(const auto &submit:form.submits){auto *button=new QPushButton(submit.label.isEmpty()?QString("Submit"):submit.label,body);fields->addWidget(button);button->setEnabled(!m_toolSending && !m_tools.uncertain);connect(button,&QPushButton::clicked,this,[this,form,submit]{if(form.method!="get" && QMessageBox::question(this,submit.label,"Submit these changes to AO3?")!=QMessageBox::Yes)return;m_toolSending=true;m_toolRefreshAvatar=form.action.contains("/pseuds");QVector<ToolUpload> files;for(const auto &file:m_toolUploads.value(form.key))files<<file;m_client->submitTools(form,m_toolDraft.value(form.key),submit,files);if(m_toolSending)renderNativeTools();});}
+        for(const auto &submit:form.submits){auto *button=new QPushButton(submit.label.isEmpty()?QString("Submit"):submit.label,body);fields->addWidget(button);button->setEnabled(!m_toolSending && !m_tools.uncertain);connect(button,&QPushButton::clicked,this,[this,form,submit]{if(form.method!="get" && QMessageBox::question(this,submit.label,"Submit these changes to AO3?")!=QMessageBox::Yes)return;m_submittedDraftTarget="tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey);m_toolSending=true;if(!saveLocalDrafts()){m_toolSending=false;return;}m_toolRefreshAvatar=form.action.contains("/pseuds");QVector<ToolUpload> files;for(const auto &file:m_toolUploads.value(form.key))files<<file;m_client->submitTools(form,m_toolDraft.value(form.key),submit,files);if(m_toolSending)renderNativeTools();});}
         group->setEnabled(!m_toolSending);m_toolsLayout->addWidget(group);
     }
     if(!m_tools.links.isEmpty()) {
@@ -1569,4 +1605,24 @@ void MainWindow::openArchiveWebsite(const QUrl &url) {
 #else
     QDesktopServices::openUrl(url);
 #endif
+}
+
+QString MainWindow::commentDraftTarget() const {return "comment|"+m_commentsWork+"|"+m_commentForm.action+"|"+m_commentForm.context+"|"+(m_commentForm.editing?"true":"false");}
+void MainWindow::queueLocalDrafts(){if(m_draftTimer)m_draftTimer->start();}
+bool MainWindow::saveLocalDrafts(){
+    if(m_draftTimer)m_draftTimer->stop();QString error;
+    for(const auto &form:m_tools.forms)if(m_toolDraft.contains(form.key)){
+        const auto target="tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey);
+        QMap<QString,QStringList> values;for(const auto &field:form.fields)if(field.type!="password" && field.type!="file")values[field.name]=m_toolDraft.value(form.key).value(field.name,field.values);
+        if(!LocalDrafts::save(m_tools.user,target,values,(m_toolSending || m_tools.uncertain) && target==m_submittedDraftTarget,&error)){onError(error);return false;}
+    }
+    if(m_commentDraft && m_commentEditor->isVisible() && !m_commentsWork.isEmpty() && !m_commentForm.action.isEmpty())if(!LocalDrafts::save(m_commentDraftOwner,commentDraftTarget(),{{"comment[content]",{m_commentDraft->toPlainText()}}},m_commentSending || m_commentUncertain,&error)){onError(error);return false;}
+    return true;
+}
+void MainWindow::recoverLocalToolDrafts(){
+    m_submittedDraftTarget.clear();
+    for(const auto &form:m_tools.forms){QString error;const auto saved=LocalDrafts::load(m_tools.user,"tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey),&error);if(!error.isEmpty())onError(error);if(saved.isEmpty())continue;
+        const auto fields=saved.value("fields").toObject();for(const auto &field:form.fields)if(LocalDrafts::field(field.name) && fields.contains(field.name)){QStringList values;for(const auto &value:fields.value(field.name).toArray())values<<value.toString();m_toolDraft[form.key][field.name]=values;}
+        if(saved.value("uncertain").toBool())m_submittedDraftTarget="tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey);m_tools.uncertain |= saved.value("uncertain").toBool();statusBar()->showMessage(m_tools.uncertain?"Recovered editor. Check AO3 before submitting again.":"Recovered local draft. Review before submitting.");
+    }
 }

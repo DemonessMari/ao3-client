@@ -20,6 +20,20 @@ class ArchiveNetworkTest {
         override fun getHeaderFields():Map<String,List<String>> = emptyMap()
         override fun getHeaderField(name:String)=if(name=="Location")location else headers[name]
     }
+    @Test fun commentsUseFreshTokensAndCannotBeRepostedAfterAnAccountChange(){
+        val html=javaClass.classLoader!!.getResource("comment-form.html")!!.readText();val calls=mutableListOf<Reply>()
+        val client=Archive(MemoryPreferences(),connectionFactory={url->Reply(url,200,when(calls.size){0->html;1->html.replace("csrf+&amp;=token","fresh-comment-token");else->"<div class='flash comment_notice'>Comment awaiting moderation.</div>"}).also{calls+=it}})
+        val form=client.commentForm("123");val result=client.postComment(form,"Unsent 世界","12");assertTrue(result.error,result.error.isEmpty());assertFalse(result.uncertain)
+        assertEquals(listOf("GET","GET","POST"),calls.map{it.requestMethod});assertTrue(calls.last().written.toString().contains("fresh-comment-token"));assertFalse(calls.last().written.toString().contains("csrf%2B"))
+        client.logout();val count=calls.size;assertTrue(client.postComment(form,"Again","12").error.isNotBlank());assertEquals(count,calls.size)
+    }
+    @Test fun changedCommentPermissionsPreventThePostAnd429StopsFurtherConnections(){
+        val html=javaClass.classLoader!!.getResource("comment-form.html")!!.readText();var count=0
+        val client=Archive(MemoryPreferences(),connectionFactory={url->Reply(url,200,if(count++==0)html else html.replace("/users/Writer","/users/Other"))})
+        val form=client.commentForm("123");assertTrue(client.postComment(form,"Not sent","12").error.isNotBlank());assertEquals(2,count)
+        var limitedCalls=0;val limited=Archive(MemoryPreferences(),connectionFactory={url->limitedCalls++;Reply(url,429,"",headers=mapOf("Retry-After" to "120"))})
+        assertThrows(IllegalStateException::class.java){limited.search("first",1,emptyMap())};assertThrows(IllegalStateException::class.java){limited.search("second",1,emptyMap())};assertEquals(1,limitedCalls)
+    }
     @Test fun privateExportsAreByteExactAndRequireAMatchingAccount(){
         val csv="Name,Words\nExample,123\n";val calls=mutableListOf<Reply>()
         val home="<nav id='greeting'><a href='/users/Writer'>Writer</a><a href='/users/logout'>Out</a></nav><div id='main'><h2>Home</h2></div>"

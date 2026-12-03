@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -79,7 +80,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    override fun onStop() { model.saveProgress(); super.onStop() }
+    override fun onStop() {
+        model.flushDrafts();model.saveProgress(); super.onStop() }
 }
 
 @Composable fun ClientApp(vm: ClientState) {
@@ -408,6 +410,7 @@ class MainActivity : ComponentActivity() {
         ReadingAppearanceControls(vm)
         HorizontalDivider()
         LibraryBackupControls(vm)
+        StorageControls(vm)
         AboutControls()
         HorizontalDivider()
         Text("Language", style = MaterialTheme.typography.titleLarge)
@@ -445,6 +448,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun LibraryScreen(vm: ClientState) {
+    var removeEntry by remember{mutableStateOf<LibraryEntry?>(null)}
     var filter by rememberSaveable { mutableStateOf("recent") }
     var query by rememberSaveable { mutableStateOf("") }
     val entries = vm.libraryEntries.filter { (filter != "offline" || it.offline) && (filter != "favorites" || it.favorite) && (it.fic.title.contains(query, true) || it.fic.author.contains(query, true)) }
@@ -460,15 +464,21 @@ class MainActivity : ComponentActivity() {
                     Text(entry.fic.title, style = MaterialTheme.typography.titleLarge)
                     Text("by ${entry.fic.author}")
                     Text(if(entry.offline) "Available offline" else "Needs AO3 to reopen", style = MaterialTheme.typography.labelLarge)
+                    if(entry.offline)Text("Saved · "+(if(entry.savedAt>0)java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(entry.savedAt)) else "Date unavailable")+" · "+android.text.format.Formatter.formatShortFileSize(LocalContext.current,entry.savedBytes),style=MaterialTheme.typography.bodySmall)
                     Text("Last read · " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(entry.openedAt)), style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SkinOutlinedButton(onClick = { vm.favorite(entry.fic.id, !entry.favorite) }) { Text(if(entry.favorite) "Unfavorite" else "Favorite") }
-                        if(entry.offline) SkinTextButton(onClick = { vm.removeOffline(entry.fic.id) }) { Text("Remove download") }
+                        IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics {contentDescription=if(entry.favorite) "Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite) "Favorited locally" else "Not favorited"}) {Icon(if(entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}
+                        if(entry.offline){
+                            SkinTextButton(onClick={vm.updateOffline(entry)},enabled=!vm.loading){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(6.dp));Text("Update offline copy")}
+                            SkinTextButton(onClick={removeEntry=entry},enabled=!vm.loading){Text("Remove download")}
+                        }
                     }
                 }
             }
         }
     }
+    removeEntry?.let{entry->AlertDialog(onDismissRequest={removeEntry=null},title={Text("Remove offline copy?")},text={Text("Remove the saved text for “${entry.fic.title}”? Favorites, bookmarks and reading position are kept.")},confirmButton={SkinTextButton(onClick={removeEntry=null;vm.removeOffline(entry.fic.id)}){Text("Remove")}},dismissButton={SkinTextButton(onClick={removeEntry=null}){Text("Cancel")}})}
+
 }
 
 @Composable fun ProfileScreen(vm: ClientState) {

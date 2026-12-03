@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 #include <QString>
 #include <QVector>
 #include <QMap>
@@ -97,7 +98,8 @@ struct CommentForm {
     QMap<QString,QString> hidden;
     QVector<QPair<QString,QString>> pseuds;
     bool guest=false,editing=false;
-    QString initialText;
+    QString initialText,actor;
+    quint64 authGeneration=std::numeric_limits<quint64>::max();
 };
 struct CommentSubmission { QString notice,error; bool uncertain=false; };
 inline bool validCommentAction(const QString &action) {

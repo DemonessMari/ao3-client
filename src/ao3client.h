@@ -1,7 +1,9 @@
 #pragma once
+#include "requestcooldown.h"
 
 #include <QObject>
 #include <QSet>
+#include <QElapsedTimer>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include "workmodel.h"
@@ -65,6 +67,8 @@ public:
     void fetchAccountReadings(bool later,int page=1);
     void fetchArchivePage(const QString &kind,const QString &id={},int page=1);
     void performArchiveAction(const QString &kind,const QString &id,int page,const QString &entry,const QString &label,const QStringList &selection={});
+    QImage cachedProfileAvatar(const QString &username);
+    void invalidateAvatars();
     void fetchProfileAvatar(const QString &username,const QUrl &url);
     void fetchAuthorProfile(const QString &username);
     void fetchAuthorWorks(const QString &username, int page = 1, bool bookmarks = false);
@@ -108,7 +112,11 @@ signals:
 
 private:
     void verifyToolDownload(ToolPage page,quint64 auth,quint64 revision);
-    void loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects);
+    void loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects,const QString &cacheKey);
+    struct AvatarEntry {QImage image; qint64 checked=std::numeric_limits<qint64>::min()/2,retry=0,accessed=0;};
+    QElapsedTimer m_avatarClock;
+    QMap<QString,AvatarEntry> m_avatarCache;
+    QSet<QString> m_avatarPending;
     quint64 m_avatarRevision=0;
     quint64 m_toolsRevision=0;
     bool m_toolsSending=false;
@@ -121,6 +129,7 @@ private:
     QString extractWorkContent(const QString &html);
     QString extractCsrfToken(const QString &html);
 
+    std::shared_ptr<RequestCooldown> m_networkCooldown=std::make_shared<RequestCooldown>();
     QNetworkAccessManager *m_manager;
     QNetworkAccessManager *m_sessionManager;
     quint64 m_sessionImportGeneration=0;

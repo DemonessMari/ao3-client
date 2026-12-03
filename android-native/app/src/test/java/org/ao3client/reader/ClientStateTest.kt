@@ -21,6 +21,19 @@ class ClientStateTest {
     @After fun cleanup() { models.forEach { it.viewModelScope.cancel() }; Dispatchers.resetMain() }
     private fun state(app:TestApp)=ClientState(app,checkSession=false).also { models+=it }
     private fun awaitLoaded(vm:ClientState)=runBlocking { withTimeout(5000) { while(vm.loading) delay(10) } }
+    @Test fun nativeWritingRecoversAfterProcessRestartWithoutSendingAnything(){
+        val app=TestApp(directory.newFolder(),MemoryPreferences());var posts=0
+        fun model()=ClientState(app,false,{prefs->Archive(prefs,connectionFactory={url->
+            val html=javaClass.classLoader!!.getResource("native-tools-work.html")!!.readText()
+            object:java.net.HttpURLConnection(url){override fun connect(){};override fun disconnect(){};override fun usingProxy()=false;override fun getResponseCode():Int{if(requestMethod=="POST"){posts++;throw java.io.IOException("Response lost")};return 200};override fun getOutputStream()=java.io.ByteArrayOutputStream();override fun getInputStream()=html.byteInputStream();override fun getHeaderFields():Map<String,List<String>> = emptyMap()}
+        })}).also{models+=it;it.username="Writer"}
+        val first=model();first.showTools("/works/new");awaitLoaded(first);val form=first.toolPage!!.forms.single()
+        first.editToolField(form.key,"work[chapter_attributes][content]",listOf("Recovered unpublished writing"));first.editToolField(form.key,"work[restricted]",listOf("1"));assertTrue(first.flushDrafts())
+        val reopened=model();reopened.showTools("/works/new");awaitLoaded(reopened);assertEquals(listOf("Recovered unpublished writing"),reopened.toolDraft[form.key]?.get("work[chapter_attributes][content]"));assertEquals(listOf("1"),reopened.toolDraft[form.key]?.get("work[restricted]"));assertEquals(0,posts)
+        reopened.submitTool(reopened.toolPage!!.forms.single(),form.submits.first());runBlocking{withTimeout(5000){while(reopened.toolSending)delay(10)}};assertEquals(1,posts);assertTrue(reopened.toolUncertain)
+        val afterLoss=model();afterLoss.showTools("/works/new");awaitLoaded(afterLoss);assertTrue(afterLoss.toolUncertain);assertEquals(1,posts)
+        afterLoss.allowToolRetry();assertFalse(afterLoss.toolUncertain);assertEquals(1,posts)
+    }
     @Test fun nativeExportsCloseTheDestinationAndRejectStalePickerResults(){
         val bytes="Name,Words\nExample,123\n".toByteArray()
         val vm=ClientState(TestApp(directory.newFolder(),MemoryPreferences()),false,{prefs->Archive(prefs,connectionFactory={url->

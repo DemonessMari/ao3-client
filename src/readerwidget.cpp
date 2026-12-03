@@ -1,3 +1,4 @@
+#include "actionicon.h"
 #include "readerspeech.h"
 #ifdef AO3_WEBENGINE
 #include "formattedreader.h"
@@ -107,7 +108,9 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
             {QStringLiteral("Export text"), &ReaderWidget::saveText},
             {QStringLiteral("Add bookmark"), &ReaderWidget::addBookmark},
             {QStringLiteral("Bookmarks"), &ReaderWidget::showBookmarks}}) {
-            auto *button = new QPushButton(action.first, this); tools->addWidget(button);
+            auto *button = new QPushButton(action.first, this);
+            if(action.first.contains("bookmark",Qt::CaseInsensitive))setActionIcon(button,"bookmark");else setActionIcon(button,"download");
+            button->setAccessibleName(action.first);button->setToolTip(action.first);tools->addWidget(button);
             connect(button, &QPushButton::clicked, this, action.second);
         }
         tools->addStretch(); layout->addLayout(tools);
@@ -465,6 +468,7 @@ void ReaderWidget::showSettings()
     dialog.setMinimumSize(mobileUi() ? QSize(0, 0) : QSize(540, 380));
     dialog.resize(mobileUi() ? QSize(360, 640) : QSize(640, 430));
     auto *outer = new QVBoxLayout(&dialog);
+    auto *storage=new QPushButton("Storage",&dialog);outer->addWidget(storage);connect(storage,&QPushButton::clicked,this,[this]{emit storageRequested();});
     QVBoxLayout *layout = outer;
     {
         outer->setContentsMargins(8, 8, 8, 8);

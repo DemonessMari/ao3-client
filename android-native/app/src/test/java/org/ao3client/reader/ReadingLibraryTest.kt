@@ -9,6 +9,13 @@ import java.io.File
 class ReadingLibraryTest {
     @get:Rule val directory = TemporaryFolder()
     private val fic = Fic("123", "Title 世界", "Author", summary = "Summary")
+    @Test fun updatingAnOfflineCopyPreservesFavoritesBookmarksAndSaveMetadata() {
+        val library=ReadingLibrary(directory.newFolder());library.saveOffline(fic,listOf(Chapter("One","Original")))
+        library.favorite(fic.id,true);library.addBookmark(fic.id,"Here",0,1,0)
+        library.saveOffline(fic,listOf(Chapter("One","Updated",html="<p>Updated</p><img src='data:image/png;base64,abc'>"),Chapter("Two","New chapter")))
+        val entry=library.entries().single();assertTrue(entry.savedAt>0);assertTrue(entry.savedBytes>0);assertTrue(entry.includesImages);assertTrue(entry.favorite)
+        library.remember(fic);assertEquals(entry.savedAt,library.entries().single().savedAt);assertEquals("Here",library.bookmarks(fic.id).single().title);assertEquals(2,library.load(fic.id)!!.size)
+    }
     @Test fun offlineCopySurvivesNewInstanceAndKeepsOriginalChapters() {
         val root = directory.newFolder(); val library = ReadingLibrary(root)
         val chapters = listOf(Chapter("First", "Bonjour 世界 😀", "Before 世界", "After notes"), Chapter("Second", "Original text"))

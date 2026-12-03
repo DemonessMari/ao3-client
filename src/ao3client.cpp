@@ -70,8 +70,8 @@ bool ao3RequestFailed(QNetworkReply *reply)
 
 AO3Client::AO3Client(LoginManager *loginManager, QObject *parent)
     : QObject(parent)
-    , m_manager(new QNetworkAccessManager(this))
-    , m_sessionManager(new QNetworkAccessManager(this))
+    , m_manager(new RateLimitedNetworkManager(m_networkCooldown,this))
+    , m_sessionManager(new RateLimitedNetworkManager(m_networkCooldown,this))
     , m_loginManager(loginManager)
     , m_userAgent(QStringLiteral("AO3Client/3.0 (Unofficial Desktop Reader)"))
 {
@@ -79,7 +79,7 @@ AO3Client::AO3Client(LoginManager *loginManager, QObject *parent)
     m_userAgent = QStringLiteral("AO3Client/1.0 (Qt Android Client)");
 #endif
     m_userAgent=QSettings().value("network/userAgent",m_userAgent).toString();
-    m_manager->setCookieJar(m_loginManager);
+    m_avatarClock.start();m_manager->setCookieJar(m_loginManager);
 }
 
 QNetworkRequest AO3Client::makeRequest(const QUrl &url) const
@@ -164,7 +164,7 @@ void AO3Client::logout()
     m_kudosStatus.clear();
     m_workAccountPending.clear();
     ++m_commentsGeneration;
-    ++m_authGeneration;
+    ++m_authGeneration;invalidateAvatars();
     ++m_listingGeneration;
     ++m_sessionImportGeneration;
     for(auto *reply:m_sessionManager->findChildren<QNetworkReply *>())if(!reply->isFinished())reply->abort();
@@ -1000,7 +1000,7 @@ void AO3Client::fetchCommentEdit(const QString &context,const QString &id)
     const auto user=m_loginManager->username();const auto auth=m_authGeneration;const QUrl source("https://archiveofourown.org/comments/"+id+"/edit");
     auto *reply=m_manager->get(makeRequest(source));connect(reply,&QNetworkReply::finished,this,[this,reply,context,id,user,auth,source]{reply->deleteLater();if(auth!=m_authGeneration)return;CommentForm form;
         if(ao3RequestFailed(reply))form.error=ao3NetworkError(reply);else {const auto html=QString::fromUtf8(reply->readAll());if(!siteIdentityMatches(html,user))form.error="Your AO3 session changed. Check native sign-in.";else {form=parseCommentForm(html);if(!form.editing || ArchivePages::path(form.action)!="/comments/"+id)form.error="AO3 did not return this comment's edit form.";}}
-        form.context=id;form.source=source.toString();emit commentFormFetched(context,form);
+        form.context=id;form.source=source.toString();form.actor=user;form.authGeneration=auth;emit commentFormFetched(context,form);
     });
 }
 void AO3Client::manageComment(const QString &context,const QString &id,const QString &label)
@@ -1031,22 +1031,24 @@ void AO3Client::fetchCommentForm(const QString &workId,const QString &replyId) {
         reply->deleteLater();if(generation!=m_authGeneration || revision!=m_commentFormGeneration)return;
         CommentForm form;form.context=parent;
         if(ao3RequestFailed(reply))form.error=ao3NetworkError(reply);
-        else {form=parseCommentForm(QString::fromUtf8(reply->readAll()));form.context=parent;form.source=url.toString();}
+        else {const auto html=QString::fromUtf8(reply->readAll());form=parseCommentForm(html);form.actor=m_loginManager->isLoggedIn()?m_loginManager->username():QString();form.authGeneration=generation;if(!siteIdentityMatches(html,form.actor) || form.guest!=form.actor.isEmpty())form.error="The comment form does not match the AO3 session. Check native sign-in.";form.context=parent;form.source=url.toString();}
         emit commentFormFetched(workId,form);
     });
 }
 void AO3Client::submitComment(const QString &workId,const CommentForm &form,const QString &text,const QString &pseud,const QString &guestName,const QString &guestEmail) {
-    if(!validCommentAction(form.action) || form.hidden.value("authenticity_token").isEmpty() || !form.error.isEmpty() || text.trimmed().isEmpty() || (form.guest && (guestName.trimmed().isEmpty() || guestEmail.trimmed().isEmpty()))) {emit commentSubmitted(workId,{{},"Complete the comment form",false});return;}
-    auto fields=form.hidden;fields["comment[comment_content]"]=text;
-    if(!pseud.isEmpty()) {bool allowed=false;for(const auto &p:form.pseuds)if(p.first==pseud)allowed=true;if(!allowed){emit commentSubmitted(workId,{{},"Choose a pseud from the form",false});return;}fields["comment[pseud_id]"]=pseud;}
-    if(form.guest) {fields["comment[name]"]=guestName.trimmed();fields["comment[email]"]=guestEmail.trimmed();}
-    QByteArray body;for(auto it=fields.cbegin();it!=fields.cend();++it) {if(!body.isEmpty())body+='&';body+=QUrl::toPercentEncoding(it.key())+'='+QUrl::toPercentEncoding(it.value());}
-    auto request=makeRequest(QUrl("https://archiveofourown.org").resolved(QUrl(form.action)));request.setRawHeader("Content-Type","application/x-www-form-urlencoded");request.setRawHeader("Referer",form.source.toUtf8());
-    const auto generation=m_authGeneration;auto *reply=m_manager->post(request,body);
-    connect(reply,&QNetworkReply::finished,this,[this,reply,workId,generation] {
-        reply->deleteLater();if(generation!=m_authGeneration)return;
-        if(ao3RequestFailed(reply))emit commentSubmitted(workId,{{},"Could not confirm whether the comment was posted. Refresh comments before trying again.",true});
-        else emit commentSubmitted(workId,parseCommentSubmission(QString::fromUtf8(reply->readAll())));
+    const auto actor=m_loginManager->isLoggedIn()?m_loginManager->username():QString();const auto source=QUrl(form.source);
+    if(form.authGeneration!=m_authGeneration || form.actor!=actor || !form.error.isEmpty() || !validCommentAction(form.action) || text.trimmed().isEmpty() || source.scheme()!="https" || source.host()!="archiveofourown.org" || !source.userInfo().isEmpty() || source.port(443)!=443 || !QRegularExpression("^/(?:works/[0-9]+/comments/new|comments/[0-9]+/(?:comments/new|edit))$").match(source.path()).hasMatch()){emit commentSubmitted(workId,{{},"Reopen the comment form after checking native sign-in.",false});return;}
+    const auto generation=m_authGeneration;auto *check=m_manager->get(makeRequest(source));
+    connect(check,&QNetworkReply::finished,this,[this,check,workId,form,text,pseud,guestName,guestEmail,actor,generation,source]{
+        check->deleteLater();if(generation!=m_authGeneration)return;
+        const auto html=QString::fromUtf8(check->readAll());const auto fresh=parseCommentForm(html);
+        bool target=true;for(auto it=form.hidden.cbegin();it!=form.hidden.cend();++it)if(!QStringList{"authenticity_token","utf8","comment[pseud_id]"}.contains(it.key()) && fresh.hidden.value(it.key())!=it.value())target=false;
+        bool allowed=pseud.isEmpty();for(const auto &candidate:fresh.pseuds)if(candidate.first==pseud)allowed=true;
+        if(ao3RequestFailed(check) || !siteIdentityMatches(html,actor) || !fresh.error.isEmpty() || fresh.action!=form.action || fresh.guest!=form.guest || fresh.editing!=form.editing || !target || !allowed || (fresh.guest && (guestName.trimmed().isEmpty() || guestEmail.trimmed().isEmpty()))){emit commentSubmitted(workId,{{},"AO3 no longer offers the same comment form. Reopen it before posting.",false});return;}
+        auto fields=fresh.hidden;fields["comment[comment_content]"]=text;if(!pseud.isEmpty())fields["comment[pseud_id]"]=pseud;if(fresh.guest){fields["comment[name]"]=guestName.trimmed();fields["comment[email]"]=guestEmail.trimmed();}
+        QByteArray body;for(auto it=fields.cbegin();it!=fields.cend();++it){if(!body.isEmpty())body+='&';body+=QUrl::toPercentEncoding(it.key())+'='+QUrl::toPercentEncoding(it.value());}
+        auto request=makeRequest(QUrl("https://archiveofourown.org").resolved(QUrl(fresh.action)));request.setRawHeader("Content-Type","application/x-www-form-urlencoded");request.setRawHeader("Referer",source.toEncoded());auto *reply=m_manager->post(request,body);
+        connect(reply,&QNetworkReply::finished,this,[this,reply,workId,generation,actor]{reply->deleteLater();if(generation!=m_authGeneration || actor!=(m_loginManager->isLoggedIn()?m_loginManager->username():QString()))return;if(ao3RequestFailed(reply))emit commentSubmitted(workId,{{},"Could not confirm whether the comment was posted. Check AO3 before posting again.",true});else emit commentSubmitted(workId,parseCommentSubmission(QString::fromUtf8(reply->readAll())));});
     });
 }
 
@@ -1187,18 +1189,39 @@ void AO3Client::useWebsiteSession(const QList<QNetworkCookie> &cookies,const QSt
     });
 }
 
-void AO3Client::fetchProfileAvatar(const QString &username,const QUrl &url) {
-    const auto revision=++m_avatarRevision;
-    if(!QRegularExpression("^[A-Za-z0-9_]+$").match(username).hasMatch() || !avatarUrlAllowed(url)){emit profileAvatarFetched(username,{});return;}
-    loadProfileAvatar(username,url,revision,m_authGeneration,0);
+QImage AO3Client::cachedProfileAvatar(const QString &username) {
+    const auto prefix=QString::number(m_authGeneration)+":"+QString::number(m_avatarRevision)+":"+username+":";
+    auto chosen=m_avatarCache.end();qint64 access=0;
+    for(auto it=m_avatarCache.begin();it!=m_avatarCache.end();++it){
+        access=qMax(access,it->accessed);
+        if(it.key().startsWith(prefix) && !it->image.isNull() && (chosen==m_avatarCache.end() || it->accessed>chosen->accessed))chosen=it;
+    }
+    if(chosen==m_avatarCache.end())return {};
+    chosen->accessed=access+1;return chosen->image;
 }
-void AO3Client::loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects) {
+void AO3Client::invalidateAvatars(){++m_avatarRevision;m_avatarCache.clear();m_avatarPending.clear();}
+void AO3Client::fetchProfileAvatar(const QString &username,const QUrl &url) {
+    const auto revision=m_avatarRevision;
+    if(!QRegularExpression("^[A-Za-z0-9_]+$").match(username).hasMatch() || !avatarUrlAllowed(url)){emit profileAvatarFetched(username,{});return;}
+    const auto key=QString::number(m_authGeneration)+":"+QString::number(revision)+":"+username+":"+url.toString();
+    const auto now=m_avatarClock.elapsed();
+    if(m_avatarCache.contains(key)){qint64 access=0;for(const auto &entry:m_avatarCache)access=qMax(access,entry.accessed);auto &saved=m_avatarCache[key];saved.accessed=access+1;emit profileAvatarFetched(username,saved.image);if(now-saved.checked<3600000 || now<saved.retry)return;}
+    if(m_avatarPending.contains(key))return;
+    m_avatarPending.insert(key);loadProfileAvatar(username,url,revision,m_authGeneration,0,key);
+}
+void AO3Client::loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects,const QString &cacheKey) {
     auto request=makeRequest(url);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);request.setRawHeader("Accept","image/png,image/jpeg,image/gif");if(url.host()!="archiveofourown.org"){request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);request.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);}auto *reply=m_manager->get(request);reply->setReadBufferSize(2*1024*1024+1);auto data=std::make_shared<QByteArray>();
     connect(reply,&QNetworkReply::readyRead,this,[reply,data]{data->append(reply->readAll());if(data->size()>2*1024*1024)reply->abort();});
-    connect(reply,&QNetworkReply::finished,this,[this,reply,data,username,url,revision,auth,redirects]{
-        reply->deleteLater();if(revision!=m_avatarRevision || auth!=m_authGeneration)return;
+    connect(reply,&QNetworkReply::finished,this,[this,reply,data,username,url,revision,auth,redirects,cacheKey]{
+        reply->deleteLater();
+        if(revision!=m_avatarRevision || auth!=m_authGeneration)return;
         data->append(reply->readAll());const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if(status>=300 && status<400 && reply->error()==QNetworkReply::NoError){const auto next=url.resolved(reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl());if(redirects<3 && avatarUrlAllowed(next,true)){loadProfileAvatar(username,next,revision,auth,redirects+1);return;}}
-        const auto image=reply->error()==QNetworkReply::NoError && status==200?decodeProfileAvatar(*data):QImage();emit profileAvatarFetched(username,image);
+        if(status>=300 && status<400 && reply->error()==QNetworkReply::NoError){const auto next=url.resolved(reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl());if(redirects<3 && avatarUrlAllowed(next,true)){loadProfileAvatar(username,next,revision,auth,redirects+1,cacheKey);return;}}
+        const auto image=reply->error()==QNetworkReply::NoError && status==200?decodeProfileAvatar(*data):QImage();
+        const auto key=cacheKey;m_avatarPending.remove(key);auto saved=m_avatarCache.value(key);
+        if(!image.isNull()){saved.image=image;saved.checked=m_avatarClock.elapsed();saved.retry=0;}else saved.retry=m_avatarClock.elapsed()+300000;
+        qint64 access=0;for(const auto &entry:m_avatarCache)access=qMax(access,entry.accessed);saved.accessed=access+1;m_avatarCache.insert(key,saved);
+        while(true){qint64 bytes=0;for(const auto &entry:m_avatarCache)bytes+=entry.image.sizeInBytes();if(m_avatarCache.size()<=16 && bytes<=2*1024*1024)break;auto oldest=m_avatarCache.begin();for(auto it=m_avatarCache.begin();it!=m_avatarCache.end();++it)if(it->accessed<oldest->accessed)oldest=it;m_avatarCache.erase(oldest);}
+        emit profileAvatarFetched(username,saved.image);
     });
 }

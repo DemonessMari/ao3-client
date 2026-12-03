@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.AtomicMoveNotSupportedException
 import java.util.UUID
 
-data class LibraryEntry(val fic: Fic, val openedAt: Long, val offline: Boolean, val favorite: Boolean)
+data class LibraryEntry(val fic: Fic, val openedAt: Long, val offline: Boolean, val favorite: Boolean, val savedAt:Long=0, val savedBytes:Long=0, val includesImages:Boolean=false)
 data class ReadingBookmark(val id: String, val title: String, val chapter: Int, val index: Int, val offset: Int, val bookOffset: Int = -1, val fraction: Double = -1.0)
 
 class ReadingLibrary(private val root: File) {
@@ -44,19 +44,19 @@ class ReadingLibrary(private val root: File) {
     }
     @Synchronized fun entries(): List<LibraryEntry> {
         val data = array("index.json")
-        return (0 until data.length()).map { i -> val entry = data.getJSONObject(i); val book = fic(entry.getJSONObject("fic")); LibraryEntry(book, entry.optLong("openedAt"), File(root, "${id(book.id)}.json").exists(), entry.optBoolean("favorite")) }.sortedByDescending { it.openedAt }
+        return (0 until data.length()).map { i -> val entry = data.getJSONObject(i); val book = fic(entry.getJSONObject("fic")); LibraryEntry(book, entry.optLong("openedAt"), File(root, "${id(book.id)}.json").exists(), entry.optBoolean("favorite"),entry.optLong("savedAt"),File(root,"${book.id}.json").length(),entry.optBoolean("includesImages")) }.sortedByDescending { it.openedAt }
     }
     private fun writeEntries(entries: List<LibraryEntry>) {
-        val array = JSONArray(); entries.forEach { array.put(JSONObject().put("fic", ficJson(it.fic)).put("openedAt", it.openedAt).put("favorite", it.favorite)) }; write("index.json", array.toString())
+        val array = JSONArray(); entries.forEach { array.put(JSONObject().put("fic", ficJson(it.fic)).put("openedAt", it.openedAt).put("favorite", it.favorite).put("savedAt",it.savedAt).put("includesImages",it.includesImages)) }; write("index.json", array.toString())
     }
-    @Synchronized fun remember(fic: Fic) {
-        id(fic.id); val previous = entries(); val favorite = previous.find { it.fic.id == fic.id }?.favorite ?: false
-        writeEntries(listOf(LibraryEntry(fic, System.currentTimeMillis(), File(root, "${fic.id}.json").exists(), favorite)) + previous.filterNot { it.fic.id == fic.id })
+    @Synchronized fun remember(fic: Fic,savedAt:Long?=null,includesImages:Boolean?=null) {
+        id(fic.id); val previous = entries(); val old=previous.find { it.fic.id == fic.id };val favorite=old?.favorite ?: false
+        writeEntries(listOf(LibraryEntry(fic, System.currentTimeMillis(), File(root, "${fic.id}.json").exists(), favorite,savedAt ?: old?.savedAt ?: 0,includesImages=includesImages ?: old?.includesImages ?: false)) + previous.filterNot { it.fic.id == fic.id })
     }
     @Synchronized fun saveOffline(fic: Fic, chapters: List<Chapter>) {
         id(fic.id); require(chapters.isNotEmpty())
         val content = JSONArray(); chapters.forEach { content.put(it.json()) }
-        write("${fic.id}.json", JSONObject().put("fic", ficJson(fic)).put("chapters", content).toString()); remember(fic)
+        write("${fic.id}.json", JSONObject().put("fic", ficJson(fic)).put("chapters", content).toString()); remember(fic,System.currentTimeMillis(),chapters.any{it.html.contains("data:image/")})
     }
     @Synchronized fun load(ficId: String): List<Chapter>? {
         val file = File(root, "${id(ficId)}.json"); if(!file.exists()) return null

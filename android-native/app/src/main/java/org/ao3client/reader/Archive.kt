@@ -182,6 +182,8 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
             return "/works/search?" + args.joinToString("&") { encode(it.first) + "=" + encode(it.second) }
         }
     }
+    private val requestCooldown=RequestCooldown()
+    private val networkSlots=java.util.concurrent.Semaphore(2,true)
     private fun request(path: String, form: Map<String,String>? = null, expectedGeneration:Int? = null, referer:String? = null, cookieJar:CookieManager=cookies, userAgent:String?=null, persist:Boolean=true,extraFields:List<Pair<String,String>> = emptyList(),uploads:List<ToolUpload> = emptyList(),resolved:((String)->Unit)?=null,onRedirect:(()->Unit)?=null,received:((String,ByteArray,String,String)->Boolean)?=null): String {
         val generation = expectedGeneration ?: cookieGeneration
         var url = URL(BASE + path)
@@ -189,7 +191,8 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         repeat(6) {
             if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
             require(url.protocol == "https" && url.host == "archiveofourown.org" && url.port in listOf(-1,443) && url.userInfo==null) { "Unexpected redirect from AO3" }
-            val connection = connectionFactory(url)
+            networkSlots.acquire()
+            val connection=try {requestCooldown.check();connectionFactory(url)}catch(e:Exception){networkSlots.release();throw e}
             try {
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
@@ -211,6 +214,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                     connection.outputStream.use { out -> out.write(if(uploads.isEmpty())fields.joinToString("&"){encode(it.first)+"="+encode(it.second)}.toByteArray() else NativeTools.multipart(fields,uploads,boundary)) }
                 }
                 val status = connection.responseCode
+                requestCooldown.observe(status,connection.getHeaderField("Retry-After"))
                 synchronized(cookieLock) {
                 if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
                 cookieJar.put(url.toURI(), connection.headerFields.filterKeys { it != null })
@@ -238,7 +242,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                     resolved?.invoke(url.toURI().rawPath+(url.toURI().rawQuery?.let{"?$it"} ?: ""))
                     return body
                 }
-            } finally { connection.disconnect() }
+            } finally { connection.disconnect();networkSlots.release() }
         }
         error("AO3 redirected too many times")
     }
@@ -289,7 +293,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         }catch(e:java.util.concurrent.CancellationException){throw e}catch(e:Exception){ArchiveFormResult("Could not confirm the change. Reload the account page before trying again.",uncertain=true)}
     }
     internal fun discovery(kind:String,values:Map<String,String>,page:Int)=DiscoverySearch.parse(request(DiscoverySearch.path(kind,values,page)),kind,page)
-    fun avatar(url:String):ByteArray {require(avatarUrlAllowed(url));val cookie=synchronized(cookieLock){cookies.get(URI(url),emptyMap())["Cookie"]?.joinToString("; ")};return loadAvatarBytes(url,cookie,prefs.getString("networkUserAgent",null)?:"AO3Client/3.0 (Unofficial Android Reader)")}
+    fun avatar(url:String):ByteArray {networkSlots.acquire();try{requestCooldown.check();require(avatarUrlAllowed(url));val cookie=synchronized(cookieLock){cookies.get(URI(url),emptyMap())["Cookie"]?.joinToString("; ")};return loadAvatarBytes(url,cookie,prefs.getString("networkUserAgent",null)?:"AO3Client/3.0 (Unofficial Android Reader)",response={status,retry->requestCooldown.observe(status,retry)})}finally{networkSlots.release()}}
     fun profile(user: String): AuthorProfile { require(user.matches(Regex("[A-Za-z0-9_]+"))); return ArchiveParser.profile(request("/users/${encode(user)}/profile"), user) }
     fun authorWorks(user: String, page: Int, bookmarks: Boolean): Listing { require(user.matches(Regex("[A-Za-z0-9_]+"))); return ArchiveParser.listing(request("/users/${encode(user)}/${if(bookmarks) "bookmarks" else "works"}?page=$page"), page) }
     internal fun entitySubscription(type:String,target:String,user:String,desired:Boolean?=null):Boolean? {
@@ -456,15 +460,15 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         require((workId.matches(Regex("\\d+")) || workId.matches(Regex("comment:[0-9]+"))) && (replyId.isEmpty() || replyId.matches(Regex("\\d+"))))
         val parent=replyId.ifEmpty{workId.removePrefix("comment:").takeIf{workId.startsWith("comment:")}.orEmpty()}
         val path=if(parent.isEmpty()) "/works/$workId/comments/new" else "/comments/$parent/comments/new"
-        return parseCommentForm(request(path)).copy(context=parent)
+        val generation=cookieGeneration;val html=request(path,expectedGeneration=generation);val actor=ArchiveParser.sessionIdentity(html).orEmpty();val form=parseCommentForm(html);require(form.guest==actor.isEmpty()){ "The comment form does not match the AO3 session." };return form.copy(context=parent,source=path,actor=actor,sessionGeneration=generation)
     }
     internal fun editComment(id:String,user:String):CommentForm {
         require(id.matches(Regex("[0-9]+")))
-        val html=request("/comments/$id/edit")
+        val generation=cookieGeneration;val html=request("/comments/$id/edit",expectedGeneration=generation)
         require(ArchiveParser.sessionIdentity(html)==user){"Your AO3 session changed. Check native sign-in."}
         val form=parseCommentForm(html)
         require(form.editing && ao3Path(form.action)=="/comments/$id")
-        return form.copy(context=id)
+        return form.copy(context=id,source="/comments/$id/edit",actor=user,sessionGeneration=generation)
     }
     internal fun manageComment(id:String,label:String,user:String):CommentSubmission {
         require(id.matches(Regex("[0-9]+")))
@@ -486,13 +490,23 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
           catch(_:Exception){CommentSubmission(error="Could not confirm the change. Refresh comments before trying again.",uncertain=true)}
     }
     fun postComment(form:CommentForm,text:String,pseud:String="",guestName:String="",guestEmail:String=""):CommentSubmission {
-        require(validCommentAction(form.action) && text.isNotBlank() && !form.hidden["authenticity_token"].isNullOrBlank())
-        val fields=form.hidden.toMutableMap();fields["comment[comment_content]"]=text
-        if(pseud.isNotBlank()) { require(form.pseuds.any { it.first==pseud });fields["comment[pseud_id]"]=pseud }
-        if(form.guest) { require(guestName.isNotBlank() && guestEmail.isNotBlank());fields["comment[name]"]=guestName.trim();fields["comment[email]"]=guestEmail.trim() }
-        val uri=URI(BASE).resolve(form.action);val path=uri.rawPath+(uri.rawQuery?.let { "?$it" } ?: "")
-        return parseCommentSubmission(request(path,fields))
+        val generation=form.sessionGeneration
+        return try {
+            require(generation==cookieGeneration && generation>=0){"The session changed. Reopen the comment form."}
+            require(validCommentAction(form.action) && text.isNotBlank() && form.source.matches(Regex("/(?:works/[0-9]+/comments/new|comments/[0-9]+/(?:comments/new|edit))")))
+            val html=request(form.source,expectedGeneration=generation)
+            require(ArchiveParser.sessionIdentity(html).orEmpty()==form.actor){"The AO3 account changed. Reopen the comment form."}
+            val fresh=parseCommentForm(html)
+            require(fresh.action==form.action && fresh.guest==form.guest && fresh.editing==form.editing){"AO3 no longer offers this comment action."}
+            require(form.hidden.filterKeys{it !in listOf("authenticity_token","utf8","comment[pseud_id]")}.all{(key,value)->fresh.hidden[key]==value}){"The comment target changed. Reopen the form."}
+            val fields=fresh.hidden.toMutableMap();fields["comment[comment_content]"]=text
+            if(pseud.isNotBlank()){require(fresh.pseuds.any{it.first==pseud}){"This pseud is no longer available."};fields["comment[pseud_id]"]=pseud}
+            if(fresh.guest){require(guestName.isNotBlank() && guestEmail.isNotBlank());fields["comment[name]"]=guestName.trim();fields["comment[email]"]=guestEmail.trim()}
+            val uri=URI(BASE).resolve(fresh.action);val path=uri.rawPath
+            try{parseCommentSubmission(request(path,fields,expectedGeneration=generation,referer=form.source))}catch(e:Exception){CommentSubmission(error="Could not confirm whether the comment was posted. Check AO3 before posting again.",uncertain=true)}
+        }catch(e:java.util.concurrent.CancellationException){throw e}catch(e:Exception){CommentSubmission(error=e.message ?: "Could not recheck the comment form.")}
     }
+
     fun comments(workId:String,page:Int=1):CommentPage {
         require((workId.matches(Regex("\\d+")) || workId.matches(Regex("comment:[0-9]+"))) && page>0)
         val route=if(workId.startsWith("comment:")) "/comments/"+workId.removePrefix("comment:") else "/works/$workId/comments"

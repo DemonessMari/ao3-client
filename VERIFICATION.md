@@ -1,5 +1,9 @@
 # Verification
 
+## 3.2.0-rc.31
+
+2026-12-03: avatar caching, action icons, offline-copy updates and storage controls, local writing recovery, and shared rate-limit cooldowns. Verification is in progress. No production account writes are used for testing.
+
 ## 3.2.0-rc.30
 
 2026-11-29: native authoring adds quotes, rules, alignment, direction, image placeholders and metadata, nested lists, subscript/superscript and supported formatted paste. Help, contextual documentation, policies, news/RSS and public contact/report forms have native navigation. Native news comments and account-verified spreadsheet export saving are added. A Back navigation race now discards stale native-tools results.

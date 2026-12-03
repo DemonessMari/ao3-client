@@ -15,7 +15,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -30,6 +33,19 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AvatarRenderingTest {
     @get:Rule val compose=createEmptyComposeRule()
+    @Test fun settingsAndBackReuseThePictureWithoutFallbackOrRequests(){
+        val app=org.robolectric.RuntimeEnvironment.getApplication();app.getSharedPreferences("native-reader",0).edit().clear().commit();var requests=0
+        val vm=ClientState(app,false,{prefs->Archive(prefs,connectionFactory={requests++;error("A cached avatar must not request AO3")})});vm.username="Demoness"
+        val image=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);image.eraseColor(AndroidColor.GREEN)
+        runBlocking{vm.avatarCache.load(AvatarKey("Demoness","Demoness",null,0)){image}}
+        var home by mutableStateOf(true);val controller=Robolectric.buildActivity(ComponentActivity::class.java)
+        try{
+            compose.runOnUiThread{controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar);controller.setup().visible().get().setContent{MaterialTheme{Column{if(home)ProfilePicture(vm,"Demoness",size=36.dp);androidx.compose.material3.Button(onClick={home=!home}){androidx.compose.material3.Text(if(home)"Settings" else "Back")}}}}}
+            compose.waitForIdle();compose.onNodeWithText("D").assertDoesNotExist()
+            repeat(3){compose.onNodeWithText("Settings").performClick();compose.onNodeWithText("Back").performClick();compose.onNodeWithText("D").assertDoesNotExist()}
+            assertEquals(0,requests)
+        }finally{compose.runOnUiThread{controller.pause().stop().destroy()}}
+    }
     @Test fun rectangularImageIsCenterCroppedToCircleRegardlessOfSkinCorners() {
         val image=Bitmap.createBitmap(160,80,Bitmap.Config.ARGB_8888)
         image.eraseColor(AndroidColor.GREEN)

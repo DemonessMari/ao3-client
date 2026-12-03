@@ -1,3 +1,9 @@
+#include "readinglibrary.h"
+#include "localdrafts.h"
+#include "requestcooldown.h"
+#include "actionicon.h"
+#include <QTemporaryDir>
+#include <QUuid>
 #include "nativetools.h"
 #include "authoringeditor.h"
 #include "formattedwork.h"
@@ -8,6 +14,23 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void offlineUpdatesKeepFavoritesAndRecordTheirSaveMetadata(){
+  QTemporaryDir directory;QVERIFY(directory.isValid());ReadingLibrary library(directory.path());Work work;work.id="123";work.title="Saved work";QVERIFY(library.saveOffline(work,{{"One","Original"}}));QVERIFY(library.favorite(work.id,true));WorkChapter chapter{"One","Updated"};chapter.html="<p>Updated</p><img src='data:image/png;base64,abc'>";QVERIFY(library.saveOffline(work,{chapter,{"Two","New chapter"}}));const auto entry=library.entries().first().toObject();QVERIFY(entry.value("favorite").toBool());QVERIFY(entry.value("includesImages").toBool());QVERIFY(!entry.value("savedAt").toString().isEmpty());QVERIFY(entry.value("savedBytes").toDouble()>0);QCOMPARE(library.load(work.id).size(),2);
+ }
+ void localDraftRecoveryExcludesCredentialsAndKeepsPrivacyChoices(){
+  QStandardPaths::setTestModeEnabled(true);const QString owner="draft-test-"+QUuid::createUuid().toString();const QString target="tools|/works/new";QString error;
+  QVERIFY(LocalDrafts::save(owner,target,{{"work[title]",{"Private title"}},{"work[chapter_attributes][content]",{"Unsent 世界"}},{"work[restricted]",{"1"}},{"authenticity_token",{"SECRET"}},{"user[password]",{"PASSWORD"}}},true,&error));
+  const auto saved=LocalDrafts::load(owner,target);QVERIFY(saved.value("uncertain").toBool());QVERIFY(saved.value("fields").toObject().contains("work[restricted]"));QVERIFY(!QJsonDocument(saved).toJson().contains("SECRET"));QVERIFY(!QJsonDocument(saved).toJson().contains("PASSWORD"));QVERIFY(LocalDrafts::load(owner+"other",target).isEmpty());
+  QVERIFY(LocalDrafts::remove(owner,target));QVERIFY(LocalDrafts::load(owner,target).isEmpty());
+ }
+ void cooldownRespectsDeltaAndDateAndDoesNotSendBlockedRequests(){
+  RequestCooldown state;state.observe(429,"90",0);QCOMPARE(state.remaining(89999),qint64(1));QCOMPARE(state.remaining(90000),qint64(0));state.observe(429,"Thu, 01 Jan 1970 00:03:00 GMT",90000);QCOMPARE(state.remaining(179999),qint64(1));
+  auto shared=std::make_shared<RequestCooldown>();shared->until=QDateTime::currentMSecsSinceEpoch()+60000;RateLimitedNetworkManager network(shared,nullptr);auto *reply=network.get(QNetworkRequest(QUrl("https://archiveofourown.org/works/search")));QSignalSpy done(reply,&QNetworkReply::finished);QTRY_COMPARE(done.size(),1);QCOMPARE(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),429);QVERIFY(reply->error()!=QNetworkReply::NoError);reply->deleteLater();
+ }
+ void actionIconsRemainVisibleAcrossStates(){
+  const auto heart=actionIcon("favorite");QVERIFY(!heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::On).isNull());QVERIFY(heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::Off).toImage()!=heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::On).toImage());QVERIFY(!actionIcon("download").pixmap(QSize(48,48)).isNull());
+ }
+
  void visualAuthoringPreservesDraftsAndExportsSemanticHtml(){
   const QString original="<p>A <strong>bold &amp; safe</strong> word</p><ol><li>First</li><li>Second</li></ol>";AuthoringEditor editor(original,"work[chapter_attributes][content]");QString draft=original;editor.changed=[&](const QString &s){draft=s;};QCOMPARE(editor.mode->currentIndex(),0);QCOMPARE(draft,original);
   editor.mode->setCurrentIndex(1);QCOMPARE(editor.source->toPlainText(),original);editor.mode->setCurrentIndex(0);QCOMPARE(draft,original);

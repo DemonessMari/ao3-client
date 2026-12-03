@@ -46,12 +46,13 @@ fun CommentsScreen(vm:ClientState) {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(if(form.editing)"Edit comment" else if(form.context.isBlank()) "New comment" else "Reply to comment #${form.context}",style=MaterialTheme.typography.titleMedium)
                 if(form.notice.isNotBlank()) Text(form.notice)
+                if(vm.commentUncertain)MenuRow("I checked AO3; allow posting again",onClick={vm.allowCommentRetry()})
                 if(form.pseuds.size>1) form.pseuds.forEach { (id,label) -> Row { RadioButton(selected=vm.commentPseud==id,onClick={vm.commentPseud=id},enabled=!vm.commentSending);Text(label) } }
                 if(form.guest) {
                     SkinOutlinedTextField(value=vm.commentName,onValueChange={vm.commentName=it},label={Text("Name")},enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                     SkinOutlinedTextField(value=vm.commentEmail,onValueChange={vm.commentEmail=it},label={Text("Email (not displayed)")},enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 }
-                SkinOutlinedTextField(value=vm.commentDraft,onValueChange={vm.commentDraft=it},label={Text("Comment")},minLines=4,enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
+                SkinOutlinedTextField(value=vm.commentDraft,onValueChange={vm.editCommentDraft(it)},label={Text("Comment")},minLines=4,enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (!form.guest || (vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank()))) { Text(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
                     SkinTextButton(onClick={vm.closeComment()},enabled=!vm.commentSending) { Text("Close") }
@@ -80,7 +81,7 @@ fun CommentsScreen(vm:ClientState) {
     confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){Text("Cancel")}})}
 }
 
-data class CommentForm(val action:String,val hidden:Map<String,String>,val pseuds:List<Pair<String,String>>,val guest:Boolean,val notice:String,val context:String="",val editing:Boolean=false,val initialText:String="")
+data class CommentForm(val action:String,val hidden:Map<String,String>,val pseuds:List<Pair<String,String>>,val guest:Boolean,val notice:String,val context:String="",val editing:Boolean=false,val initialText:String="",val source:String="",val actor:String="",val sessionGeneration:Int=-1)
 data class CommentSubmission(val notice:String="",val error:String="",val uncertain:Boolean=false)
 fun validCommentAction(action:String):Boolean = try {
     val uri=java.net.URI(Archive.BASE).resolve(action)

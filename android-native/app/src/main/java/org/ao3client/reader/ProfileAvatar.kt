@@ -19,7 +19,7 @@ internal fun profileAvatar(root:Element):Pair<String,String> {
     }
     return "" to ""
 }
-internal fun loadAvatarBytes(initial:String,cookie:String?,agent:String,open:(URL)->HttpURLConnection={it.openConnection() as HttpURLConnection}):ByteArray {
+internal fun loadAvatarBytes(initial:String,cookie:String?,agent:String,response:((Int,String?)->Unit)?=null,open:(URL)->HttpURLConnection={it.openConnection() as HttpURLConnection}):ByteArray {
     require(avatarUrlAllowed(initial));var url=URL(initial)
     repeat(4){hop->
         require(avatarUrlAllowed(url.toString(),hop>0))
@@ -28,7 +28,7 @@ internal fun loadAvatarBytes(initial:String,cookie:String?,agent:String,open:(UR
             connection.instanceFollowRedirects=false;connection.connectTimeout=10000;connection.readTimeout=15000
             connection.setRequestProperty("User-Agent",agent);connection.setRequestProperty("Accept","image/png,image/jpeg,image/gif")
             if(url.host=="archiveofourown.org" && !cookie.isNullOrEmpty())connection.setRequestProperty("Cookie",cookie)
-            val status=connection.responseCode
+            val status=connection.responseCode;if(url.host=="archiveofourown.org")response?.invoke(status,connection.getHeaderField("Retry-After"))
             if(status in 300..399){require(hop<3);url=URL(url,connection.getHeaderField("Location")?:error("Missing image redirect"));return@repeat}
             require(status==200 && connection.contentLengthLong<=2*1024*1024){"Profile image unavailable"}
             return connection.inputStream.use{input->val out=ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=2*1024*1024){"Profile image is too large"};out.write(buffer,0,n)};out.toByteArray()}

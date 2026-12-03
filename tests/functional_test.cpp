@@ -1,3 +1,4 @@
+#include "localdrafts.h"
 #include "discoverysearch.h"
 #include <QTabWidget>
 #include "readerspeech.h"
@@ -76,14 +77,14 @@ public:
     QByteArray page;
     QList<QByteArray> pages;
     QList<QMap<QByteArray,QByteArray>> responseHeaders;
-    bool fail = false;
+    bool fail = false,failPosts=false;
     int status = 200;
 protected:
     QNetworkReply *createRequest(Operation operation, const QNetworkRequest &request, QIODevice *body) override {
         requests.append(request.url());
         operations.append(operation);
         bodies.append(body ? body->readAll() : QByteArray());
-        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail, status,responseHeaders.isEmpty()?QMap<QByteArray,QByteArray>():responseHeaders.takeFirst());
+        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail || (failPosts && operation==PostOperation), status,responseHeaders.isEmpty()?QMap<QByteArray,QByteArray>():responseHeaders.takeFirst());
     }
 };
 
@@ -343,6 +344,8 @@ private slots:
         auto spoof=html;spoof.remove(QRegularExpression("<div class=\"primary header module\">.*?</div>"));QVERIFY(profileAvatar(spoof).url.isEmpty());QVERIFY(!avatarUrlAllowed(QUrl("https://example.com/avatar.png")));QVERIFY(!avatarUrlAllowed(QUrl("https://user@archiveofourown.org/system/pseud/icons/a.png")));QVERIFY(!avatarUrlAllowed(QUrl("https://archiveofourown.org/works/1")));QVERIFY(avatarUrlAllowed(QUrl("https://bucket.s3.amazonaws.com/a"),true));
         QImage source(40,20,QImage::Format_ARGB32);source.fill(Qt::green);QByteArray bytes;QBuffer buffer(&bytes);QVERIFY(buffer.open(QIODevice::WriteOnly));QVERIFY(source.save(&buffer,"PNG"));QVERIFY(!decodeProfileAvatar(bytes).isNull());QVERIFY(decodeProfileAvatar(QByteArray(2*1024*1024+1,'x')).isNull());QVERIFY(decodeProfileAvatar("<html>Unavailable</html>").isNull());
         MainWindow window;auto *network=installNetwork(window);QTest::qWait(30);network->pages={html.toUtf8(),bytes};window.showProfile("/users/Writer");QTRY_VERIFY(!window.m_profileAvatar->pixmap().isNull());QCOMPARE(window.m_profileAvatar->accessibleName(),QString("A green & blue icon"));QVERIFY(window.m_profileText->toPlainText().contains("Biography"));
+        const auto initialRequests=network->requests.size();network->pages={html.toUtf8()};window.showProfile("/users/Writer");QVERIFY(!window.m_profileAvatar->pixmap().isNull());QTRY_COMPARE(network->requests.size(),initialRequests+1);QTRY_VERIFY(window.m_profileText->toPlainText().contains("Biography"));
+        QImage changed(40,20,QImage::Format_ARGB32);changed.fill(Qt::blue);QByteArray changedBytes;QBuffer changedBuffer(&changedBytes);QVERIFY(changedBuffer.open(QIODevice::WriteOnly));QVERIFY(changed.save(&changedBuffer,"PNG"));network->pages={changedBytes};QSignalSpy updated(window.m_client,&AO3Client::profileAvatarFetched);window.m_client->fetchProfileAvatar("Writer",QUrl("https://archiveofourown.org/system/pseud/icons/new.png"));QTRY_COMPARE(updated.size(),1);QCOMPARE(window.m_client->cachedProfileAvatar("Writer").pixelColor(0,0),QColor(Qt::blue));
         QSignalSpy received(window.m_client,&AO3Client::profileAvatarFetched);const auto count=network->requests.size();window.m_client->fetchProfileAvatar("Writer",QUrl("https://example.com/avatar.png"));QCOMPARE(received.size(),1);QCOMPARE(network->requests.size(),count);
         received.clear();network->pages={html.toUtf8(),QByteArray("Not an image")};window.showProfile("/users/Other");QTRY_COMPARE(received.size(),1);QVERIFY(window.m_profileAvatar->pixmap().isNull());QCOMPARE(window.m_profileAvatar->text(),QString("O"));QVERIFY(window.m_profileText->toPlainText().contains("Biography"));
     }
@@ -545,20 +548,20 @@ private slots:
         QVERIFY(parseCommentSubmission("<div class='flash comment_notice'>Comment awaiting moderation.</div>").notice.contains("moderation"));
         QVERIFY(!parseCommentSubmission("<div id='errorExplanation'>Comment is too long.</div>").uncertain);
         QVERIFY(parseCommentSubmission("<h1>Maintenance</h1>").uncertain);
-        MainWindow window;window.show();auto *network=installNetwork(window);QTest::qWait(30);network->page=html;
+        MainWindow window;window.show();auto *network=installNetwork(window);QTest::qWait(30);window.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->page=html;
         window.m_commentsWork="123";window.m_contentStack->setCurrentWidget(window.m_commentsPage);window.composeComment();
         QTRY_VERIFY(!window.m_commentForm.action.isEmpty());QCOMPARE(network->operations.last(),QNetworkAccessManager::GetOperation);
         QCOMPARE(network->requests.last().path(),QString("/works/123/comments/new"));
-        window.m_commentDraft->setPlainText("A+B & 世界 %2B=100%\nSecond line");network->page="<div class='flash comment_notice'>Comment awaiting moderation.</div>";
+        window.m_commentDraft->setPlainText("A+B & 世界 %2B=100%\nSecond line");network->pages={QByteArray(html).replace("csrf+&amp;=token","fresh-comment-token"),QByteArray("<div class='flash comment_notice'>Comment awaiting moderation.</div>")};
         const int before=network->requests.size();window.m_commentPost->click();window.m_commentPost->click();
         QTRY_VERIFY(!window.m_commentSending);QVERIFY(window.m_commentDraft->toPlainText().isEmpty());
         int posts=0;for(int i=before;i<network->operations.size();++i)if(network->operations[i]==QNetworkAccessManager::PostOperation) {
             ++posts;QMap<QString,QString> body;for(const auto &pair:network->bodies[i].split('&')) {const int eq=pair.indexOf('=');body[QUrl::fromPercentEncoding(pair.left(eq))]=QUrl::fromPercentEncoding(pair.mid(eq+1));}
-            QCOMPARE(body.value("comment[comment_content]"),QString("A+B & 世界 %2B=100%\nSecond line"));QCOMPARE(body.value("authenticity_token"),QString("csrf+&=token"));
+            QCOMPARE(body.value("comment[comment_content]"),QString("A+B & 世界 %2B=100%\nSecond line"));QCOMPARE(body.value("authenticity_token"),QString("fresh-comment-token"));
         }
         QCOMPARE(posts,1);
         network->page=html;window.composeComment();QTRY_VERIFY(window.m_commentEditor->isVisible());window.m_commentDraft->setPlainText("Keep this draft");
-        network->fail=true;window.m_commentPost->click();QTRY_VERIFY(!window.m_commentSending);
+        network->failPosts=true;window.m_commentPost->click();QTRY_VERIFY(!window.m_commentSending);
         QVERIFY(window.m_commentUncertain);QCOMPARE(window.m_commentDraft->toPlainText(),QString("Keep this draft"));QVERIFY(!window.m_commentPost->isEnabled());
         const int failedCount=network->requests.size();window.m_commentPost->click();QCOMPARE(network->requests.size(),failedCount);
 
@@ -582,6 +585,12 @@ private slots:
         QTest::mouseClick(window.m_commentsNext,Qt::LeftButton);
         QTRY_COMPARE(window.m_commentsCurrent,2);QCOMPARE(QUrlQuery(network->requests.last()).queryItemValue("page"),QString("2"));
         QVERIFY(window.navigateBack());QVERIFY(window.m_contentStack->currentWidget()!=window.m_commentsPage);
+    }
+    void init(){QVERIFY(QCoreApplication::applicationName().startsWith("ao3-functional-"));QDir(LocalDrafts::root()).removeRecursively();}
+    void nativeWritingRecoverySurvivesWindowRecreationAndBlocksUnknownSubmissions(){
+        QFile file(QString(AO3_FIXTURE_DIR)+"/native-tools-work.html");QVERIFY(file.open(QIODevice::ReadOnly));const auto html=file.readAll();MainWindow first;auto *network=installNetwork(first);QTest::qWait(30);first.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});network->page=html;first.showNativeTools("/works/new");QTRY_COMPARE(first.m_tools.forms.size(),1);
+        const auto form=first.m_tools.forms.first();first.m_toolDraft[form.key]["work[title]"]={"Recovered title"};first.m_toolDraft[form.key]["work[restricted]"]={"1"};first.m_submittedDraftTarget="tools|"+form.source+"|"+form.key;first.m_toolSending=true;QVERIFY(first.saveLocalDrafts());first.m_toolSending=false;
+        MainWindow reopened;auto *second=installNetwork(reopened);QTest::qWait(30);reopened.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});second->page=html;reopened.showNativeTools("/works/new");QTRY_COMPARE(reopened.m_tools.forms.size(),1);QCOMPARE(reopened.m_toolDraft.value(form.key).value("work[title]"),QStringList{"Recovered title"});QCOMPARE(reopened.m_toolDraft.value(form.key).value("work[restricted]"),QStringList{"1"});QVERIFY(reopened.m_tools.uncertain);for(const auto operation:second->operations)QCOMPARE(operation,QNetworkAccessManager::GetOperation);
     }
     void initTestCase() {
         QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);

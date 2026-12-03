@@ -1,6 +1,6 @@
 # Feature coverage
 
-3.2.0-rc.30 prerelease. The 3.1.0 release excludes the newest native account actions and embedded website view.
+3.2.0-rc.31 prerelease. The 3.1.0 release excludes the newest native account actions and embedded website view.
 
 | Area | Native controls | Embedded AO3 website |
 | --- | --- | --- |
@@ -40,3 +40,5 @@ Native AO3 lists can filter entries on the current page. Inbox selections use AO
 Account editors fetch AO3’s current form and available options. Saving rechecks the account and form, preserves untouched fields changed elsewhere, and rejects conflicting edits. Unsubmitted drafts remain in memory until discarded or sign-out. Pseud image uploads, icon descriptions and removal are native. Muting uses AO3’s numeric user visibility rules for online lists/comments and does not remove saved offline copies or prevent explicitly opening a work.
 
 Support/report and guest news-comment submissions use fresh server forms and tokens, retain validation responses and are not retried automatically. Guest comments require an explicitly logged-out page; guest writes are restricted to the supported public form routes. Spreadsheet exports stay in memory until explicitly saved, require a matching server account and are excluded from backups. Browser verification and third-party media authentication remain website workflows.
+
+Local writing recovery excludes credentials and uploads, retains privacy choices, and marks uncertain submissions for review. Storage separates offline works, profile-picture caching and local drafts; drafts have their own export. Offline works show save dates and sizes and can be explicitly updated without removing bookmarks or positions. Avatars use a bounded one-hour memory cache with shared requests and failure backoff. AO3 429 responses impose a shared Retry-After cooldown; submissions are not automatically retried.

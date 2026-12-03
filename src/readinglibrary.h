@@ -3,6 +3,7 @@
 #include "formattedwork.h"
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -37,10 +38,11 @@ public:
         }
         restoreIndex(recovered); return recovered;
     }
-    bool remember(const Work &work) {
+    bool remember(const Work &work,const QString &savedAt={},bool includesImages=false) {
         if (!valid(work.id)) return false;
         auto list = entries(); QJsonArray updated; QJsonObject entry;
         for (const auto &value : list) { const auto item = value.toObject(); if (ReadingLibrary::work(item).id == work.id) entry = item; else updated.append(item); }
+        if(!savedAt.isEmpty()){entry["savedAt"]=savedAt;entry["includesImages"]=includesImages;}
         entry["work"] = metadata(work); entry["openedAt"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         entry["offline"] = QFile::exists(cachePath(work.id)); updated.prepend(entry);
         return write(m_root + "/index.json", {{"entries", updated}});
@@ -67,7 +69,8 @@ public:
     bool saveOffline(const Work &work, const QVector<WorkChapter> &chapters) {
         if (!valid(work.id) || chapters.isEmpty()) return false;
         QJsonArray content; for (const auto &chapter : chapters) content.append(chapterMetadata(chapter));
-        return write(cachePath(work.id), {{"work", metadata(work)}, {"chapters", content}}) && remember(work);
+        bool images=false;for(const auto &chapter:chapters)images |= chapter.html.contains("data:image/");
+        return write(cachePath(work.id), {{"work", metadata(work)}, {"chapters", content}}) && remember(work,QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs),images);
     }
     QVector<WorkChapter> load(const QString &id) const {
         if (!valid(id)) return {};
@@ -85,7 +88,7 @@ public:
     bool favorite(const QString &id, bool value) { return update(id, "favorite", value); }
 private:
     QJsonArray actualEntries(const QJsonArray &list) const {
-        QJsonArray result; for(const auto &value:list) { auto entry=value.toObject(); const auto id=work(entry).id; if(!valid(id)) continue; entry["offline"]=QFile::exists(cachePath(id)); result.append(entry); } return result;
+        QJsonArray result; for(const auto &value:list) { auto entry=value.toObject(); const auto id=work(entry).id; if(!valid(id)) continue; entry["offline"]=QFile::exists(cachePath(id)); entry["savedBytes"]=double(QFileInfo(cachePath(id)).size());result.append(entry); } return result;
     }
     void restoreIndex(const QJsonArray &entries) const { QSaveFile file(m_root+"/index.json"); if(file.open(QIODevice::WriteOnly)) { file.setPermissions(QFile::ReadOwner|QFile::WriteOwner); file.write(QJsonDocument(QJsonObject{{"entries",entries}}).toJson(QJsonDocument::Compact)); file.commit(); } }
     static bool valid(const QString &id) { return QRegularExpression("^\\d+$").match(id).hasMatch(); }

@@ -38,7 +38,7 @@ import kotlinx.coroutines.Dispatchers
             }}
             page.download?.let{file->item{SkinButton(enabled=!vm.loading,onClick={pendingExport=file.id;saveExport.launch(file.filename)}){Text("Save export")}}}
             items(page.notices){Text(it)}
-            if(vm.toolUncertain)item{Text("Reload this page to check the result before trying again.")}
+            if(vm.toolUncertain)item{Text("The previous request may have completed. Check AO3 before submitting again.");MenuRow("I checked AO3; allow another submission",onClick={vm.allowToolRetry()},enabled=!vm.loading)}
             items(page.forms,key={it.key}){form->
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(page.forms.size>1)MenuRow(title=form.title,onClick={expanded=if(expanded==form.key)"" else form.key},trailing={Text(if(expanded==form.key)"−" else "+")})
