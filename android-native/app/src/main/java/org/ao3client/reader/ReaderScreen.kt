@@ -140,7 +140,7 @@ import androidx.lifecycle.LifecycleEventObserver
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
                 if(vm.loading && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); SkinTextButton(onClick=vm::cancelLoad) { ActionLabel("Cancel request") } }
-                if(speech.active && !vm.textOnly) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {SkinTextButton(onClick={speech.pauseOrResume()}){Text(if(speech.paused)"Resume speech" else "Pause speech")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop speech")}}
+                if(speech.active && !vm.textOnly) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {SkinTextButton(onClick={speech.pauseOrResume()}){ActionLabel(if(speech.paused)"Resume speech" else "Pause speech")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop speech")}}
                 if(autoScroll && !vm.textOnly) SkinTextButton(onClick={autoScroll=false}) {ActionLabel("Pause auto-scroll")}
                 if(!vm.textOnly)ReaderChapterHeader(currentChapter.title,currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank(),vm.fullScreen,{notes=true},{vm.fullScreen=false})
                 if(!vm.textOnly) vm.error?.let { ErrorCard(it) { vm.error = null } }
@@ -220,7 +220,7 @@ import androidx.lifecycle.LifecycleEventObserver
             Text("Speech rate · ${"%.1f".format(rate)}×");Slider(rate,{rate=it},valueRange=.5f..2f)
             speech.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             SkinButton(onClick={vm.storage.edit().putString("speechLanguage",language.trim()).putFloat("speechRate",rate).apply();val offset=if(vm.bookMode)vm.bookOffset.coerceAtLeast(0) else paragraphOffsets.getOrElse(scroll.firstVisibleItemIndex){text.length};speech.start(text,offset,language.trim(),rate)},modifier=Modifier.fillMaxWidth()){ActionLabel("Read from here")}
-            Row {SkinTextButton(onClick={speech.pauseOrResume()},enabled=speech.active){Text(if(speech.paused)"Resume" else "Pause")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop")}}
+            Row {SkinTextButton(onClick={speech.pauseOrResume()},enabled=speech.active){ActionLabel(if(speech.paused)"Resume" else "Pause")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop")}}
             SkinTextButton(onClick={speechOptions=false}){ActionLabel("Done")}
         }
     }

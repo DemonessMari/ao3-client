@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
     LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         if(!vm.ownWorks) {
             item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf("people" to "People","tags" to "Tags","bookmarks" to "Bookmarks").forEach{(kind,title)->SkinTextButton(onClick={vm.startDiscovery(kind)}){Text(title)}}
+                listOf("people" to "People","tags" to "Tags","bookmarks" to "Bookmarks").forEach{(kind,title)->SkinTextButton(onClick={vm.startDiscovery(kind)}){ActionLabel(title)}}
                 SkinTextButton(onClick={vm.showArchiveList("media")}){ActionLabel("Fandoms")}
                 SkinTextButton(onClick={vm.showTools("/collections")}){ActionLabel("Collections")}
             }}
@@ -350,13 +350,13 @@ class MainActivity : ComponentActivity() {
     }
     vm.officialDownloads?.let { formats -> AlertDialog(onDismissRequest={vm.officialDownloads=null},title={Text("Download")},text={
         Column { if(formats.isEmpty()) Text("AO3 has no download formats available for this work.")
-            formats.forEach { item -> SkinTextButton(onClick={downloadWorkId=fic.id;downloadUrl=item.url;downloadFormat=item.format;vm.officialDownloads=null;saveDownload.launch(item.filename)}) { Text(item.format.uppercase()) } }
+            formats.forEach { item -> SkinTextButton(onClick={downloadWorkId=fic.id;downloadUrl=item.url;downloadFormat=item.format;vm.officialDownloads=null;saveDownload.launch(item.filename)}) { ActionLabel(item.format.uppercase(),ActionIcons.download) } }
         }
     },confirmButton={SkinTextButton(onClick={vm.officialDownloads=null}) { ActionLabel("Close") }}) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(fic.title, style = MaterialTheme.typography.headlineMedium)
         Text("by ${fic.author}",modifier=if(fic.authorPath.isNotBlank())Modifier.clickable(role=androidx.compose.ui.semantics.Role.Button){vm.showProfile(fic.authorPath)} else Modifier,style=MaterialTheme.typography.titleMedium,color=if(fic.authorPath.isNotBlank())MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,textDecoration=if(fic.authorPath.isNotBlank())androidx.compose.ui.text.style.TextDecoration.Underline else null)
-        SkinButton(onClick=vm::read,enabled=!vm.loading,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(vm.loading)"Loading fic…" else "Read fic")}
+        SkinButton(onClick=vm::read,enabled=!vm.loading,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){ActionLabel(if(vm.loading)"Loading fic…" else "Read fic")}
         HorizontalDivider()
         if(fic.rating.isNotBlank()) Text("Rating · ${fic.rating}")
         if(fic.warnings.isNotBlank()) Text("Warnings · ${fic.warnings}")
@@ -388,7 +388,7 @@ class MainActivity : ComponentActivity() {
 @Composable fun ReadingAppearanceControls(vm: ClientState) {
     val prefs = vm.preferences
     Text("Reading appearance", style = MaterialTheme.typography.titleLarge)
-    SkinOutlinedButton(onClick=vm::showSkins){Text("App skin" + (vm.appSkin?.let { " · "+it.name } ?: ""))}
+    SkinOutlinedButton(onClick=vm::showSkins){ActionLabel("App skin" + (vm.appSkin?.let { " · "+it.name } ?: ""))}
     if(vm.appSkin!=null)LabeledSwitch("Use app skin colors for reading",prefs.useAppSkinColors,{vm.appearance(useAppSkinColors=it)})
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("system" to "System", "light" to "Light", "sepia" to "Sepia", "dark" to "Dark").forEach { (value, title) ->
@@ -479,14 +479,13 @@ class MainActivity : ComponentActivity() {
         items(entries, key = { it.fic.id }) { entry ->
             SkinCard(onClick = { vm.openLibrary(entry) }, modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(entry.fic.title, style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)){Text(entry.fic.title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics {contentDescription=if(entry.favorite) "Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite) "Favorited locally" else "Not favorited"}) {Icon(if(entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}}
                     Text("by ${entry.fic.author}")
                     if(entry.localTags.isNotBlank())Text(entry.localTags,style=MaterialTheme.typography.bodyMedium)
                     Text(if(entry.offline) "Available offline" else "Needs AO3 to reopen", style = MaterialTheme.typography.labelLarge)
                     if(entry.offline)Text("Saved · "+(if(entry.savedAt>0)java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(entry.savedAt)) else "Date unavailable")+" · "+android.text.format.Formatter.formatShortFileSize(LocalContext.current,entry.savedBytes),style=MaterialTheme.typography.bodySmall)
                     Text("Last read · " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(entry.openedAt)), style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics {contentDescription=if(entry.favorite) "Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite) "Favorited locally" else "Not favorited"}) {Icon(if(entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}
                         LocalWorkBookmarkButton(vm,entry.fic)
                         if(entry.offline){
                             SkinTextButton(onClick={vm.updateOffline(entry)},enabled=!vm.loading){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(6.dp));Text("Update offline copy")}

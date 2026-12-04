@@ -82,7 +82,7 @@ fun ArchiveBookmarkScreen(vm:ClientState) {
         SkinOutlinedTextField(form.collections,{update(form.copy(collections=it))},label={Text("Collections, comma separated")},modifier=Modifier.fillMaxWidth(),enabled=!vm.bookmarkSending)
         Row(Modifier.fillMaxWidth().toggleable(value=form.privateBookmark,enabled=!vm.bookmarkSending,role=Role.Checkbox,onValueChange={update(form.copy(privateBookmark=it))}),verticalAlignment=Alignment.CenterVertically) {Checkbox(form.privateBookmark,null,enabled=!vm.bookmarkSending);Text("Private bookmark")}
         Row(Modifier.fillMaxWidth().toggleable(value=form.recommendation,enabled=!vm.bookmarkSending,role=Role.Checkbox,onValueChange={update(form.copy(recommendation=it))}),verticalAlignment=Alignment.CenterVertically) {Checkbox(form.recommendation,null,enabled=!vm.bookmarkSending);Text("Recommendation")}
-        SkinButton(onClick={vm.saveArchiveBookmark()},enabled=!vm.bookmarkSending && !vm.bookmarkUncertain) {Text(if(vm.bookmarkSending) "Saving…" else "Save to AO3")}
+        SkinButton(onClick={vm.saveArchiveBookmark()},enabled=!vm.bookmarkSending && !vm.bookmarkUncertain) {ActionLabel(if(vm.bookmarkSending) "Saving…" else "Save to AO3")}
         if(form.id.isNotBlank())SkinOutlinedButton(onClick={deleting=true},enabled=!vm.bookmarkSending && !vm.bookmarkUncertain) {ActionLabel("Delete AO3 bookmark")}
         SkinTextButton(onClick={reloading=true},enabled=!vm.bookmarkSending) {ActionLabel("Reload from AO3")}
     }

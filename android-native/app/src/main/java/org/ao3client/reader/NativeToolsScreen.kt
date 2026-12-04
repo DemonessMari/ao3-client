@@ -53,19 +53,19 @@ import kotlinx.coroutines.Dispatchers
                                 else->{val suggestion=when{field.name.contains("fandom",true)->"fandom";field.name.contains("character",true)->"character";field.name.contains("relationship",true)->"relationship";field.name.contains("freeform",true) || field.name.endsWith("[tag_string]")->"tag";else->null};if(field.type=="text" && suggestion!=null && !vm.toolSending)FilterControl(FilterField(field.name,field.label,suggestion=suggestion),values,::update,vm) else AccountFieldControl(form.key,field,values,!vm.toolSending,::update)}
                             }
                         }
-                        for(section in form.sections)SkinOutlinedButton(onClick={vm.addToolSection(form.key,section.key)},enabled=!vm.toolSending && !vm.toolUncertain){Text(section.label)}
+                        for(section in form.sections)SkinOutlinedButton(onClick={vm.addToolSection(form.key,section.key)},enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(section.label,ActionIcons.document)}
                         HorizontalDivider()
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){form.submits.forEachIndexed{index,button->
                             val submit={if(form.method=="get")vm.submitTool(form,button) else confirmation=form to button}
-                            if(index==0)SkinButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){Text(button.label.ifBlank{"Submit"})}
-                            else SkinOutlinedButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){Text(button.label.ifBlank{"Submit"})}
+                            if(index==0)SkinButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},ActionIcons.document)}
+                            else SkinOutlinedButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},ActionIcons.document)}
                         }}
                     }
                 }
             }
             if(page.links.isNotEmpty())item{Text("Pages and actions",style=MaterialTheme.typography.titleMedium)}
             if(page.links.size>8)item{SkinOutlinedTextField(pageFilter,{pageFilter=it},Modifier.fillMaxWidth(),label={Text("Find page or action")},singleLine=true)}
-            items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->val external=java.net.URI(path).host?.takeIf{it!="archiveofourown.org"};MenuRow(label,supportingText=external.orEmpty(),onClick={if(external!=null){try{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:android.content.ActivityNotFoundException){vm.error="No app can open this link."}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)},enabled=!vm.toolSending)}
+            items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->val external=java.net.URI(path).host?.takeIf{it!="archiveofourown.org"};MenuRow(label,icon=ActionIcons.forLabel(label) ?: ActionIcons.link,supportingText=external.orEmpty(),onClick={if(external!=null){try{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:android.content.ActivityNotFoundException){vm.error="No app can open this link."}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)},enabled=!vm.toolSending)}
             if(page.text.isNotBlank())item{HorizontalDivider()}
             if(page.text.isNotBlank())items(page.text.chunked(8000)){androidx.compose.foundation.text.selection.SelectionContainer{Text(it)}}
         }
@@ -85,5 +85,5 @@ import kotlinx.coroutines.Dispatchers
             vm.addToolUpload(form.key,upload)
         }catch(e:Exception){vm.error=e.message ?: "Could not open this image."}
     }}
-    Column {Text(field.label);SkinOutlinedButton(onClick={launcher.launch("image/*")},enabled=!vm.toolSending){Text(selected?.filename ?: "Choose image")};if(selected!=null)SkinTextButton(onClick={vm.removeToolUpload(form.key,field.name)},enabled=!vm.toolSending){ActionLabel("Remove selected image")}}
+    Column {Text(field.label);SkinOutlinedButton(onClick={launcher.launch("image/*")},enabled=!vm.toolSending){ActionLabel(selected?.filename ?: "Choose image",ActionIcons.picture)};if(selected!=null)SkinTextButton(onClick={vm.removeToolUpload(form.key,field.name)},enabled=!vm.toolSending){ActionLabel("Remove selected image")}}
 }

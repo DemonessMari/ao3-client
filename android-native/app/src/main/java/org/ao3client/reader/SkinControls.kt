@@ -60,10 +60,10 @@ fun AppSkin.colorScheme():ColorScheme {
     }catch(e:CancellationException){throw e}catch(e:Exception){vm.error=e.message}}}
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("light" to "Light","dark" to "Dark","sepia" to "Sepia").forEach{(key,label)->SkinOutlinedButton(onClick={fill(AppSkin.preset(key))}){Text(label)}}}
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("light" to "Light","dark" to "Dark","sepia" to "Sepia").forEach{(key,label)->SkinOutlinedButton(onClick={fill(AppSkin.preset(key))}){ActionLabel(label)}}}
         Text("neos · ZerafinaCSS · MIT",style=MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            listOf("neos/tumblr-blue" to "Neos Blue","neos/charcoal-rose" to "Neos Rose","illustrated/nebula" to "Neos Nebula").forEach{(file,title)->SkinOutlinedButton(onClick={try{fill(context.assets.open("$file.json").use{AppSkin.parse(it.readBytes())})}catch(e:Exception){vm.error=e.message}}){Text(title)}}
+            listOf("neos/tumblr-blue" to "Neos Blue","neos/charcoal-rose" to "Neos Rose","illustrated/nebula" to "Neos Nebula").forEach{(file,title)->SkinOutlinedButton(onClick={try{fill(context.assets.open("$file.json").use{AppSkin.parse(it.readBytes())})}catch(e:Exception){vm.error=e.message}}){ActionLabel(title)}}
         }
         SkinOutlinedTextField(name,{name=it.take(60)},Modifier.fillMaxWidth(),label={Text("Name")},singleLine=true)
         listOf(Triple("Background",background,{v:String->background=v}),Triple("Surface",surface,{v:String->surface=v}),Triple("Text",text,{v:String->text=v}),Triple("Accent",accent,{v:String->accent=v}),Triple("Text on accent",onAccent,{v:String->onAccent=v})).forEach{(label,value,set)->SkinOutlinedTextField(value,{set(it.take(7))},Modifier.fillMaxWidth(),label={Text(label)},singleLine=true)}

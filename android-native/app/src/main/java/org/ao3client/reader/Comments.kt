@@ -57,7 +57,7 @@ fun CommentsScreen(vm:ClientState) {
                 }
                 SkinOutlinedTextField(value=vm.commentDraft,onValueChange={vm.editCommentDraft(it)},label={Text("Comment")},minLines=4,enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (if(form.guest)vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank() else form.pseuds.isEmpty() || vm.commentPseud.isNotBlank())) { Text(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
+                    SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (if(form.guest)vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank() else form.pseuds.isEmpty() || vm.commentPseud.isNotBlank())) { ActionLabel(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
                     SkinTextButton(onClick={vm.closeComment()},enabled=!vm.commentSending) { ActionLabel("Close") }
                 }
             }
@@ -70,14 +70,14 @@ fun CommentsScreen(vm:ClientState) {
                     if(comment.date.isNotBlank()) androidx.compose.material3.Text(comment.date,style=androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     androidx.compose.foundation.text.selection.SelectionContainer { androidx.compose.material3.Text(comment.text) }
                     if(comment.canReply && !comment.text.contains("This comment has been deleted")) SkinTextButton(onClick={vm.composeComment(comment.id)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { ActionLabel("Reply") }
-                    comment.actions.forEach{action->SkinTextButton(onClick={if(action in listOf("Delete","Mark as spam"))confirmation=comment.id to action else vm.manageComment(comment.id,action)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain){Text(action)}}
+                    comment.actions.forEach{action->SkinTextButton(onClick={if(action in listOf("Delete","Mark as spam"))confirmation=comment.id to action else vm.manageComment(comment.id,action)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain){ActionLabel(action)}}
                     androidx.compose.material3.HorizontalDivider()
                 }
             }
             item {PageNavigation(page.page,page.pages,!vm.loading,{vm.showComments(vm.commentsWork,page.page-1)},{vm.showComments(vm.commentsWork,page.page+1)})}
         }
     }
-    confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){ActionLabel("Cancel")}})}
+    confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){ActionLabel(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){ActionLabel("Cancel")}})}
 }
 
 data class CommentForm(val action:String,val hidden:Map<String,String>,val pseuds:List<Pair<String,String>>,val guest:Boolean,val notice:String,val context:String="",val editing:Boolean=false,val initialText:String="",val source:String="",val actor:String="",val sessionGeneration:Int=-1)

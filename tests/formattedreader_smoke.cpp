@@ -29,7 +29,7 @@ int main(int argc,char **argv) {
         auto *view=dialog->findChild<QWebEngineView *>();if(!view){dialog->reject();return;}
         QObject::connect(view,&QWebEngineView::loadFinished,dialog,[&,view,dialog](bool ok){if(!ok){dialog->reject();return;}QTimer::singleShot(700,dialog,[&,view,dialog]{view->page()->toHtml([&,view,dialog](const QString &html){
             const auto image=view->grab().toImage();int red=0;for(int y=0;y<image.height();y+=3)for(int x=0;x<image.width();x+=3){const auto c=image.pixelColor(x,y);if(c.red()>200 && c.green()<80 && c.blue()<80)++red;}
-            int separated=0;for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x){const auto c=image.pixelColor(x,y);if(c.red()>220 && c.green()<30 && c.blue()>120 && c.blue()<220)++separated;}
+            int separated=0;for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x){const auto c=image.pixelColor(x,y);if(c.red()>100 && c.red()<220 && c.green()>20 && c.green()<100 && c.blue()<30)++separated;}
             if(phase==0){passed=separated>100 && html.contains("Cell one") && html.contains("Cell two") && html.contains("Unsaved illustration") && !html.contains("<script") && !html.contains("https://example.invalid") && red>50;
             if(argc>1){image.save(QString::fromLocal8Bit(argv[1]));}
             if(!passed){dialog->reject();return;}phase=1;dialog->findChild<QComboBox *>()->setCurrentIndex(1);

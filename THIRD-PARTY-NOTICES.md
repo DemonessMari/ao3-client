@@ -50,3 +50,7 @@ The native component design derives from ZerafinaCSS neos (MIT), credited above.
 - OpenMoji star (2B50) by Vanessa Boutzikoudi, 2018, https://github.com/hfg-gmuend/openmoji, CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/. Original image bytes are unchanged.
 
 Image credits, source URLs and licenses are embedded in the portable skin and retained on export. See the license files under `skins/illustrated`. Asset licenses are separate from the application's MIT license.
+
+## Vision assistance
+
+The LMS projection and error redistribution used to generate native image-assistance matrices are adapted from Android Open Source Project Daltonizer (Copyright 2013 The Android Open Source Project), Apache License 2.0: https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/services/surfaceflinger/Effects/Daltonizer.cpp . Adaptations precompute per-condition matrices and serialize them for SVG image filters. See `scripts/generate-vision-modes.py` and `licenses/Apache-2.0.txt`. These filters redistribute image colors; they do not restore color vision.

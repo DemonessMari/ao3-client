@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.dp
     onClick: () -> Unit,
     supportingText: String? = null,
     enabled: Boolean = true,
-    trailing: @Composable (() -> Unit)? = null
+    trailing: @Composable (() -> Unit)? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = ActionIcons.forLabel(title)
 ) {
     val scale=skinRule("buttons").number("textScale",1.0).toFloat()
     fun scaled(style:androidx.compose.ui.text.TextStyle)=style.copy(fontSize=style.fontSize*scale,lineHeight=style.lineHeight*scale)
@@ -25,15 +26,15 @@ import androidx.compose.ui.unit.dp
                 supportingText?.takeIf{it.isNotBlank()}?.let{Text(it,style=scaled(LocalSkinTypography.current.bodyMedium))}
             }
             if(trailing!=null)trailing()
-            else ActionIcons.forLabel(title)?.let{Icon(it,null,Modifier.size(24.dp))}
+            else icon?.let{Icon(it,null,Modifier.size(24.dp))}
         }
     }
 }
 
-@Composable internal fun ActionLabel(title:String) {
+@Composable internal fun ActionLabel(title:String,fallback:androidx.compose.ui.graphics.vector.ImageVector?=null,maxLines:Int=Int.MAX_VALUE) {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        ActionIcons.forLabel(title)?.let{Icon(it,null,Modifier.size(20.dp))}
-        Text(title)
+        (ActionIcons.forLabel(title) ?: fallback)?.let{Icon(it,null,Modifier.size(20.dp))}
+        Text(title,maxLines=maxLines,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

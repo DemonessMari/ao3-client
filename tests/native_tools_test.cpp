@@ -1,4 +1,5 @@
 #include "localprofilepicture.h"
+#include "commanddecoration.h"
 #include "readinglibrary.h"
 #include "localdrafts.h"
 #include "requestcooldown.h"
@@ -15,6 +16,10 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void nativeAccountCommandsHaveIconsAndVisionModesKeepLegacyChoices(){
+  for(const QString &label:QStringList{"Statistics","Gifts","Assignments","Claims","Challenge sign-ups","Invitations","Site and work skins","Change password","Tag sets and nominations","Co-creator requests"})QVERIFY2(!commandIcon(label).isEmpty(),qPrintable(label));
+  QCOMPARE(imageColorOptions().size(),11);QCOMPARE(imageColorKey("red-green"),QString("deuteranomaly"));QCOMPARE(imageColorKey("blue-yellow"),QString("tritanomaly"));QSet<QString> filters;for(const QString &mode:QStringList{"protanomaly","protanopia","deuteranomaly","deuteranopia","tritanomaly","tritanopia"}){filters.insert(imageColorFilter(mode));QVERIFY(imageColorDefinitions().contains("id=\"ao3-"+mode+"\""));}QCOMPARE(filters.size(),6);
+ }
  void localBookmarkMetadataAndPictureCropAreStable(){
   QTemporaryDir directory;ReadingLibrary library(directory.path());Work work;work.id="123";work.title="Work";QVERIFY(library.localBookmark(work,true,"Notes","comfort, long"));QVERIFY(library.saveOffline(work,{{"One","Text"}}));QCOMPARE(library.entries().first().toObject().value("localTags").toString(),QString("comfort, long"));QVERIFY(library.entries().first().toObject().value("localBookmark").toBool());
   QImage image(400,200,QImage::Format_ARGB32);image.fill(Qt::blue);PictureCropView crop(image);crop.zoom=2;crop.x=1;crop.y=0;QCOMPARE(crop.source(),QRect(300,0,100,100));QCOMPARE(crop.cropped().size(),QSize(256,256));

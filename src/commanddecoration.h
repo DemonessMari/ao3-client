@@ -7,6 +7,16 @@
 #include <QPointer>
 inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
+ if(QStringList{"pdf","epub","html","mobi","azw3","txt"}.contains(t))return "download";
+ if(t=="gifts")return "gift";if(t=="statistics")return "chart";if(t.contains("skin"))return "palette";
+ if(t.contains("password") || t=="account security")return "key";
+ if(t.contains("tag sets") || t=="tags" || t=="add tag")return "tag";
+ if(t.contains("co-creator") || t.contains("blocked users") || t.contains("muted users") || t.contains("username"))return "person";
+ if(t=="assignments" || t=="claims" || t=="challenge sign-ups" || t=="confirm" || t=="submit" || t=="accept")return "check";
+ if(t=="invitations")return "mail";if(t.startsWith("import"))return "upload";
+ if(t=="related works" || t.contains("website") || t=="open page on ao3")return "link";
+ if(t.startsWith("save "))return "check";
+
  if(t.startsWith("unsubscribe"))return "unsubscribe";if(t.contains("subscri"))return "subscribe";
  if(t.contains("report abuse"))return "warning";if(t.contains("bookmark"))return t.contains("ao3")?"bookmark-online":"bookmark";
  if(t.contains("delete") || t.startsWith("remove") || t.startsWith("discard"))return "delete";

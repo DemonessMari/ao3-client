@@ -48,14 +48,14 @@ import androidx.core.net.toUri
     }}.getOrNull()}
     DisposableEffect(view) {onDispose {resources.close();view?.stopLoading();view?.destroy()}}
     var adjustments by remember{mutableStateOf(false)}
-    if(adjustments)AlertDialog(onDismissRequest={adjustments=false},title={Text("Image adjustments")},text={Column(Modifier.fillMaxWidth().heightIn(max=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.6f).dp).verticalScroll(rememberScrollState())){ImageAdjustmentControls(vm)}},confirmButton={SkinTextButton(onClick={adjustments=false}){Text("Done")}})
+    if(adjustments)AlertDialog(onDismissRequest={adjustments=false},title={Text("Image adjustments")},text={Column(Modifier.fillMaxWidth().heightIn(max=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.6f).dp).verticalScroll(rememberScrollState())){ImageAdjustmentControls(vm)}},confirmButton={SkinTextButton(onClick={adjustments=false}){ActionLabel("Done")}})
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 SkinTextButton(onClick=onClose){ActionLabel("Back to reader")}
-                SkinTextButton(onClick={workSkin=!workSkin;vm.storage.edit().putBoolean("formattedWorkSkin",workSkin).apply()}){Text(if(workSkin)"Work skin on" else "Work skin off")}
+                SkinTextButton(onClick={workSkin=!workSkin;vm.storage.edit().putBoolean("formattedWorkSkin",workSkin).apply()}){ActionLabel(if(workSkin)"Work skin on" else "Work skin off")}
             }
-            SkinTextButton(onClick={if(external){external=false;resources.cancelRequests()}else externalConsent=true}){Text(if(external)"External content on" else "External content off")}
+            SkinTextButton(onClick={if(external){external=false;resources.cancelRequests()}else externalConsent=true}){ActionLabel(if(external)"External content on" else "External content off")}
             SkinTextButton(onClick={adjustments=true}){ActionLabel("Image adjustments")}
             Row(Modifier.fillMaxWidth()) {
                 Text(chapter.title,Modifier.weight(1f).padding(horizontal=16.dp,vertical=12.dp),style=MaterialTheme.typography.titleMedium)

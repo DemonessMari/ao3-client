@@ -8,3 +8,5 @@ License: licenses/Jsoup-MIT.txt
 Source: https://github.com/jhy/jsoup/tree/jsoup-1.24.1
 
 This native Android application does not bundle Qt or OpenSSL.
+
+Vision assistance matrices: adapted from AOSP Daltonizer, Copyright 2013 The Android Open Source Project, Apache License 2.0. Source: https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/services/surfaceflinger/Effects/Daltonizer.cpp . Adapted as precomputed per-condition SVG filter matrices. The Apache license is included below.

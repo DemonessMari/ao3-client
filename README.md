@@ -10,7 +10,7 @@ Native AO3 tools now cover publishing and chapter editing, collections/challenge
 
 Work text, summaries and notes offer visual bold, italic, underline, strike, headings, links and lists, with undo and HTML mode. Existing tables, images, nested lists and custom styling stay in HTML mode to preserve them.
 
-3.2.0-rc.34 is a prerelease. Simulated phone layouts are checked; physical-device acceptance, authenticated writes and long-session testing remain pending. See [verification](VERIFICATION.md).
+3.2.0-rc.35 is a prerelease. Simulated phone layouts are checked; physical-device acceptance, authenticated writes and long-session testing remain pending. See [verification](VERIFICATION.md).
 
 Native skins support component styling and embedded image layers without CSS. Import an image in the skin editor or try the bundled **Neos Nebula** preset. Image credits and licenses travel with exported skins. See [skin format](SKINS.md).
 
@@ -32,7 +32,7 @@ Android: install the release APK. Requires Android 9 or newer.
 
 Local work bookmarks keep private tags and notes, with an optional offline copy. Reading-position bookmarks remain separate. Both are included in library backups. Local profile pictures have a crop preview; supported formats depend on the device, including WebP.
 
-Reading appearance includes high contrast and reduced page-turn motion. Original-formatting image controls adjust brightness, contrast, grayscale, inversion and red/green or blue/yellow separation.
+Reading appearance includes high contrast and reduced page-turn motion. Original-formatting image controls adjust brightness, contrast, grayscale, inversion, protan/deutan/tritan assistance, achromatopsia contrast and photophobia dimming.
 
 Appearance changes save automatically. Language and translation settings use Save. Text-only controls return with a center tap in book mode, Android Back, or desktop F10/Escape. Desktop F11 toggles fullscreen; double-click restores controls in scrolling mode.
 

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
                 if(field.type=="text" && suggestion!=null && !vm.accountSending)FilterControl(FilterField(field.name,field.label,suggestion=suggestion),values,{vm.accountDraft=vm.accountDraft+(field.name to it)},vm)
                 else AccountFieldControl(form.source,field,values,!vm.accountSending){vm.accountDraft=vm.accountDraft+(field.name to it)}
             }
-            item{SkinButton(onClick=vm::saveAccountEditor,enabled=!vm.accountSending && !vm.accountUncertain){Text(if(vm.accountSending)"Saving…" else if(form.destructive)"Confirm" else "Save to AO3")}}
+            item{SkinButton(onClick=vm::saveAccountEditor,enabled=!vm.accountSending && !vm.accountUncertain){ActionLabel(if(vm.accountSending)"Saving…" else if(form.destructive)"Confirm" else "Save to AO3")}}
             if(form.kind=="bookmark")item{SkinOutlinedButton(onClick={vm.showAccountEditor("deleteBookmark",form.id)},enabled=!vm.accountSending){ActionLabel("Delete AO3 bookmark")}}
             if(form.kind=="pseud")item{SkinTextButton(onClick={vm.openWebsite(Archive.BASE+form.source)}){ActionLabel("Profile picture on AO3")}}
         }

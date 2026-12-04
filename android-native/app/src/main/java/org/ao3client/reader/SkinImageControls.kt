@@ -45,7 +45,7 @@ internal fun importSkinImage(bytes:ByteArray):SkinImage {
         try {val image=withContext(Dispatchers.IO){val bytes=context.contentResolver.openInputStream(uri)?.use{it.readBytesBounded(8*1024*1024)} ?: error("Cannot read the image.");importSkinImage(bytes)};require(vm.draftSkinImages.size<4){"Use at most four images."};val id=(1..5).map{"image-$it"}.first{it !in vm.draftSkinImages};vm.draftSkinImages=vm.draftSkinImages+(id to image);addLayer(id)}catch(e:CancellationException){throw e}catch(e:Exception){vm.error=e.message}finally{busy=false}
     }}
     Text("Images",style=MaterialTheme.typography.titleMedium)
-    SkinOutlinedButton(onClick={picker.launch(arrayOf("image/png","image/jpeg"))},enabled=!busy && vm.draftSkinImages.size<4){Text(if(busy)"Importing…" else "Add image")}
+    SkinOutlinedButton(onClick={picker.launch(arrayOf("image/png","image/jpeg"))},enabled=!busy && vm.draftSkinImages.size<4){ActionLabel(if(busy)"Importing…" else "Add image")}
     vm.draftSkinImages.forEach{(id,asset)->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text(id,style=MaterialTheme.typography.titleSmall)
         SkinOutlinedTextField(asset.credit,{vm.draftSkinImages=vm.draftSkinImages+(id to asset.copy(credit=it.take(1024)))},Modifier.fillMaxWidth(),label={Text("Image credit")})
@@ -59,7 +59,7 @@ internal fun importSkinImage(bytes:ByteArray):SkinImage {
         var expanded by rememberSaveable{mutableStateOf(false)}
         fun update(value:SkinLayer){vm.draftSkinLayers=vm.draftSkinLayers.toMutableList().also{it[index]=value}}
         OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){Text("${index+1}. ${layer.target} · ${layer.placement}",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall);SkinTextButton(onClick={expanded=!expanded}){Text(if(expanded)"Collapse" else "Edit")};SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filterIndexed{i,_->i!=index}}){ActionLabel("Remove")}}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("${index+1}. ${layer.target} · ${layer.placement}",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall);SkinTextButton(onClick={expanded=!expanded}){ActionLabel(if(expanded)"Collapse" else "Edit")};SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filterIndexed{i,_->i!=index}}){ActionLabel("Remove")}}
             if(expanded){
                 val fillsArea=layer.placement=="background" && layer.fit=="cover"
                 Text("Target");FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("window","header","cards").forEach{v->FilterChip(selected=layer.target==v,onClick={update(layer.copy(target=v,placement=if(v!="header" && layer.placement=="banner")"overlay" else layer.placement))},label={Text(v)})}}

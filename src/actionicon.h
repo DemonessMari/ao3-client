@@ -37,6 +37,13 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         else if(kind=="folder"){QPolygonF f;f<<QPointF(2,5)<<QPointF(9,5)<<QPointF(12,8)<<QPointF(22,8)<<QPointF(22,21)<<QPointF(2,21);p->drawPolygon(f);}
         else if(kind=="document"){p->drawRect(5,2,14,20);p->drawLine(8,8,16,8);p->drawLine(8,12,16,12);p->drawLine(8,16,14,16);}
         else if(kind=="mail"){p->drawRect(2,4,20,16);p->drawLine(2,4,12,13);p->drawLine(12,13,22,4);}
+        else if(kind=="gift"){p->drawRect(3,8,18,4);p->drawRect(5,12,14,10);p->drawLine(12,8,12,22);p->drawEllipse(QRectF(5,2,7,6));p->drawEllipse(QRectF(12,2,7,6));}
+        else if(kind=="chart"){p->drawLine(3,2,3,21);p->drawLine(3,21,22,21);p->drawLine(7,17,7,11);p->drawLine(12,17,12,6);p->drawLine(17,17,17,3);}
+        else if(kind=="palette"){QPainterPath shape;shape.moveTo(21,12);shape.cubicTo(21,0,2,0,2,12);shape.cubicTo(2,24,16,24,13,17);shape.cubicTo(11,12,21,19,21,12);p->drawPath(shape);for(auto pt:{QPointF(7,8),QPointF(12,6),QPointF(17,9)})p->drawPoint(pt);}
+        else if(kind=="link"){p->drawArc(QRectF(11,2,11,11),-90*16,280*16);p->drawArc(QRectF(2,11,11,11),90*16,280*16);p->drawLine(8,16,16,8);}
+        else if(kind=="key"){p->drawEllipse(QRectF(2,3,10,10));p->drawLine(10,12,20,22);p->drawLine(20,22,23,19);p->drawLine(17,19,20,16);}
+        else if(kind=="tag"){QPolygonF tag;tag<<QPointF(2,3)<<QPointF(11,3)<<QPointF(22,14)<<QPointF(13,23)<<QPointF(2,12);p->drawPolygon(tag);p->drawPoint(6,7);}
+        else if(kind=="upload"){p->drawLine(12,17,12,3);p->drawLine(6,9,12,3);p->drawLine(12,3,18,9);p->drawLine(3,17,3,22);p->drawLine(3,22,21,22);p->drawLine(21,22,21,17);}
         else if(kind=="info"){p->drawEllipse(QRectF(2,2,20,20));p->drawPoint(12,7);p->drawLine(12,11,12,18);}
         p->restore();
     }

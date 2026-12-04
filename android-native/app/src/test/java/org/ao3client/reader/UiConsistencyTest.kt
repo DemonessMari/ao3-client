@@ -38,6 +38,10 @@ class UiConsistencyTest {
   compose.waitForIdle();compose.runOnUiThread{val root=controller.get().window.decorView;root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));root.layout(0,0,320,height)};compose.waitForIdle();return controller
  }
  private fun close(controller:ActivityController<out ComponentActivity>,vm:ClientState?=null){compose.runOnUiThread{controller.pause().stop().destroy()};vm?.viewModelScope?.cancel();compose.mainClock.autoAdvance=true}
+ @Test fun libraryFavoriteBelongsToTheTitleAndDoesNotOpenTheWork(){
+  val vm=model();val fic=Fic("35001","A long work title that wraps on a narrow phone","Writer");vm.library.saveOffline(fic,listOf(Chapter("One","Text")));vm.refreshLibrary();val controller=render{LibraryScreen(vm)}
+  try{val heart=compose.onNodeWithContentDescription("Add local favorite");val title=compose.onNodeWithText(fic.title).fetchSemanticsNode().boundsInRoot;val bounds=heart.fetchSemanticsNode().boundsInRoot;assertTrue(bounds.left>=title.right);assertTrue(bounds.top<compose.onNodeWithText("Bookmark work").fetchSemanticsNode().boundsInRoot.top);heart.performClick();assertTrue(vm.libraryEntries.single().favorite);assertNull(vm.selected)}finally{close(controller,vm)}
+ }
  @Test fun nonTabScreensKeepActionsAboveSystemNavigationWhenIdle(){
   val vm=model();vm.screen="details"
   val controller=render{Scaffold(bottomBar={ClientBottomArea(vm,WindowInsets(0,0,0,48))}){padding->Column(Modifier.fillMaxSize().padding(padding),verticalArrangement=Arrangement.Bottom){SkinButton(onClick={}){Text("Bottom action")}}}}

@@ -703,12 +703,14 @@ void MainWindow::setupUI()
         refreshLibrary(); statusBar()->showMessage("Library backup imported. Existing downloads and reading positions were kept.");
     });
     m_libraryList = new QListWidget(m_libraryPage); m_libraryList->setWordWrap(true); libraryLayout->addWidget(m_libraryList, 1);
+    auto *libraryFavoriteRow=new QWidget(m_libraryPage);auto *libraryFavoriteLayout=new QHBoxLayout(libraryFavoriteRow);libraryFavoriteLayout->setContentsMargins(0,0,0,0);auto *libraryFavoriteTitle=new QLabel(libraryFavoriteRow);libraryFavoriteTitle->setTextFormat(Qt::PlainText);libraryFavoriteTitle->setWordWrap(true);libraryFavoriteLayout->addWidget(libraryFavoriteTitle,1);libraryFavoriteRow->hide();libraryLayout->addWidget(libraryFavoriteRow);
+    connect(m_libraryList,&QListWidget::currentItemChanged,this,[libraryFavoriteRow,libraryFavoriteTitle](QListWidgetItem *item){libraryFavoriteRow->setVisible(item!=nullptr);libraryFavoriteTitle->setText(item?ReadingLibrary::work(QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap())).title:QString());});
     auto *libraryActions = new FlowLayout(nullptr);
     auto *openSaved = new QPushButton("Open / continue", m_libraryPage); auto *favorite = new QPushButton(m_libraryPage); auto *removeSaved = new QPushButton("Remove offline copy", m_libraryPage);
     setActionIcon(favorite,"favorite");favorite->setCheckable(true);favorite->setMinimumSize(40,40);favorite->setEnabled(false);favorite->setAccessibleName("Local favorite");favorite->setToolTip("Add local favorite");
     connect(m_libraryList,&QListWidget::currentItemChanged,this,[favorite](QListWidgetItem *item){favorite->setEnabled(item!=nullptr);const bool checked=item && item->data(Qt::UserRole).toMap().value("favorite").toBool();favorite->setChecked(checked);favorite->setToolTip(checked?"Remove local favorite":"Add local favorite");});
     auto *localBookmark=new QPushButton("Local bookmark",m_libraryPage);libraryActions->addWidget(localBookmark);connect(localBookmark,&QPushButton::clicked,this,[this]{if(auto *item=m_libraryList->currentItem())editLocalBookmark(ReadingLibrary::work(QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap())));});
-    libraryActions->addWidget(openSaved); libraryActions->addWidget(favorite); libraryActions->addWidget(removeSaved); libraryLayout->addLayout(libraryActions);
+    libraryActions->addWidget(openSaved); libraryFavoriteLayout->addWidget(favorite); libraryActions->addWidget(removeSaved); libraryLayout->addLayout(libraryActions);
     m_contentStack->addWidget(m_libraryPage);
     connect(m_libraryFilter, &QComboBox::currentIndexChanged, this, [this] { refreshLibrary(); });
     connect(openSaved, &QPushButton::clicked, this, &MainWindow::openLibrarySelection);
