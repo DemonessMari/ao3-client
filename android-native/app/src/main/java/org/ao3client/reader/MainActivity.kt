@@ -174,14 +174,14 @@ class MainActivity : ComponentActivity() {
                     IconButton(onClick={expanded=true},modifier=Modifier.semantics { contentDescription="Account: $user" }) { ProfilePicture(vm,user,size=36.dp) }
                     DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
                         Text(user,Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.titleMedium)
-                        DropdownMenuItem(text={Text("Check native sign-in")},onClick={expanded=false;vm.verifyNativeSession()})
-                        DropdownMenuItem(text={Text("Account details")},onClick={expanded=false;vm.navigate("account")})
-                        DropdownMenuItem(text={Text("My profile")},onClick={expanded=false;vm.showProfile("/users/$user")})
-                        listOf("bookmarks" to "My AO3 bookmarks","subscriptions" to "Subscriptions","inbox" to "Inbox").forEach{(kind,title)->DropdownMenuItem(text={Text(title)},onClick={expanded=false;vm.showArchiveList(kind)})}
-                        DropdownMenuItem(text={Text("Marked for Later")},onClick={expanded=false;vm.showAccountReadings(true)})
-                        DropdownMenuItem(text={Text("AO3 reading history")},onClick={expanded=false;vm.showArchiveList("history")})
-                        DropdownMenuItem(text={Text("My works")},onClick={expanded=false;vm.myWorks()})
-                        DropdownMenuItem(text={Text("Sign out")},onClick={expanded=false;vm.logout()})
+                        ActionDropdownItem("Check native sign-in",onClick={expanded=false;vm.verifyNativeSession()})
+                        ActionDropdownItem("Account details",onClick={expanded=false;vm.navigate("account")})
+                        ActionDropdownItem("My profile",onClick={expanded=false;vm.showProfile("/users/$user")})
+                        listOf("bookmarks" to "My AO3 bookmarks","subscriptions" to "Subscriptions","inbox" to "Inbox").forEach{(kind,title)->ActionDropdownItem(title,onClick={expanded=false;vm.showArchiveList(kind)})}
+                        ActionDropdownItem("Marked for Later",onClick={expanded=false;vm.showAccountReadings(true)})
+                        ActionDropdownItem("AO3 reading history",onClick={expanded=false;vm.showArchiveList("history")})
+                        ActionDropdownItem("My works",onClick={expanded=false;vm.myWorks()})
+                        ActionDropdownItem("Sign out",onClick={expanded=false;vm.logout()})
                     }
                 }
             }
@@ -227,7 +227,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun HelpScreen(vm:ClientState) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         items(listOf("Help and FAQs" to "/faq","News" to "/admin_posts","News feed" to "/admin_posts.rss","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy")) { (title,path) ->
-            SkinOutlinedButton(onClick={vm.showTools(path)},modifier=Modifier.fillMaxWidth()){Text(title)}
+            MenuRow(title,onClick={vm.showTools(path)})
         }
     }
 }

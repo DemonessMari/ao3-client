@@ -21,9 +21,9 @@ import androidx.compose.ui.platform.LocalContext
     Text("${vm.importedFonts.size} imported fonts · ${size(vm.importedFontBytes())}")
     Text("Profile picture cache · ${size(cacheBytes.toLong())}")
     Text("Local draft storage · ${size(draftBytes)}")
-    SkinOutlinedButton(onClick={vm.clearAvatarCache();revision++},modifier=Modifier.fillMaxWidth()){Text("Clear profile picture cache")}
-    SkinOutlinedButton(onClick={exportOwner=vm.username.orEmpty();export.launch("ao3-local-drafts.json")},modifier=Modifier.fillMaxWidth()){Text("Export local drafts")}
-    SkinOutlinedButton(onClick={confirmation="drafts"},enabled=!vm.toolSending && !vm.commentSending,modifier=Modifier.fillMaxWidth()){Text("Discard local drafts")}
-    SkinOutlinedButton(onClick={confirmation="offline"},enabled=offline.isNotEmpty() && !vm.loading,modifier=Modifier.fillMaxWidth()){Text("Remove all offline copies")}
+    SkinOutlinedButton(onClick={vm.clearAvatarCache();revision++},modifier=Modifier.fillMaxWidth()){ActionLabel("Clear profile picture cache")}
+    SkinOutlinedButton(onClick={exportOwner=vm.username.orEmpty();export.launch("ao3-local-drafts.json")},modifier=Modifier.fillMaxWidth()){ActionLabel("Export local drafts")}
+    SkinOutlinedButton(onClick={confirmation="drafts"},enabled=!vm.toolSending && !vm.commentSending,modifier=Modifier.fillMaxWidth()){ActionLabel("Discard local drafts")}
+    SkinOutlinedButton(onClick={confirmation="offline"},enabled=offline.isNotEmpty() && !vm.loading,modifier=Modifier.fillMaxWidth()){ActionLabel("Remove all offline copies")}
     if(confirmation.isNotEmpty())AlertDialog(onDismissRequest={confirmation=""},title={Text(if(confirmation=="drafts")"Discard local drafts?" else "Remove offline copies?")},text={Text(if(confirmation=="drafts")"Delete this account’s locally saved unsent text? Export a copy first if needed. AO3 drafts are unaffected." else "Remove all ${offline.size} saved works (${size(offline.sumOf{it.savedBytes})}) from this device? Favorites, bookmarks and reading positions are kept.")},confirmButton={SkinTextButton(onClick={val action=confirmation;confirmation="";if(action=="drafts")vm.discardAllDrafts() else vm.removeAllOffline();revision++}){Text("Remove")}},dismissButton={SkinTextButton(onClick={confirmation=""}){Text("Cancel")}})
 }

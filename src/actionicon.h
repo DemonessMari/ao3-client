@@ -1,5 +1,6 @@
 #pragma once
 #include <QIconEngine>
+#include <QAction>
 #include <QAbstractButton>
 #include <QEvent>
 #include <QApplication>
@@ -17,6 +18,14 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         if(kind=="favorite"){QPainterPath h;h.moveTo(12,21);h.cubicTo(8,17,2,13,2,7);h.cubicTo(2,1,10,1,12,6);h.cubicTo(14,1,22,1,22,7);h.cubicTo(22,13,16,17,12,21);if(state==QIcon::On)p->setBrush(color);p->drawPath(h);}
         else if(kind=="bookmark"){QPolygonF shape;shape<<QPointF(6,3)<<QPointF(18,3)<<QPointF(18,21)<<QPointF(12,17)<<QPointF(6,21);p->drawPolygon(shape);}
         else if(kind=="download"){p->drawLine(12,3,12,16);p->drawLine(7,11,12,16);p->drawLine(17,11,12,16);p->drawLine(4,17,4,21);p->drawLine(4,21,20,21);p->drawLine(20,21,20,17);}
+        else if(kind=="subscribe" || kind=="unsubscribe"){QPainterPath bell;bell.moveTo(6,15);bell.lineTo(6,9);bell.cubicTo(6,5.7,8.7,3,12,3);bell.cubicTo(15.3,3,18,5.7,18,9);bell.lineTo(18,15);bell.lineTo(21,18);bell.lineTo(3,18);bell.closeSubpath();p->drawPath(bell);p->drawArc(QRectF(10,19,4,3),180*16,180*16);if(kind=="unsubscribe")p->drawLine(3,3,21,21);}
+        else if(kind=="warning"){QPolygonF triangle;triangle<<QPointF(12,3)<<QPointF(22,21)<<QPointF(2,21);p->drawPolygon(triangle);p->drawLine(12,9,12,14);p->drawPoint(12,18);}
+        else if(kind=="clock"){p->drawEllipse(QRectF(2,2,20,20));p->drawLine(12,6,12,12);p->drawLine(12,12,17,15);}
+        else if(kind=="check"){p->drawLine(4,12,9,17);p->drawLine(9,17,21,5);}
+        else if(kind=="bookmark-online"){p->drawRoundedRect(QRectF(3,3,17,18),2,2);p->drawLine(3,17,20,17);QPolygonF ribbon;ribbon<<QPointF(12,3)<<QPointF(12,12)<<QPointF(15,10)<<QPointF(18,12)<<QPointF(18,3);p->drawPolyline(ribbon);}
+        else if(kind=="comments"){QPolygonF bubble;bubble<<QPointF(3,3)<<QPointF(21,3)<<QPointF(21,17)<<QPointF(8,17)<<QPointF(3,22);p->drawPolygon(bubble);}
+        else if(kind=="fullscreen"){for(int x:{3,21})for(int y:{3,21}){p->drawLine(x,y,x+(x==3?6:-6),y);p->drawLine(x,y,x,y+(y==3?6:-6));}}
+        else if(kind=="speech"){QPolygonF speaker;speaker<<QPointF(3,9)<<QPointF(7,9)<<QPointF(12,4)<<QPointF(12,20)<<QPointF(7,15)<<QPointF(3,15);p->drawPolygon(speaker);p->drawArc(QRectF(10,6,10,12),-60*16,120*16);}
         else if(kind=="refresh"){p->drawArc(QRectF(4,4,16,16),40*16,285*16);p->drawLine(19,3,19,9);p->drawLine(19,9,13,9);}
         p->restore();
     }
@@ -28,3 +37,10 @@ public:ActionIconPalette(QAbstractButton *target,QString kind):QObject(target),b
 protected:bool eventFilter(QObject *,QEvent *event)override{if(event->type()==QEvent::PaletteChange)button->setIcon(actionIcon(name,button->palette()));return false;}
 };
 inline void setActionIcon(QAbstractButton *button,const QString &name){new ActionIconPalette(button,name);}
+
+class ActionMenuIconPalette:public QObject {
+    QAction *action;QWidget *owner;QString name;
+public:ActionMenuIconPalette(QAction *target,QWidget *widget,QString kind):QObject(target),action(target),owner(widget),name(std::move(kind)){action->setIcon(actionIcon(name,owner->palette()));owner->installEventFilter(this);}
+protected:bool eventFilter(QObject *,QEvent *event)override{if(event->type()==QEvent::PaletteChange)action->setIcon(actionIcon(name,owner->palette()));return false;}
+};
+inline void setActionIcon(QAction *action,const QString &name,QWidget *owner){new ActionMenuIconPalette(action,owner,name);}

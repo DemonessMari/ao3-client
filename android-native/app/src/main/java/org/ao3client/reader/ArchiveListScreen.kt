@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
                     if(entry.unread)Text("Unread",style=MaterialTheme.typography.labelMedium)
                     if(entry.body.isNotBlank() && entry.body!=entry.title)SelectionContainer{Text(entry.body)}
                     if(entry.target.isNotEmpty())SkinOutlinedButton(onClick={vm.openArchiveEntry(entry.target)},enabled=!vm.loading){Text(if(entry.target.startsWith("/comments/"))"Open thread" else if(entry.target.startsWith("/bookmarks/"))"Open on AO3" else "Open")}
-                    entry.actions.forEach{action->SkinTextButton(onClick={when(action){"Tag feed"->vm.showTools(entry.selection);"Edit pseud"->vm.showAccountEditor("pseud",entry.id);"Edit bookmark"->vm.showAccountEditor("bookmark",entry.id.removePrefix("bookmark_"));"Unblock","Unmute"->vm.showAccountEditor(action.lowercase(),entry.id);else->if(action in listOf("Unsubscribe","Delete from inbox","Delete from history"))confirm=entry to action else vm.actOnArchiveEntry(entry,action)}},enabled=!vm.loading && !vm.archiveUncertain){Text(action)}}
+                    entry.actions.forEach{action->SkinTextButton(onClick={when(action){"Tag feed"->vm.showTools(entry.selection);"Edit pseud"->vm.showAccountEditor("pseud",entry.id);"Edit bookmark"->vm.showAccountEditor("bookmark",entry.id.removePrefix("bookmark_"));"Unblock","Unmute"->vm.showAccountEditor(action.lowercase(),entry.id);else->if(action in listOf("Unsubscribe","Delete from inbox","Delete from history"))confirm=entry to action else vm.actOnArchiveEntry(entry,action)}},enabled=!vm.loading && !vm.archiveUncertain){ActionLabel(action)}}
                     HorizontalDivider()
                 }
             }
@@ -70,10 +70,10 @@ import androidx.compose.ui.unit.dp
     }
     if(clearHistory)AlertDialog(onDismissRequest={clearHistory=false},title={Text("Clear AO3 history?")},text={Text("Permanently erase your AO3 reading history and Marked for Later list?")},confirmButton={SkinTextButton(onClick={clearHistory=false;vm.actOnArchiveEntry(ArchiveEntry("","",""),"Clear history")}){Text("Clear history")}},dismissButton={SkinTextButton(onClick={clearHistory=false}){Text("Cancel")}})
     batchConfirm?.let{(ids,label)->AlertDialog(onDismissRequest={batchConfirm=null},title={Text("$label?")},text={Text("${ids.size} selected comments will be removed from your inbox. The comments themselves remain on AO3.")},confirmButton={SkinTextButton(onClick={batchConfirm=null;vm.actOnInboxSelection(ids,label)}){Text(label)}},dismissButton={SkinTextButton(onClick={batchConfirm=null}){Text("Cancel")}})}
-    confirm?.let{(entry,action)->AlertDialog(onDismissRequest={confirm=null},title={Text("$action?")},text={Text(entry.title+if(action=="Delete from history")"\n\nRemove this entry from your AO3 history and Marked for Later list?" else "")},confirmButton={SkinTextButton(onClick={confirm=null;vm.actOnArchiveEntry(entry,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirm=null}){Text("Cancel")}})}
+    confirm?.let{(entry,action)->AlertDialog(onDismissRequest={confirm=null},title={Text("$action?")},text={Text(entry.title+if(action=="Delete from history")"\n\nRemove this entry from your AO3 history and Marked for Later list?" else "")},confirmButton={SkinTextButton(onClick={confirm=null;vm.actOnArchiveEntry(entry,action)}){ActionLabel(action)}},dismissButton={SkinTextButton(onClick={confirm=null}){Text("Cancel")}})}
 }
 
 @Composable internal fun EntitySubscriptionButton(vm:ClientState,type:String,target:String) {
     val key="$type:$target";val state=vm.entitySubscriptions[key] ?: return
-    SkinOutlinedButton(onClick={vm.setEntitySubscription(type,target,!state)},enabled=vm.entitySubscriptionPending[key]!=true){Text(if(state)"Unsubscribe" else if(type=="User")"Subscribe to author" else "Subscribe to series")}
+    SkinOutlinedButton(onClick={vm.setEntitySubscription(type,target,!state)},enabled=vm.entitySubscriptionPending[key]!=true){ActionLabel(if(state)"Unsubscribe" else if(type=="User")"Subscribe to author" else "Subscribe to series")}
 }

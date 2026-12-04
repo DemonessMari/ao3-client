@@ -1,5 +1,9 @@
 # Verification
 
+## 3.2.0-rc.33
+
+2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Familiar reader, account, help and storage actions gain labeled, skin-colored icons without adding an icon library. Verification is in progress. The separate physical-phone menu audit records remaining layout issues; this release does not claim to resolve that backlog.
+
 ## 3.2.0-rc.32
 
 2026-12-03: Android storage actions and menu actions use outlined skin-aware controls, with aligned labels and trailing icons. Home has an outlined entry to a dedicated help screen instead of an expanding text block. Slow requests have a delayed bottom status row with an accessible Cancel icon. Refreshed and restored native cookies use browser-format request headers instead of RFC 2965 metadata. The cookie-header regression reproduced before the fix; tests now verify both refreshed cookies and migration of the old saved representation. This fixes a possible cause of lost remembered sign-in; the reported update/logout still requires physical-device acceptance.

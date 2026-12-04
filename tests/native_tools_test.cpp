@@ -31,6 +31,12 @@ private slots:
   const auto heart=actionIcon("favorite");QVERIFY(!heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::On).isNull());QVERIFY(heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::Off).toImage()!=heart.pixmap(QSize(24,24),QIcon::Normal,QIcon::On).toImage());QVERIFY(!actionIcon("download").pixmap(QSize(48,48)).isNull());
  }
 
+ void opposingSubscriptionIconsAreDistinctAndUseTheControlPalette(){
+  QPalette palette;palette.setColor(QPalette::Active,QPalette::ButtonText,QColor("#eeddcc"));palette.setColor(QPalette::Disabled,QPalette::ButtonText,QColor("#887766"));
+  auto render=[&](const QString &kind,QIcon::Mode mode=QIcon::Normal){return actionIcon(kind,palette).pixmap(QSize(48,48),mode).toImage();};
+  const auto on=render("subscribe"),off=render("unsubscribe");QVERIFY(on!=off);QVERIFY(render("bookmark")!=render("bookmark-online"));
+  for(const QString &kind:QStringList{"subscribe","unsubscribe","warning","clock","check","bookmark-online","comments","speech","fullscreen"}){const auto image=render(kind);int ink=0;bool foreground=false;for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x){const auto color=image.pixelColor(x,y);if(color.alpha()>0)++ink;if(color.alpha()==255 && color.name()=="#eeddcc")foreground=true;}QVERIFY2(ink>30,qPrintable(kind));QVERIFY2(foreground,qPrintable(kind));QVERIFY(image!=render(kind,QIcon::Disabled));}
+ }
  void visualAuthoringPreservesDraftsAndExportsSemanticHtml(){
   const QString original="<p>A <strong>bold &amp; safe</strong> word</p><ol><li>First</li><li>Second</li></ol>";AuthoringEditor editor(original,"work[chapter_attributes][content]");QString draft=original;editor.changed=[&](const QString &s){draft=s;};QCOMPARE(editor.mode->currentIndex(),0);QCOMPARE(draft,original);
   editor.mode->setCurrentIndex(1);QCOMPARE(editor.source->toPlainText(),original);editor.mode->setCurrentIndex(0);QCOMPARE(draft,original);

@@ -27,3 +27,16 @@ import androidx.compose.ui.unit.dp
         }
     }
 }
+
+@Composable internal fun ActionLabel(title:String) {
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        ActionIcons.forLabel(title)?.let{Icon(it,null,Modifier.size(20.dp))}
+        Text(title)
+    }
+}
+
+@Composable internal fun ActionDropdownItem(title:String,onClick:()->Unit) {
+    val icon=ActionIcons.forLabel(title)
+    DropdownMenuItem(text={Text(title)},onClick=onClick,
+        leadingIcon=icon?.let{image->{Icon(image,null)}})
+}

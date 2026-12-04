@@ -1,7 +1,12 @@
 package org.ao3client.reader
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -15,14 +20,50 @@ internal object ActionIcons {
     val comments=ImageVector.Builder("Comments",24.dp,24.dp,24f,24f).apply{path(fill=SolidColor(Color.Black)){moveTo(3f,3f);lineTo(21f,3f);lineTo(21f,18f);lineTo(8f,18f);lineTo(3f,23f);close();moveTo(5f,5f);lineTo(5f,18f);lineTo(7f,16f);lineTo(19f,16f);lineTo(19f,5f);close()}}.build()
     val download=ImageVector.Builder("Download",24.dp,24.dp,24f,24f).apply{path(fill=SolidColor(Color.Black)){moveTo(11f,3f);lineTo(13f,3f);lineTo(13f,12f);lineTo(17f,8f);lineTo(18.5f,9.5f);lineTo(12f,16f);lineTo(5.5f,9.5f);lineTo(7f,8f);lineTo(11f,12f);close();moveTo(4f,17f);lineTo(6f,17f);lineTo(6f,20f);lineTo(18f,20f);lineTo(18f,17f);lineTo(20f,17f);lineTo(20f,22f);lineTo(4f,22f);close()}}.build()
     val clock=ImageVector.Builder("Mark for later",24.dp,24.dp,24f,24f).apply{path(fill=SolidColor(Color.Black)){moveTo(12f,2f);arcTo(10f,10f,0f,true,true,11.99f,2f);close();moveTo(12f,4f);arcTo(8f,8f,0f,true,false,12.01f,4f);close();moveTo(11f,6f);lineTo(13f,6f);lineTo(13f,11.5f);lineTo(17f,14f);lineTo(16f,15.7f);lineTo(11f,12.5f);close()}}.build()
-    fun forLabel(label:String):ImageVector? {val value=label.lowercase();return when {
-        value.contains("bookmark")->bookmark
-        value.startsWith("download") || value.startsWith("save offline") || value=="save current copy offline"->download
-        value.contains("subscribe")->Icons.Default.Notifications
-        value=="mark for later"->clock
-        value=="mark as read"->Icons.Default.Check
-        value=="reading appearance" || value=="reading settings"->Icons.Default.Settings
+    private fun outline(name:String,draw:PathBuilder.()->Unit)=ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply {
+        path(fill=null,stroke=SolidColor(Color.Black),strokeLineWidth=1.8f,strokeLineCap=StrokeCap.Round,strokeLineJoin=StrokeJoin.Round,pathBuilder=draw)
+    }.build()
+    private fun PathBuilder.bell(){moveTo(6f,15f);lineTo(6f,9f);curveTo(6f,5.7f,8.7f,3f,12f,3f);curveTo(15.3f,3f,18f,5.7f,18f,9f);lineTo(18f,15f);lineTo(21f,18f);lineTo(3f,18f);close();moveTo(10f,21f);curveTo(11f,22.3f,13f,22.3f,14f,21f)}
+    val subscribe=outline("Subscribe"){bell()}
+    val unsubscribe=outline("Unsubscribe"){bell();moveTo(3f,3f);lineTo(21f,21f)}
+    val archiveBookmark=outline("AO3 bookmark"){moveTo(5f,3f);lineTo(20f,3f);lineTo(20f,21f);lineTo(5f,21f);curveTo(2f,21f,2f,17f,5f,17f);lineTo(20f,17f);moveTo(5f,3f);curveTo(3f,3f,3f,4f,3f,6f);lineTo(3f,19f);moveTo(12f,3f);lineTo(12f,12f);lineTo(15f,10f);lineTo(18f,12f);lineTo(18f,3f)}
+    val document=outline("Document"){moveTo(5f,2f);lineTo(15f,2f);lineTo(20f,7f);lineTo(20f,22f);lineTo(5f,22f);close();moveTo(14f,2f);lineTo(14f,8f);lineTo(20f,8f);moveTo(8f,12f);lineTo(17f,12f);moveTo(8f,16f);lineTo(17f,16f)}
+    val speech=outline("Read aloud"){moveTo(3f,9f);lineTo(7f,9f);lineTo(12f,4f);lineTo(12f,20f);lineTo(7f,15f);lineTo(3f,15f);close();moveTo(16f,8f);curveTo(19f,10f,19f,14f,16f,16f);moveTo(19f,5f);curveTo(24f,9f,24f,15f,19f,19f)}
+    val fullscreen=outline("Fullscreen"){moveTo(9f,3f);lineTo(3f,3f);lineTo(3f,9f);moveTo(15f,3f);lineTo(21f,3f);lineTo(21f,9f);moveTo(21f,15f);lineTo(21f,21f);lineTo(15f,21f);moveTo(9f,21f);lineTo(3f,21f);lineTo(3f,15f)}
+    val textOnly=outline("Text only"){moveTo(4f,5f);lineTo(20f,5f);moveTo(12f,5f);lineTo(12f,21f);moveTo(8f,21f);lineTo(16f,21f)}
+    val pause=outline("Pause"){moveTo(8f,4f);lineTo(8f,20f);moveTo(16f,4f);lineTo(16f,20f)}
+    val language=outline("Language"){moveTo(22f,12f);arcTo(10f,10f,0f,true,true,2f,12f);arcTo(10f,10f,0f,true,true,22f,12f);moveTo(12f,2f);curveTo(5f,7f,5f,17f,12f,22f);curveTo(19f,17f,19f,7f,12f,2f);moveTo(3f,8f);lineTo(21f,8f);moveTo(3f,16f);lineTo(21f,16f)}
+    fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value=="unsubscribe" || value.startsWith("unsubscribe ")->unsubscribe
+        value=="subscribe" || value.startsWith("subscribe ") || value in listOf("subscriptions","my subscriptions")->subscribe
+        value=="report abuse"->Icons.Outlined.Warning
+        value=="delete" || value.startsWith("delete ") || value in listOf("discard local drafts","remove all offline copies","remove download")->Icons.Outlined.Delete
+        value in listOf("ao3 bookmark","my ao3 bookmarks","manage ao3 bookmarks","new external bookmark","new series bookmark")->archiveBookmark
+        value=="add bookmark" || value=="bookmarks" || value.startsWith("bookmarks ·")->bookmark
+        value.startsWith("download") || value.startsWith("save offline") || value=="save full fic as text"->download
+        value in listOf("save current copy offline","update offline copy","start from the beginning","clear profile picture cache")->Icons.Outlined.Refresh
+        value in listOf("mark for later","marked for later","ao3 reading history")->clock
+        value=="mark as read" || value=="check native sign-in"->Icons.Outlined.CheckCircle
+        value in listOf("reading appearance","reading settings","reading and translation settings","ao3 preferences")->Icons.Outlined.Settings
         value=="comments"->comments
+        value=="read aloud"->speech
+        value=="fullscreen reading"->fullscreen
+        value=="text only"->textOnly
+        value.startsWith("translate chapter to ")->language
+        value=="cancel translation"->Icons.Outlined.Close
+        value=="start auto-scroll"->Icons.Outlined.PlayArrow
+        value=="pause auto-scroll"->pause
+        value=="give kudos" || value=="give guest kudos"->Icons.Outlined.ThumbUp
+        value in listOf("account details","my profile","view my profile","profile pictures and pseuds","pseuds","ao3 account")->Icons.Outlined.Person
+        value=="edit profile"->Icons.Outlined.Edit
+        value=="inbox"->Icons.Outlined.MailOutline
+        value=="sign out"->Icons.AutoMirrored.Outlined.ExitToApp
+        value in listOf("my works","browse my works","original formatting","original formatting and work skin","author notes","news","drafts","post a work")->document
+        value in listOf("series","collections")->Icons.AutoMirrored.Outlined.List
+        value=="work tools"->Icons.Outlined.Build
+        value in listOf("ao3 help","help and faqs","known issues","terms of service","content policy","ao3 privacy policy")->Icons.Outlined.Info
+        value=="contact support"->Icons.Outlined.MailOutline
+        value=="export local drafts"->Icons.Outlined.Share
         else->null
     }}
 }

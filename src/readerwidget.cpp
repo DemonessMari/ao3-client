@@ -96,7 +96,7 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
     restart->setObjectName(QStringLiteral("restartReading")); top->addWidget(restart, mobileUi() ? 1 : 0, 1);
     connect(restart, &QPushButton::clicked, this, &ReaderWidget::resetProgress);
     auto *settings = new QPushButton(QStringLiteral("Reading settings"), this); top->addWidget(settings, mobileUi() ? 1 : 0, mobileUi() ? 0 : 2);
-    m_fullscreen = new QPushButton(QStringLiteral("Fullscreen (F11)"), this); top->addWidget(m_fullscreen, 0, mobileUi() ? 1 : 3);
+    m_fullscreen = new QPushButton(QStringLiteral("Fullscreen (F11)"), this);setActionIcon(m_fullscreen,"fullscreen"); top->addWidget(m_fullscreen, 0, mobileUi() ? 1 : 3);
     if (mobileUi()) { back->setText(QStringLiteral("Back")); settings->setText(QStringLiteral("Settings")); }
     layout->addLayout(top);
     layout->addWidget(m_title);
@@ -168,7 +168,7 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
     page->addWidget(m_browser, 1); page->addStretch(); layout->addLayout(page, 1);
     QPushButton *desktopOnline=nullptr;
     auto *feedback=new QWidget(this);auto *feedbackRow=new QHBoxLayout(feedback);feedbackRow->setContentsMargins(0,0,0,0);layout->addWidget(feedback);
-    auto *comments = new QPushButton("Comments",feedback); comments->setObjectName("readerComments"); feedbackRow->addWidget(comments);
+    auto *comments = new QPushButton("Comments",feedback);setActionIcon(comments,"comments"); comments->setObjectName("readerComments"); feedbackRow->addWidget(comments);
     auto *readingAction=new QPushButton("AO3 account",feedback);feedbackRow->addWidget(readingAction);
     connect(readingAction,&QPushButton::clicked,this,[this] {if(!m_work.id.isEmpty())emit readingActionRequested(m_work.id);});
     m_kudosButton=new QPushButton("Give kudos",feedback);m_kudosButton->setObjectName("readerKudos");feedbackRow->addWidget(m_kudosButton);
@@ -254,7 +254,7 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
     auto *modes = new QBoxLayout(mobileUi()?QBoxLayout::TopToBottom:QBoxLayout::LeftToRight);
     QBoxLayout *extraTools=desktopLibraryTools?static_cast<QBoxLayout *>(desktopLibraryTools):modes;
     auto *series=new QPushButton("Series",this);series->setObjectName("readerSeries");extraTools->addWidget(series);connect(series,&QPushButton::clicked,this,[this]{if(!m_work.id.isEmpty())emit seriesRequested(m_work.id);});
-    auto *speech=new QPushButton("Read aloud",this);extraTools->addWidget(speech);connect(speech,&QPushButton::clicked,this,&ReaderWidget::showSpeech);
+    auto *speech=new QPushButton("Read aloud",this);setActionIcon(speech,"speech");extraTools->addWidget(speech);connect(speech,&QPushButton::clicked,this,&ReaderWidget::showSpeech);
     auto *taps=new QPushButton("Tap zones",this);extraTools->addWidget(taps);connect(taps,&QPushButton::clicked,this,&ReaderWidget::showTapZones);
     auto *hide = new QPushButton("Text only (F10)", this); hide->setObjectName("textOnlyMode"); modes->addWidget(hide);
     m_autoScroll=new QPushButton("Auto-scroll",this);m_autoScroll->setObjectName("autoScroll");m_autoScroll->setCheckable(true);modes->addWidget(m_autoScroll);

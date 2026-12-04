@@ -1,0 +1,14 @@
+package org.ao3client.reader
+
+import org.junit.Assert.*
+import org.junit.Test
+class ActionIconsTest {
+ @Test fun inverseSubscriptionActionsAndBookmarkKindsHaveDistinctIcons(){
+  assertSame(ActionIcons.subscribe,ActionIcons.forLabel("Subscribe to work"));assertSame(ActionIcons.subscribe,ActionIcons.forLabel("Subscribe to author"));assertSame(ActionIcons.unsubscribe,ActionIcons.forLabel("Unsubscribe from work"));assertNotSame(ActionIcons.subscribe,ActionIcons.unsubscribe)
+  assertSame(ActionIcons.archiveBookmark,ActionIcons.forLabel("AO3 bookmark"));assertSame(ActionIcons.bookmark,ActionIcons.forLabel("Add bookmark"));assertNotSame(ActionIcons.archiveBookmark,ActionIcons.bookmark)
+ }
+ @Test fun familiarActionsHaveIconsWithoutDecoratingArbitraryText(){
+  for(label in listOf("Report abuse","Read aloud","Reading appearance","Fullscreen reading","Text only","Translate chapter to en","Give guest kudos","Original formatting","Delete from history","Save full fic as text","Inbox","Sign out","Check native sign-in","Account details","My profile","My AO3 bookmarks","Subscriptions","Marked for Later","AO3 reading history","My works"))assertNotNull(label,ActionIcons.forLabel(label))
+  assertEquals(ActionIcons.forLabel("Report abuse"),ActionIcons.forLabel(" REPORT ABUSE "));assertNull(ActionIcons.forLabel("A story about bookmarks"));assertNull(ActionIcons.forLabel("Subscribed yesterday"));assertNull(ActionIcons.forLabel("Chapter 1"))
+ }
+}

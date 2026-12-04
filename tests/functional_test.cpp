@@ -588,6 +588,11 @@ private slots:
         QVERIFY(window.navigateBack());QVERIFY(window.m_contentStack->currentWidget()!=window.m_commentsPage);
     }
     void init(){QVERIFY(QCoreApplication::applicationName().startsWith("ao3-functional-"));QDir(LocalDrafts::root()).removeRecursively();}
+    void accountActionIconsDistinguishSubscriptionsAndCancelDoesNotSubmit(){
+        MainWindow window;window.show();auto *network=installNetwork(window);QTest::qWait(30);window.m_loginManager->setUserInfo({"Writer","https://archiveofourown.org/users/Writer",true});bool inspected=false;
+        QTimer::singleShot(0,[&]{auto *dialog=qobject_cast<QInputDialog *>(QApplication::activeModalWidget());QVERIFY(dialog);auto close=qScopeGuard([&]{dialog->reject();});auto *combo=dialog->findChild<QComboBox *>();QVERIFY(combo);QCOMPARE(combo->count(),5);QVERIFY(combo->itemIcon(3).pixmap(32,32).toImage()!=combo->itemIcon(4).pixmap(32,32).toImage());combo->setCurrentIndex(4);inspected=true;});
+        window.m_reader->readingActionRequested("123");QVERIFY(inspected);for(const auto operation:network->operations)QCOMPARE(operation,QNetworkAccessManager::GetOperation);
+    }
     void updatingOfflineCopiesRefreshesMetadataWithoutRemovingReadingData(){
         Work old;old.id="998877";old.title="Old title";old.rating="General Audiences";QVERIFY(ReadingLibrary().saveOffline(old,{{"One","Old body"}}));QVERIFY(ReadingLibrary().favorite(old.id,true));const QVariantList marks{QVariantMap{{"title","Keep here"},{"chapter",0}}};QSettings().setValue("bookmarks/"+old.id,marks);
         QFile file(QString(AO3_FIXTURE_DIR)+"/work-notes.html");QVERIFY(file.open(QIODevice::ReadOnly));auto html=file.readAll();html.replace(R"html(<div class="preface group">)html",R"html(<div class="preface group"><h2 class="title">New title</h2>)html");html.prepend(R"html(<dl class="work meta"><dd class="rating tags"><a>Explicit</a></dd><dd class="warning tags"><a>Graphic Depictions Of Violence</a></dd></dl>)html");
