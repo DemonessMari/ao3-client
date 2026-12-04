@@ -6,7 +6,11 @@
 
 The phone menu audit also identified navigation-bar overlap, inconsistent pagination, unlabeled switches, misleading selector headings, dense dialogs and card decorations intersecting text. The pending changes add an optional, account-scoped local profile picture on both editions and address these, add Account Back navigation, honor menu text scaling, clean search-count wording, and confirm font and local reading-bookmark removal.
 
-All seven local desktop suites pass after these changes. Mobile regression verification is in progress. RC33 has not been installed or published. The physical phone is disconnected; remaining device checks and acceptance are pending.
+All seven local desktop suites pass, including 80 functional and 24 native-tool checks. Android passes 236 offline tests, with two optional live checks skipped. Lint reports no errors, 47 warnings and two hints. The six phone configurations cover 138 screen states with no reported clipping or viewport failures. Large-text Account and Nebula Home renders were inspected. Test classes run in separate processes to prevent shared simulator state from leaking between classes; all existing checks remain enabled.
+
+Local-picture checks cover persistence, account isolation, rejection of invalid imports, removal, and mobile display without an AO3 request. The signed APK and app bundle verify; the APK uses the RC32 signing identity, version code 48, and passes 16 KB alignment. Bundled privacy text matches the source and release DEX files contain no test framework classes.
+
+Implementation commit: 74c55c0. GitHub verification is pending. RC33 has not been installed or released. The physical phone is disconnected; the remaining website/download/comments menu audit and post-fix physical acceptance are pending. Guest, moderation and other context-dependent menus were reviewed in source where unavailable. No account submissions were made during this audit.
 
 ## 3.2.0-rc.32
 
