@@ -92,12 +92,12 @@ public:
             if((button->state & (State_Sunken|State_On)) || ((button->state & State_MouseOver) && widget && widget->rect().contains(widget->mapFromGlobal(QCursor::pos())))){
                 painter->setPen(QPen(button->palette.color(QPalette::WindowText),2));
                 const auto content=subElementRect(SE_PushButtonContents,button,widget);
-                const int textWidth=button->fontMetrics.horizontalAdvance(QString(button->text).remove('&'));
+                const int textWidth=button->fontMetrics.size(Qt::TextShowMnemonic,button->text).width();
                 const int iconWidth=button->icon.isNull()?0:button->iconSize.width()+4;
                 const int total=qMin(content.width(),textWidth+iconWidth);
                 const int left=content.center().x()-total/2+iconWidth;
                 const int y=button->fontMetrics.boundingRect(content,Qt::AlignCenter|Qt::TextShowMnemonic,button->text).bottom()+1;
-                painter->drawLine(left,y,left+qMin(textWidth,content.width()-iconWidth),y);
+                if(textWidth>0)painter->drawLine(left,y,left+qMin(textWidth,qMax(0,content.width()-iconWidth)),y);
             }
             painter->restore();
             auto label=*button;label.palette.setColor(QPalette::ButtonText,button->palette.color(QPalette::WindowText));
