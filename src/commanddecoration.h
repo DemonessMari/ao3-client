@@ -7,6 +7,12 @@
 #include <QPointer>
 inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
+ if(t.startsWith("previous") || t=="back to reader")return "previous";if(t.startsWith("next"))return "next";
+ if(t=="paste")return "clipboard";if(t=="translate")return "language";
+ if(t=="open in browser" || t=="link" || t=="unlink")return t=="unlink"?"unlink":"link";
+ if(t.startsWith("clear history") || t=="clear entire ao3 history")return "delete";
+ if(t=="fandoms")return "folder";if(t=="load" || t=="read" || t=="read fic" || t=="read from here")return "document";
+
  if(QStringList{"pdf","epub","html","mobi","azw3","txt"}.contains(t))return "download";
  if(t=="gifts")return "gift";if(t=="statistics")return "chart";if(t.contains("skin"))return "palette";
  if(t.contains("password") || t=="account security")return "key";

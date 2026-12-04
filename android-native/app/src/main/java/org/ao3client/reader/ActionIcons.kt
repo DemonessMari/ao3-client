@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.PathBuilder
@@ -48,7 +50,26 @@ internal object ActionIcons {
     val redo=outline("Redo"){moveTo(21f,4f);lineTo(21f,11f);lineTo(14f,11f);moveTo(21f,11f);curveTo(15f,0f,2f,6f,3f,15f);curveTo(3f,18f,6f,21f,9f,21f)}
     val stop=outline("Stop"){moveTo(5f,5f);lineTo(19f,5f);lineTo(19f,19f);lineTo(5f,19f);close()}
     val collapse=outline("Collapse"){moveTo(5f,15f);lineTo(12f,8f);lineTo(19f,15f)}
+    val clipboard=outline("Paste"){moveTo(8f,3f);lineTo(16f,3f);lineTo(16f,7f);lineTo(8f,7f);close();moveTo(8f,5f);lineTo(4f,5f);lineTo(4f,22f);lineTo(20f,22f);lineTo(20f,5f);lineTo(16f,5f)}
+    val unlink=outline("Unlink"){moveTo(10f,7f);lineTo(13f,4f);curveTo(20f,-2f,27f,6f,19f,12f);moveTo(8f,9f);lineTo(5f,12f);curveTo(-3f,18f,4f,26f,11f,20f);moveTo(3f,3f);lineTo(21f,21f)}
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value in listOf("back to reader","previous chapter","previous work")->Icons.AutoMirrored.Outlined.KeyboardArrowLeft
+        value in listOf("next chapter","next work")->Icons.AutoMirrored.Outlined.KeyboardArrowRight
+        value in listOf("refresh","reload")->Icons.Outlined.Refresh
+        value=="paste"->clipboard
+        value=="link" || value=="open in browser"->link
+        value=="unlink"->unlink
+        value in listOf("select visible","ok")->Icons.Outlined.CheckCircle
+        value in listOf("clear selection","cancel request","close player")->Icons.Outlined.Close
+        value in listOf("remove","remove image","remove selected image","discard","clear history","clear entire ao3 history")->Icons.Outlined.Delete
+        value in listOf("sign in","sign in on ao3 website")->Icons.Outlined.Person
+        value=="profile picture on ao3" || value=="add layer"->picture
+        value=="view series"->Icons.AutoMirrored.Outlined.List
+        value=="fandoms"->folder
+        value=="translate"->language
+        value in listOf("load","read from here")->document
+        value in listOf("block","mute")->Icons.Outlined.Warning
+        value=="freeze"->key
         value=="undo"->undo
         value=="redo"->redo
         value in listOf("stop","stop speech")->stop
