@@ -10,7 +10,7 @@ All seven local desktop suites pass, including 80 functional and 24 native-tool 
 
 Local-picture checks cover persistence, account isolation, rejection of invalid imports, removal, and mobile display without an AO3 request. The signed APK and app bundle verify; the APK uses the RC32 signing identity, version code 48, and passes 16 KB alignment. Bundled privacy text matches the source and release DEX files contain no test framework classes.
 
-Implementation commit: 74c55c0. GitHub verification is pending. RC33 has not been installed or released. The physical phone is disconnected; the remaining website/download/comments menu audit and post-fix physical acceptance are pending. Guest, moderation and other context-dependent menus were reviewed in source where unavailable. No account submissions were made during this audit.
+Implementation commit: 74c55c0. Both GitHub jobs pass for that implementation commit. The packaged desktop app passes startup with isolated settings and data. RC33 has not been installed or released. The physical phone is disconnected; the remaining website/download/comments menu audit and post-fix physical acceptance are pending. Guest, moderation and other context-dependent menus were reviewed in source where unavailable. No account submissions were made during this audit.
 
 ## 3.2.0-rc.32
 
