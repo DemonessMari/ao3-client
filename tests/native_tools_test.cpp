@@ -16,6 +16,10 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void distinctControlIconsAndComboPaletteFollowTheirMeaning(){
+  for(const auto &pair:QList<QPair<QString,QString>>{{"Image vision mode","Image adjustments"},{"Filters","Image adjustments"},{"Reading history","Mark for later"},{"Assignments","Claims"},{"Invitations","Inbox"}}){QVERIFY(commandIcon(pair.first)!=commandIcon(pair.second));QVERIFY(actionIcon(commandIcon(pair.first)).pixmap(32,32).toImage()!=actionIcon(commandIcon(pair.second)).pixmap(32,32).toImage());}
+  QComboBox combo;combo.addItem("Left");setActionIcon(&combo,0,"align-left");const auto before=combo.itemIcon(0).pixmap(24,24).toImage();auto palette=combo.palette();palette.setColor(QPalette::ButtonText,Qt::red);combo.setPalette(palette);QVERIFY(before!=combo.itemIcon(0).pixmap(24,24).toImage());
+ }
  void nativeAccountCommandsHaveIconsAndVisionModesKeepLegacyChoices(){
   for(const QString &label:QStringList{"Statistics","Gifts","Assignments","Claims","Challenge sign-ups","Invitations","Site and work skins","Change password","Tag sets and nominations","Co-creator requests"})QVERIFY2(!commandIcon(label).isEmpty(),qPrintable(label));
   QCOMPARE(imageColorOptions().size(),11);QCOMPARE(imageColorKey("red-green"),QString("deuteranomaly"));QCOMPARE(imageColorKey("blue-yellow"),QString("tritanomaly"));QSet<QString> filters;for(const QString &mode:QStringList{"protanomaly","protanopia","deuteranomaly","deuteranopia","tritanomaly","tritanopia"}){filters.insert(imageColorFilter(mode));QVERIFY(imageColorDefinitions().contains("id=\"ao3-"+mode+"\""));}QCOMPARE(filters.size(),6);

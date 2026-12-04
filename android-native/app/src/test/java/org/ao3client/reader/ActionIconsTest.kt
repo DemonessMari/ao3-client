@@ -13,6 +13,11 @@ class ActionIconsTest {
  @Test fun navigationAndUtilityCommandsHaveIcons(){
   for(label in listOf("Add layer","Back to reader","Block","Cancel request","Clear entire AO3 history","Clear history","Clear selection","Close player","Discard","Fandoms","Link","Load","Mute","Next chapter","Next work","OK","Open in browser","Paste","Previous chapter","Previous work","Profile picture on AO3","Read from here","Refresh","Reload","Remove","Remove image","Remove selected image","Select visible","Sign in","Sign in on AO3 website","Translate","Unlink","View series"))assertNotNull(label,ActionIcons.forLabel(label))
  }
+ @Test fun relatedControlsUseSpecificIcons(){
+  assertSame(ActionIcons.eye,ActionIcons.forLabel("Image vision mode"));assertSame(ActionIcons.picture,ActionIcons.forLabel("Profile pictures"))
+  for(label in listOf("Recent","Offline","Favorites","Bookmarks","Left","Center","Right","Justified"))assertNotNull(label,ActionIcons.forLabel(label))
+  for((a,b) in listOf("Image vision mode" to "Image adjustments","Filters" to "Image adjustments","Reading history" to "Mark for later","Assignments" to "Claims","Invitations" to "Inbox","Bookmark work" to "Add bookmark","Reading appearance" to "Reading settings","Light" to "Dark","Co-creator requests" to "View my profile"))assertNotSame("$a / $b",ActionIcons.forLabel(a),ActionIcons.forLabel(b))
+ }
  @Test fun familiarActionsHaveIconsWithoutDecoratingArbitraryText(){
   for(label in listOf("Report abuse","Read aloud","Reading appearance","Fullscreen reading","Text only","Translate chapter to en","Give guest kudos","Original formatting","Delete from history","Save full fic as text","Inbox","Sign out","Check native sign-in","Account details","My profile","My AO3 bookmarks","Subscriptions","Marked for Later","AO3 reading history","My works"))assertNotNull(label,ActionIcons.forLabel(label))
   assertEquals(ActionIcons.forLabel("Report abuse"),ActionIcons.forLabel(" REPORT ABUSE "));assertNull(ActionIcons.forLabel("A story about bookmarks"));assertNull(ActionIcons.forLabel("Subscribed yesterday"));assertNull(ActionIcons.forLabel("Chapter 1"))

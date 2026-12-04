@@ -1,5 +1,6 @@
 #pragma once
 #include <QIconEngine>
+#include <QComboBox>
 #include <QAction>
 #include <QAbstractButton>
 #include <QEvent>
@@ -40,6 +41,20 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         else if(kind=="previous" || kind=="next"){const int x=kind=="previous"?15:9;const int tip=24-x;p->drawLine(x,5,tip,12);p->drawLine(tip,12,x,19);}
         else if(kind=="clipboard"){p->drawRect(4,5,16,17);p->drawRect(8,3,8,4);}
         else if(kind=="language"){p->drawEllipse(QRectF(2,2,20,20));p->drawEllipse(QRectF(7,2,10,20));p->drawLine(3,8,21,8);p->drawLine(3,16,21,16);}
+        else if(kind=="sun"){p->drawEllipse(QPointF(12,12),5,5);for(int i=0;i<8;i++){p->save();p->translate(12,12);p->rotate(i*45);p->drawLine(0,-8,0,-11);p->restore();}}
+        else if(kind=="moon"){QPainterPath moon;moon.moveTo(15,2);moon.cubicTo(-2,-1,-2,25,15,22);moon.cubicTo(19,21,21,18,22,15);moon.cubicTo(10,21,4,7,15,2);p->drawPath(moon);}
+        else if(kind=="gear"){p->drawEllipse(QPointF(12,12),6,6);p->drawEllipse(QPointF(12,12),2,2);for(int i=0;i<8;i++){p->save();p->translate(12,12);p->rotate(i*45);p->drawRect(-1,-9,2,3);p->restore();}}
+        else if(kind=="text-settings"){p->drawLine(3,4,15,4);p->drawLine(9,4,9,21);p->drawLine(5,21,13,21);p->drawLine(17,9,23,9);p->drawLine(20,6,20,12);p->drawLine(17,18,23,18);p->drawLine(19,15,19,21);}
+        else if(kind=="eye"){QPainterPath eye;eye.moveTo(2,12);eye.cubicTo(7,2,17,2,22,12);eye.cubicTo(17,22,7,22,2,12);p->drawPath(eye);p->drawEllipse(QPointF(12,12),4,4);}
+        else if(kind=="funnel"){QPolygonF f;f<<QPointF(3,3)<<QPointF(21,3)<<QPointF(14,12)<<QPointF(14,20)<<QPointF(10,22)<<QPointF(10,12);p->drawPolygon(f);}
+        else if(kind.startsWith("align-")){for(int i=0;i<4;i++){const bool shortLine=i%2 && kind!="align-justify";const int start=!shortLine || kind=="align-left"?3:kind=="align-right"?9:6;p->drawLine(start,4+i*5,start+(shortLine?12:18),4+i*5);}}
+        else if(kind=="history"){p->drawArc(QRectF(3,3,18,18),-150*16,300*16);p->drawLine(3,2,3,8);p->drawLine(3,8,9,8);p->drawLine(12,7,12,13);p->drawLine(12,13,17,15);}
+        else if(kind=="saved-work"){p->drawRect(3,2,15,19);QPolygonF b;b<<QPointF(14,11)<<QPointF(22,11)<<QPointF(22,23)<<QPointF(18,20)<<QPointF(14,23);p->setBrush(palette.color(QPalette::Window));p->drawPolygon(b);}
+        else if(kind=="checklist"){p->drawRect(4,3,16,19);for(int y:{8,14}){p->drawLine(7,y,8,y+1);p->drawLine(8,y+1,10,y-2);p->drawLine(13,y,17,y);}}
+        else if(kind=="flag"){p->drawLine(4,22,4,3);QPolygonF f;f<<QPointF(4,3)<<QPointF(20,3)<<QPointF(16,8)<<QPointF(20,13)<<QPointF(4,13);p->drawPolyline(f);}
+        else if(kind=="inbox"){QPolygonF f;f<<QPointF(2,14)<<QPointF(6,4)<<QPointF(18,4)<<QPointF(22,14)<<QPointF(22,22)<<QPointF(2,22);p->drawPolygon(f);QPolygonF tray;tray<<QPointF(2,14)<<QPointF(8,14)<<QPointF(10,17)<<QPointF(14,17)<<QPointF(16,14)<<QPointF(22,14);p->drawPolyline(tray);}
+        else if(kind=="invite"){p->drawRect(2,4,20,17);p->drawLine(2,5,12,14);p->drawLine(12,14,17,10);p->drawLine(19,1,19,9);p->drawLine(15,5,23,5);}
+        else if(kind=="people"){p->drawEllipse(QRectF(6,3,8,8));p->drawArc(QRectF(2,14,16,16),0,180*16);p->drawArc(QRectF(14,3,8,8),-90*16,180*16);p->drawArc(QRectF(16,14,8,16),0,90*16);}
         else if(kind=="gift"){p->drawRect(3,8,18,4);p->drawRect(5,12,14,10);p->drawLine(12,8,12,22);p->drawEllipse(QRectF(5,2,7,6));p->drawEllipse(QRectF(12,2,7,6));}
         else if(kind=="chart"){p->drawLine(3,2,3,21);p->drawLine(3,21,22,21);p->drawLine(7,17,7,11);p->drawLine(12,17,12,6);p->drawLine(17,17,17,3);}
         else if(kind=="palette"){QPainterPath shape;shape.moveTo(21,12);shape.cubicTo(21,0,2,0,2,12);shape.cubicTo(2,24,16,24,13,17);shape.cubicTo(11,12,21,19,21,12);p->drawPath(shape);for(auto pt:{QPointF(7,8),QPointF(12,6),QPointF(17,9)})p->drawPoint(pt);}
@@ -65,3 +80,10 @@ public:ActionMenuIconPalette(QAction *target,QWidget *widget,QString kind):QObje
 protected:bool eventFilter(QObject *,QEvent *event)override{if(event->type()==QEvent::PaletteChange)action->setIcon(actionIcon(name,owner->palette()));return false;}
 };
 inline void setActionIcon(QAction *action,const QString &name,QWidget *owner){new ActionMenuIconPalette(action,owner,name);}
+
+class ActionComboIconPalette:public QObject {
+ QComboBox *combo;int index;QString kind;
+public:ActionComboIconPalette(QComboBox *target,int item,QString name):QObject(target),combo(target),index(item),kind(std::move(name)){combo->setItemIcon(index,actionIcon(kind,combo->palette()));combo->installEventFilter(this);}
+protected:bool eventFilter(QObject *,QEvent *event)override{if(event->type()==QEvent::PaletteChange)combo->setItemIcon(index,actionIcon(kind,combo->palette()));return false;}
+};
+inline void setActionIcon(QComboBox *combo,int index,const QString &kind){new ActionComboIconPalette(combo,index,kind);}

@@ -218,6 +218,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+@Composable internal fun WorkCardHeader(vm:ClientState,entry:LibraryEntry,style:androidx.compose.ui.text.TextStyle){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(entry.fic.title,Modifier.weight(1f),style=style)
+        IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics{contentDescription=if(entry.favorite)"Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite)"Favorited locally" else "Not favorited"}){Icon(if(entry.favorite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}
+    }
+}
 @Composable fun HomeScreen(vm:ClientState) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("Home",style=MaterialTheme.typography.headlineMedium)}
@@ -225,7 +231,7 @@ class MainActivity : ComponentActivity() {
         item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){ActionLabel("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){ActionLabel("Library")};SkinOutlinedButton(onClick=vm::showSkins){ActionLabel("App skin")}}}
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
         if(vm.libraryEntries.isEmpty())item{Text("No recent reads.")}
-        items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
+        items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth(),header={WorkCardHeader(vm,entry,MaterialTheme.typography.titleMedium)}){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
         item {SkinOutlinedButton(onClick={vm.navigate("help")},modifier=Modifier.fillMaxWidth()){ActionLabel("AO3 help")}}
         item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){ActionLabel("Browse AO3 website")}}
     }
@@ -409,7 +415,7 @@ class MainActivity : ComponentActivity() {
     Slider(value=prefs.margin.toFloat(),onValueChange={vm.appearance(margin=it.toInt())},valueRange=0f..64f,steps=15)
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf("left" to "Left","justify" to "Justified","center" to "Center","right" to "Right").forEach { (value,title) ->
-            FilterChip(selected=prefs.alignment==value,onClick={vm.appearance(alignment=value)},label={Text(title)})
+            FilterChip(selected=prefs.alignment==value,onClick={vm.appearance(alignment=value)},leadingIcon={Icon(ActionIcons.forLabel(title)!!,null,Modifier.size(18.dp))},label={Text(title)})
         }
     }
     val previewColors=readerColors(vm)
@@ -473,13 +479,13 @@ class MainActivity : ComponentActivity() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SkinOutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search library") }, singleLine = true) }
         item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("recent" to "Recent", "offline" to "Offline", "favorites" to "Favorites", "bookmarks" to "Bookmarks").forEach { (value, title) -> FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(title) }) }
+            listOf("recent" to "Recent", "offline" to "Offline", "favorites" to "Favorites", "bookmarks" to "Bookmarks").forEach { (value, title) -> FilterChip(selected = filter == value, onClick = { filter = value }, leadingIcon={Icon(if(value=="bookmarks")ActionIcons.savedWork else ActionIcons.forLabel(title)!!,null,Modifier.size(18.dp))}, label = { Text(title) }) }
         } }
         if(entries.isEmpty()) item { Text("No works.") }
         items(entries, key = { it.fic.id }) { entry ->
-            SkinCard(onClick = { vm.openLibrary(entry) }, modifier = Modifier.fillMaxWidth()) {
+            SkinCard(onClick = { vm.openLibrary(entry) }, modifier = Modifier.fillMaxWidth(),header={WorkCardHeader(vm,entry,MaterialTheme.typography.titleLarge)}) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)){Text(entry.fic.title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics {contentDescription=if(entry.favorite) "Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite) "Favorited locally" else "Not favorited"}) {Icon(if(entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}}
+
                     Text("by ${entry.fic.author}")
                     if(entry.localTags.isNotBlank())Text(entry.localTags,style=MaterialTheme.typography.bodyMedium)
                     Text(if(entry.offline) "Available offline" else "Needs AO3 to reopen", style = MaterialTheme.typography.labelLarge)

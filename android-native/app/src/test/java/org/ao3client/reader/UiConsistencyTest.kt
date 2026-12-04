@@ -38,13 +38,31 @@ class UiConsistencyTest {
   compose.waitForIdle();compose.runOnUiThread{val root=controller.get().window.decorView;root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));root.layout(0,0,320,height)};compose.waitForIdle();return controller
  }
  private fun close(controller:ActivityController<out ComponentActivity>,vm:ClientState?=null){compose.runOnUiThread{controller.pause().stop().destroy()};vm?.viewModelScope?.cancel();compose.mainClock.autoAdvance=true}
- @Test fun libraryFavoriteBelongsToTheTitleAndDoesNotOpenTheWork(){
-  val vm=model();val fic=Fic("35001","A long work title that wraps on a narrow phone","Writer");ReadingLibrary(File(RuntimeEnvironment.getApplication().filesDir,"reading-library")).saveOffline(fic,listOf(Chapter("One","Text")));vm.refreshLibrary();val controller=render{LibraryScreen(vm)}
-  try{
-   val heart=compose.onNodeWithContentDescription("Add local favorite");val title=compose.onNodeWithText(fic.title,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot;val bounds=heart.fetchSemanticsNode().boundsInRoot
-   assertTrue("Favorite overlaps title: $bounds / $title",bounds.left>=title.right)
-   assertTrue("Favorite remains in action row",bounds.top<compose.onNodeWithText("Bookmark work").fetchSemanticsNode().boundsInRoot.top)
-   heart.performClick();compose.waitForIdle();assertTrue("Favorite was not saved",vm.libraryEntries.single().favorite);assertNull(vm.selected)
+ private fun screenshot(controller:ActivityController<out ComponentActivity>,name:String){
+  val output=System.getenv("AO3_UI_EVIDENCE")?.let{File(it).apply{mkdirs()}} ?: return
+  compose.runOnUiThread{val root=controller.get().window.decorView;val image=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888);root.draw(android.graphics.Canvas(image));File(output,name).outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+ }
+ @Test fun favoriteStaysAtTheCardCornerWithDifferentArtworkPositions(){
+  compose.mainClock.autoAdvance=false
+  val vm=model();val fic=Fic("36001","A long work title that wraps on a narrow phone","Writer");ReadingLibrary(File(RuntimeEnvironment.getApplication().filesDir,"reading-library")).saveOffline(fic,listOf(Chapter("One","Text")));vm.refreshLibrary()
+  val original=AppSkin.parse(javaClass.classLoader!!.getResource("illustrated/nebula.json")!!.readBytes());val skin=mutableStateOf(original)
+  val controller=render{CompositionLocalProvider(LocalAppSkin provides skin.value){MaterialTheme(colorScheme=skin.value.colorScheme()){LibraryScreen(vm)}}}
+  try{for(anchor in listOf("bottom-right","top-left","center")){
+   compose.runOnUiThread{skin.value=original.copy(layers=original.layers.map{if(it.target=="cards" && it.placement=="overlay")it.copy(anchor=anchor) else it})};compose.mainClock.advanceTimeBy(500);compose.waitForIdle()
+   val heart=compose.onNodeWithContentDescription("Add local favorite").fetchSemanticsNode().boundsInRoot;val card=compose.onNodeWithText(fic.title).fetchSemanticsNode().boundsInRoot;val padding=(original.components["cards"]?.get("padding") as? Number)?.toFloat() ?: 16f
+   assertEquals("$anchor right corner",card.right-padding,heart.right,1f);assertEquals("$anchor top corner",card.top+padding,heart.top,1f)
+   val art=compose.onNodeWithTag("cardDecoration",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot;assertFalse(heart.overlaps(art));if(anchor=="bottom-right")screenshot(controller,"library-corner.png")
+  };compose.onNodeWithContentDescription("Add local favorite").performClick();compose.mainClock.advanceTimeBy(500);compose.waitForIdle();assertTrue(vm.libraryEntries.single().favorite);assertNull(vm.selected)
+  }finally{close(controller,vm)}
+ }
+ @Test fun recentReadReturnsToHomeAndKeepsTheSameHomeContent(){
+  compose.mainClock.autoAdvance=false
+  val vm=model();val fic=Fic("36002","Home navigation work","Writer");ReadingLibrary(File(RuntimeEnvironment.getApplication().filesDir,"reading-library")).saveOffline(fic,listOf(Chapter("One","Offline chapter.")));vm.refreshLibrary();vm.screen="home"
+  val controller=render(readerVm=vm){ClientApp(vm)}
+  try{compose.mainClock.advanceTimeBy(500);compose.waitForIdle();compose.onNodeWithText("Recent reads").assertExists();screenshot(controller,"home-initial.png");compose.onNodeWithText(fic.title).performClick();compose.waitUntil(10000){org.robolectric.shadows.ShadowLooper.idleMainLooper();compose.mainClock.advanceTimeBy(16);vm.screen=="reader" && !vm.loading};assertEquals("home",vm.readerReturn);compose.mainClock.advanceTimeBy(500);compose.waitForIdle()
+   compose.onNodeWithContentDescription("Back to fic").performClick();compose.mainClock.advanceTimeBy(500);compose.waitForIdle();assertEquals("home",vm.screen);compose.onNodeWithText("Recent reads").assertExists();screenshot(controller,"home-after-reader.png")
+   compose.runOnUiThread{vm.navigate("search")};compose.mainClock.advanceTimeBy(500);compose.waitForIdle();compose.runOnUiThread{vm.navigate("home")};compose.mainClock.advanceTimeBy(500);compose.waitForIdle();compose.onNodeWithText("Recent reads").assertExists();screenshot(controller,"home-after-search.png")
+   compose.runOnUiThread{vm.navigate("library");vm.openLibrary(vm.libraryEntries.single())};compose.waitUntil(10000){org.robolectric.shadows.ShadowLooper.idleMainLooper();compose.mainClock.advanceTimeBy(16);vm.screen=="reader" && !vm.loading};assertEquals("library",vm.readerReturn)
   }finally{close(controller,vm)}
  }
  @Test fun nonTabScreensKeepActionsAboveSystemNavigationWhenIdle(){

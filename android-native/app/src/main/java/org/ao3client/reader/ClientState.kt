@@ -667,7 +667,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         refreshLibrary(); refreshBookmarks(); notice="Library backup imported."
     }
     fun refreshLibrary() { try { libraryEntries = library.entries(); if(java.io.File(getApplication<Application>().filesDir,"reading-library").listFiles().orEmpty().any { it.name.contains(".corrupt-") } && !storage.getBoolean("recoveryNoticeShown",false)) { notice="Some damaged library data was preserved and recovered where possible. Check your bookmarks and keep a backup."; storage.edit().putBoolean("recoveryNoticeShown",true).apply() } } catch(e: Exception) { error = e.message } }
-    fun openLibrary(entry: LibraryEntry) { selected = entry.fic; readerReturn = "library"; read() }
+    fun openLibrary(entry: LibraryEntry) { val origin=if(screen=="home")"home" else "library"; selected = entry.fic; readerReturn = origin; read() }
     fun saveOffline(images:Boolean=false) {
         val fic = selected ?: return; val content = chapters
         if(content.isEmpty()) return

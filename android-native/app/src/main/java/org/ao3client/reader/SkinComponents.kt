@@ -56,7 +56,7 @@ internal fun Map<String,Any>.color(key:String,fallback:Color)=(get(key) as? Stri
         if(banner!=null)SkinImageCanvas("header",Modifier.fillMaxWidth().height(banner.height.dp),banner=true)
     }}}
 }
-@Composable internal fun SkinCard(onClick:()->Unit,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+@Composable internal fun SkinCard(onClick:()->Unit,modifier:Modifier=Modifier,header:(@Composable ()->Unit)?=null,content:@Composable ColumnScope.()->Unit){
     val rule=skinRule("cards")
     SkinRole("cards"){Card(onClick=onClick,modifier=modifier,shape=skinShape("cards"),border=skinBorder("cards"),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface)){
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -67,13 +67,18 @@ internal fun Map<String,Any>.color(key:String,fallback:Color)=(get(key) as? Stri
             val artHeight=(overlays.maxOfOrNull{it.height} ?: 0).coerceAtMost(96).dp
             Box(Modifier.fillMaxWidth()) {
                 SkinImageCanvas("cards",Modifier.matchParentSize(),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface,placement="background")
-                Column(Modifier.absolutePadding(left=if(side=="left")artWidth+8.dp else 0.dp,right=if(side=="right")artWidth+8.dp else 0.dp).padding(padding).heightIn(min=if(side=="left" || side=="right")artHeight else 0.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    content()
-                    if(side=="footer")Spacer(Modifier.height(artHeight+8.dp))
-                }
-                if(side!="none")Box(Modifier.matchParentSize().padding(padding)) {
-                    val art=if(side=="footer")Modifier.fillMaxWidth().height(artHeight).align(Alignment.BottomCenter) else Modifier.fillMaxHeight().width(artWidth).align(if(side=="left")AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-                    SkinImageCanvas("cards",art.testTag("cardDecoration"),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface,placement="overlay",fitted=true)
+                Column(Modifier.fillMaxWidth()) {
+                    if(header!=null)Box(Modifier.fillMaxWidth().padding(start=padding,end=padding,top=padding)){header()}
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.absolutePadding(left=if(side=="left")artWidth+8.dp else 0.dp,right=if(side=="right")artWidth+8.dp else 0.dp).padding(start=padding,end=padding,top=if(header==null)padding else 8.dp,bottom=padding).heightIn(min=if(side=="left" || side=="right")artHeight else 0.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            content()
+                            if(side=="footer")Spacer(Modifier.height(artHeight+8.dp))
+                        }
+                        if(side!="none")Box(Modifier.matchParentSize().padding(padding)) {
+                            val art=if(side=="footer")Modifier.fillMaxWidth().height(artHeight).align(Alignment.BottomCenter) else Modifier.fillMaxHeight().width(artWidth).align(if(side=="left")AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+                            SkinImageCanvas("cards",art.testTag("cardDecoration"),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface,placement="overlay",fitted=true)
+                        }
+                    }
                 }
             }
         }

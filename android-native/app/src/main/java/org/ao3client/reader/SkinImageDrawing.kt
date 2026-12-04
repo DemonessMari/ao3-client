@@ -26,7 +26,14 @@ internal fun decodedSkinBitmap(asset:SkinImage):Bitmap? {
     val options=BitmapFactory.Options().apply{inSampleSize=1};while(max(bounds.outWidth,bounds.outHeight)/options.inSampleSize>1024)options.inSampleSize*=2
     return BitmapFactory.decodeByteArray(bytes,0,bytes.size,options)?.also{skinBitmapCache.put(asset.data,it)}
 }
+private data class SkinOpacityKey(val background:String,val text:String,val requested:Double)
+private val skinOpacityCache=LruCache<SkinOpacityKey,Double>(64)
 internal fun safeSkinOpacity(background:String,text:String,requested:Double):Double {
+    val key=SkinOpacityKey(background,text,requested)
+    skinOpacityCache.get(key)?.let{return it}
+    return calculateSkinOpacity(background,text,requested).also{skinOpacityCache.put(key,it)}
+}
+private fun calculateSkinOpacity(background:String,text:String,requested:Double):Double {
     val rgb=listOf(1,3,5).map{background.substring(it,it+2).toInt(16)}
     fun safe(alpha:Double)=listOf(0,255).all{edge->val color="#"+rgb.joinToString(""){"%02x".format((it*(1-alpha)+edge*alpha).roundToInt().coerceIn(0,255))};AppSkin.contrast(color,text)>=4.5}
     val ceiling=floor(requested*255)/255
@@ -35,9 +42,14 @@ internal fun safeSkinOpacity(background:String,text:String,requested:Double):Dou
 }
 @Composable internal fun SkinImageCanvas(target:String,modifier:Modifier=Modifier,banner:Boolean=false,background:Color=androidx.compose.material3.MaterialTheme.colorScheme.background,foreground:Color=androidx.compose.material3.MaterialTheme.colorScheme.onBackground,placement:String?=null,fitted:Boolean=false) {
     val skin=LocalAppSkin.current ?: return
-    val layers=skin.layers.filter{it.target==target && (it.placement=="banner")==banner && (placement==null || it.placement==placement)}.sortedBy{if(it.placement=="overlay")1 else 0}
+    val layers=remember(skin.layers,target,banner,placement){skin.layers.filter{it.target==target && (it.placement=="banner")==banner && (placement==null || it.placement==placement)}.sortedBy{if(it.placement=="overlay")1 else 0}}
     if(layers.isEmpty())return
-    val images by produceState<Map<String,Bitmap?>>(emptyMap(),skin.images){value=withContext(Dispatchers.IO){skin.images.mapValues{decodedSkinBitmap(it.value)}}}
+    val assets=remember(skin.images,layers){layers.map{it.image}.distinct().mapNotNull{id->skin.images[id]?.let{id to it}}.toMap()}
+    val cached=remember(assets){assets.mapValues{skinBitmapCache.get(it.value.data)}}
+    val decoded by produceState(assets to cached,assets){
+        value=assets to if(cached.values.all{it!=null})cached else withContext(Dispatchers.IO){assets.mapValues{decodedSkinBitmap(it.value)}}
+    }
+    val images=if(decoded.first==assets)decoded.second else cached
     fun hex(color:Color)="#%02x%02x%02x".format((color.red*255).roundToInt(),(color.green*255).roundToInt(),(color.blue*255).roundToInt())
     val bg=hex(background);val fg=hex(foreground)
     val alphas=remember(layers,bg,fg,skin.accent){

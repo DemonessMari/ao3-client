@@ -685,7 +685,7 @@ void MainWindow::setupUI()
     auto *libraryLayout = new QVBoxLayout(m_libraryPage);
     auto *libraryHeading = new QLabel(QStringLiteral("Library"), m_libraryPage);
     libraryHeading->setStyleSheet(QStringLiteral("font-size: 18pt; font-weight: bold; color: palette(text);")); libraryLayout->addWidget(libraryHeading);
-    m_libraryFilter = new QComboBox(m_libraryPage); m_libraryFilter->addItems({"Recent reads", "Offline saved", "Favorites", "Bookmarks"}); libraryLayout->addWidget(m_libraryFilter);
+    m_libraryFilter = new QComboBox(m_libraryPage); m_libraryFilter->addItems({"Recent reads", "Offline saved", "Favorites", "Bookmarks"});for(int i=0;i<4;++i)setActionIcon(m_libraryFilter,i,QStringList{"history","download","favorite","saved-work"}.at(i)); libraryLayout->addWidget(m_libraryFilter);
     m_librarySearch=new QLineEdit(m_libraryPage); m_librarySearch->setPlaceholderText("Search library"); libraryLayout->addWidget(m_librarySearch); connect(m_librarySearch,&QLineEdit::textChanged,this,[this] { refreshLibrary(); });
     auto *backupRow=new QHBoxLayout; auto *backup=new QPushButton("Export library backup",m_libraryPage); auto *restore=new QPushButton("Import library backup",m_libraryPage); backupRow->addWidget(backup); backupRow->addWidget(restore); libraryLayout->addLayout(backupRow);
     connect(backup,&QPushButton::clicked,this,[this] {

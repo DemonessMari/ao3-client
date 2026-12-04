@@ -7,6 +7,12 @@
 #include <QPointer>
 inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
+ if(t=="light")return "sun";if(t=="dark")return "moon";if(t=="sepia")return "document";if(t=="reading appearance")return "text-settings";if(t=="image adjustments")return "settings";
+ if(t=="image vision mode")return "eye";if(t=="filters" || t=="edit search")return "funnel";
+ if(t=="reading history" || t=="ao3 reading history" || t=="history" || t=="recent")return "history";
+ if(t=="assignments")return "checklist";if(t=="claims")return "flag";if(t=="invitations")return "invite";if(t=="inbox")return "inbox";if(t=="co-creator requests")return "people";
+ if(t=="bookmark work" || t=="edit local bookmark" || t=="local bookmark")return "saved-work";
+
  if(t.startsWith("previous") || t=="back to reader")return "previous";if(t.startsWith("next"))return "next";
  if(t=="paste")return "clipboard";if(t=="translate")return "language";
  if(t=="open in browser" || t=="link" || t=="unlink")return t=="unlink"?"unlink":"link";
@@ -30,10 +36,10 @@ inline QString commandIcon(const QString &label){
  if(t.contains("comment"))return "comments";if(t.contains("fullscreen"))return "fullscreen";if(t.contains("aloud"))return "speech";
  if(t.contains("refresh") || t.startsWith("reset") || t.startsWith("reload") || t.startsWith("update"))return "refresh";
  if(t.contains("picture") || t.contains("image"))return "picture";if(t.contains("crop"))return "crop";
- if(t.contains("search") || t.contains("browse"))return "search";if(t.contains("filter"))return "filter";
+ if(t.contains("search") || t.contains("browse"))return "search";if(t.contains("filter"))return "funnel";
  if(t.contains("profile") || t.contains("account") || t.contains("pseud") || t.contains("sign in"))return "person";
  if(t.contains("inbox") || t.contains("support") || t.contains("email"))return "mail";
- if(t.contains("settings") || t.contains("appearance") || t.contains("preferences") || t.contains("accessibility") || t.contains("adjustment"))return "settings";
+ if(t.contains("settings") || t.contains("appearance") || t.contains("preferences") || t.contains("accessibility") || t.contains("adjustment"))return "gear";
  if(t=="save" || t.startsWith("apply") || t.startsWith("check") || t.startsWith("mark as read"))return "check";
  if(t=="cancel" || t=="close" || t.contains("sign out"))return "close";
  if(t.contains("history") || t.contains("later"))return "clock";
