@@ -40,7 +40,12 @@ class UiConsistencyTest {
  private fun close(controller:ActivityController<out ComponentActivity>,vm:ClientState?=null){compose.runOnUiThread{controller.pause().stop().destroy()};vm?.viewModelScope?.cancel();compose.mainClock.autoAdvance=true}
  @Test fun libraryFavoriteBelongsToTheTitleAndDoesNotOpenTheWork(){
   val vm=model();val fic=Fic("35001","A long work title that wraps on a narrow phone","Writer");ReadingLibrary(File(RuntimeEnvironment.getApplication().filesDir,"reading-library")).saveOffline(fic,listOf(Chapter("One","Text")));vm.refreshLibrary();val controller=render{LibraryScreen(vm)}
-  try{val heart=compose.onNodeWithContentDescription("Add local favorite");val title=compose.onNodeWithText(fic.title).fetchSemanticsNode().boundsInRoot;val bounds=heart.fetchSemanticsNode().boundsInRoot;assertTrue(bounds.left>=title.right);assertTrue(bounds.top<compose.onNodeWithText("Bookmark work").fetchSemanticsNode().boundsInRoot.top);heart.performClick();assertTrue(vm.libraryEntries.single().favorite);assertNull(vm.selected)}finally{close(controller,vm)}
+  try{
+   val heart=compose.onNodeWithContentDescription("Add local favorite");val title=compose.onNodeWithText(fic.title,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot;val bounds=heart.fetchSemanticsNode().boundsInRoot
+   assertTrue("Favorite overlaps title: $bounds / $title",bounds.left>=title.right)
+   assertTrue("Favorite remains in action row",bounds.top<compose.onNodeWithText("Bookmark work").fetchSemanticsNode().boundsInRoot.top)
+   heart.performClick();compose.waitForIdle();assertTrue("Favorite was not saved",vm.libraryEntries.single().favorite);assertNull(vm.selected)
+  }finally{close(controller,vm)}
  }
  @Test fun nonTabScreensKeepActionsAboveSystemNavigationWhenIdle(){
   val vm=model();vm.screen="details"
