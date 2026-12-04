@@ -33,7 +33,25 @@ internal object ActionIcons {
     val textOnly=outline("Text only"){moveTo(4f,5f);lineTo(20f,5f);moveTo(12f,5f);lineTo(12f,21f);moveTo(8f,21f);lineTo(16f,21f)}
     val pause=outline("Pause"){moveTo(8f,4f);lineTo(8f,20f);moveTo(16f,4f);lineTo(16f,20f)}
     val language=outline("Language"){moveTo(22f,12f);arcTo(10f,10f,0f,true,true,2f,12f);arcTo(10f,10f,0f,true,true,22f,12f);moveTo(12f,2f);curveTo(5f,7f,5f,17f,12f,22f);curveTo(19f,17f,19f,7f,12f,2f);moveTo(3f,8f);lineTo(21f,8f);moveTo(3f,16f);lineTo(21f,16f)}
+    val picture=outline("Picture"){moveTo(2f,3f);lineTo(22f,3f);lineTo(22f,21f);lineTo(2f,21f);close();moveTo(3f,19f);lineTo(9f,11f);lineTo(14f,17f);lineTo(18f,13f);lineTo(21f,19f);moveTo(17f,7f);arcTo(2f,2f,0f,true,true,13f,7f);arcTo(2f,2f,0f,true,true,17f,7f)}
+    val crop=outline("Crop"){moveTo(6f,2f);lineTo(6f,18f);lineTo(22f,18f);moveTo(2f,6f);lineTo(18f,6f);lineTo(18f,22f)}
+    val folder=outline("Folder"){moveTo(2f,5f);lineTo(9f,5f);lineTo(12f,8f);lineTo(22f,8f);lineTo(22f,21f);lineTo(2f,21f);close()}
+    val adjust=outline("Adjustments"){moveTo(3f,5f);lineTo(21f,5f);moveTo(3f,12f);lineTo(21f,12f);moveTo(3f,19f);lineTo(21f,19f);moveTo(8f,2f);lineTo(8f,8f);moveTo(15f,9f);lineTo(15f,15f);moveTo(8f,16f);lineTo(8f,22f)}
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value in listOf("save","apply","apply and search","done")->Icons.Outlined.CheckCircle
+        value in listOf("cancel","close")->Icons.Outlined.Close
+        value.startsWith("reset") || value=="start over"->Icons.Outlined.Refresh
+        value.contains("crop")->crop
+        value in listOf("choose local picture","use ao3 picture","images","import image")->picture
+        value in listOf("image adjustments","accessibility","filters","app skin")->adjust
+        value=="search"->Icons.Outlined.Search
+        value in listOf("library","import library backup","import skin")->folder
+        value.startsWith("export") || value=="share"->Icons.Outlined.Share
+        value=="import font"->textOnly
+        value=="remove font" || value=="remove local bookmark"->Icons.Outlined.Delete
+        value in listOf("bookmark work","edit local bookmark","local bookmark")->bookmark
+        value in listOf("add comment","reply","post")->comments
+
         value=="unsubscribe" || value.startsWith("unsubscribe ")->unsubscribe
         value=="subscribe" || value.startsWith("subscribe ") || value in listOf("subscriptions","my subscriptions")->subscribe
         value=="report abuse"->Icons.Outlined.Warning

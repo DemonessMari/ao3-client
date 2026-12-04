@@ -32,11 +32,11 @@ import kotlinx.coroutines.Dispatchers
         if(page!=null) {
             item{Text(page.title,style=MaterialTheme.typography.headlineSmall)}
             item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(page.source.substringBefore('?').matches(Regex("/works/[0-9]+")))SkinOutlinedButton(onClick={vm.openArchiveEntry(page.source.substringBefore('?'))}){Text("Open in reader")}
-                SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+page.source)}){Text("Open page on AO3")}
-                if(page.previewHtml.isNotEmpty())SkinOutlinedButton(onClick={previewOpen=true}){Text("View formatted preview")}
+                if(page.source.substringBefore('?').matches(Regex("/works/[0-9]+")))SkinOutlinedButton(onClick={vm.openArchiveEntry(page.source.substringBefore('?'))}){ActionLabel("Open in reader")}
+                SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+page.source)}){ActionLabel("Open page on AO3")}
+                if(page.previewHtml.isNotEmpty())SkinOutlinedButton(onClick={previewOpen=true}){ActionLabel("View formatted preview")}
             }}
-            page.download?.let{file->item{SkinButton(enabled=!vm.loading,onClick={pendingExport=file.id;saveExport.launch(file.filename)}){Text("Save export")}}}
+            page.download?.let{file->item{SkinButton(enabled=!vm.loading,onClick={pendingExport=file.id;saveExport.launch(file.filename)}){ActionLabel("Save export")}}}
             items(page.notices){Text(it)}
             if(vm.toolUncertain)item{Text("The previous request may have completed. Check AO3 before submitting again.");MenuRow("I checked AO3; allow another submission",onClick={vm.allowToolRetry()},enabled=!vm.loading)}
             items(page.forms,key={it.key}){form->
@@ -69,11 +69,11 @@ import kotlinx.coroutines.Dispatchers
             if(page.text.isNotBlank())item{HorizontalDivider()}
             if(page.text.isNotBlank())items(page.text.chunked(8000)){androidx.compose.foundation.text.selection.SelectionContainer{Text(it)}}
         }
-        item{SkinOutlinedButton(onClick={vm.showTools(page?.source ?: vm.toolPath,true)},enabled=!vm.toolSending && !vm.loading){Text("Reload from AO3")}}
+        item{SkinOutlinedButton(onClick={vm.showTools(page?.source ?: vm.toolPath,true)},enabled=!vm.toolSending && !vm.loading){ActionLabel("Reload from AO3")}}
     }
     if(previewOpen && page!=null)FormattedReader(vm,{previewOpen=false},Chapter(page.title,"",html=page.previewHtml,workCss=page.previewCss))
-    confirmation?.let{(form,button)->AlertDialog(onDismissRequest={confirmation=null},title={Text(button.label.ifBlank{"Submit to AO3?"})},text={Text("Submit these changes to AO3?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.submitTool(form,button)}){Text("Confirm")}},dismissButton={SkinTextButton(onClick={confirmation=null}){Text("Cancel")}})}
-    vm.pendingTools?.let{(path,reload)->AlertDialog(onDismissRequest={vm.pendingTools=null},title={Text("Discard changes?")},text={Text("Discard this unsaved form and open the selected page?")},confirmButton={SkinTextButton(onClick={vm.pendingTools=null;vm.showTools(path,reload,true)}){Text("Discard")}},dismissButton={SkinTextButton(onClick={vm.pendingTools=null}){Text("Cancel")}})}
+    confirmation?.let{(form,button)->AlertDialog(onDismissRequest={confirmation=null},title={Text(button.label.ifBlank{"Submit to AO3?"})},text={Text("Submit these changes to AO3?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.submitTool(form,button)}){ActionLabel("Confirm")}},dismissButton={SkinTextButton(onClick={confirmation=null}){ActionLabel("Cancel")}})}
+    vm.pendingTools?.let{(path,reload)->AlertDialog(onDismissRequest={vm.pendingTools=null},title={Text("Discard changes?")},text={Text("Discard this unsaved form and open the selected page?")},confirmButton={SkinTextButton(onClick={vm.pendingTools=null;vm.showTools(path,reload,true)}){ActionLabel("Discard")}},dismissButton={SkinTextButton(onClick={vm.pendingTools=null}){ActionLabel("Cancel")}})}
 }
 
 @Composable private fun ToolFileControl(vm:ClientState,form:ToolForm,field:AccountField) {
@@ -85,5 +85,5 @@ import kotlinx.coroutines.Dispatchers
             vm.addToolUpload(form.key,upload)
         }catch(e:Exception){vm.error=e.message ?: "Could not open this image."}
     }}
-    Column {Text(field.label);SkinOutlinedButton(onClick={launcher.launch("image/*")},enabled=!vm.toolSending){Text(selected?.filename ?: "Choose image")};if(selected!=null)SkinTextButton(onClick={vm.removeToolUpload(form.key,field.name)},enabled=!vm.toolSending){Text("Remove selected image")}}
+    Column {Text(field.label);SkinOutlinedButton(onClick={launcher.launch("image/*")},enabled=!vm.toolSending){Text(selected?.filename ?: "Choose image")};if(selected!=null)SkinTextButton(onClick={vm.removeToolUpload(form.key,field.name)},enabled=!vm.toolSending){ActionLabel("Remove selected image")}}
 }

@@ -15,7 +15,7 @@ public:
             const QString prefix="readingProgress/"+work.id+"/positions/";
             for(const auto &key:settings.allKeys()) if(key.startsWith(prefix)) positions.append(QJsonObject{{"chapter",key.mid(prefix.size()).toInt()},{"fraction",settings.value(key).toDouble()}});
             const auto savedAt=QDateTime::fromString(entry.value("savedAt").toString(),Qt::ISODateWithMs);
-            works.append(QJsonObject{{"work",ReadingLibrary::metadata(work)},{"savedAt",savedAt.isValid()?double(savedAt.toMSecsSinceEpoch()):0},{"favorite",entry.value("favorite").toBool()},{"chapters",chapters},{"bookmarks",marks},{"progress",QJsonObject{{"chapter",settings.value("readingProgress/"+work.id+"/chapter",0).toInt()},{"positions",positions}}}});
+            works.append(QJsonObject{{"work",ReadingLibrary::metadata(work)},{"savedAt",savedAt.isValid()?double(savedAt.toMSecsSinceEpoch()):0},{"favorite",entry.value("favorite").toBool()},{"localBookmark",entry.value("localBookmark").toBool()},{"localNotes",entry.value("localNotes").toString()},{"localTags",entry.value("localTags").toString()},{"chapters",chapters},{"bookmarks",marks},{"progress",QJsonObject{{"chapter",settings.value("readingProgress/"+work.id+"/chapter",0).toInt()},{"positions",positions}}}});
         }
         return {{"format","ao3-client-library"},{"version",1},{"works",works}};
     }
@@ -27,6 +27,7 @@ public:
             const auto entry=value.toObject(); const auto id=entry.value("work").toObject().value("id").toString();
             if(!QRegularExpression("^\\d+$").match(id).hasMatch() || ids.contains(id)) return fail("Invalid or duplicate work ID");
             ids.insert(id);
+            if(entry.value("localNotes").toString().size()>10000 || entry.value("localTags").toString().size()>2000)return fail("Local bookmark text exceeds its limit");
             if(!entry.value("chapters").isArray() || !entry.value("bookmarks").isArray()) return fail("Missing chapters or bookmarks");
             for(const auto &c:entry.value("chapters").toArray()) {
                 const auto chapter=c.toObject();
@@ -48,6 +49,7 @@ public:
             const bool newCopy=!chapters.isEmpty() && library.load(work.id).isEmpty();bool restored=true;
             if(newCopy){restored=library.saveOffline(work,chapters);const auto date=entry.value("savedAt").toDouble();const auto stamp=date>0 && date<=253402300799999.0?qint64(date):qint64(0);bool images=false;for(const auto &chapter:chapters)images |= chapter.html.contains("data:image/");if(restored)restored=library.remember(work,stamp>0?QDateTime::fromMSecsSinceEpoch(stamp,Qt::UTC).toString(Qt::ISODateWithMs):QStringLiteral(""),images);}
             if(!library.remember(work) || !restored || (entry.value("favorite").toBool() && !library.favorite(work.id,true))) { if(error) *error="Could not save imported library. Check available storage."; return false; }
+            if(entry.value("localBookmark").toBool() && !library.localBookmark(work,true,entry.value("localNotes").toString(),entry.value("localTags").toString())){if(error)*error="Could not restore local bookmark";return false;}
             auto marks=settings.value("bookmarks/"+work.id).toList();
             for(const auto &m:entry.value("bookmarks").toArray()) { const auto mark=m.toObject(); bool exists=false; for(const auto &v:marks) { const auto old=v.toMap(); if(old.value("title").toString()==mark.value("title").toString() && old.value("chapter").toInt()==mark.value("chapter").toInt() && qAbs(old.value("position").toDouble()-mark.value("fraction").toDouble())<.00001) exists=true; } if(!exists) marks.append(QVariantMap{{"id",mark.value("id").toString()},{"title",mark.value("title").toString()},{"chapter",mark.value("chapter").toInt()},{"position",mark.value("fraction").toDouble()}}); }
             settings.setValue("bookmarks/"+work.id,marks);

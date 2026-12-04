@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.AtomicMoveNotSupportedException
 import java.util.UUID
 
-data class LibraryEntry(val fic: Fic, val openedAt: Long, val offline: Boolean, val favorite: Boolean, val savedAt:Long=0, val savedBytes:Long=0, val includesImages:Boolean=false)
+data class LibraryEntry(val fic: Fic, val openedAt: Long, val offline: Boolean, val favorite: Boolean, val savedAt:Long=0, val savedBytes:Long=0, val includesImages:Boolean=false,val bookmarked:Boolean=false,val localNotes:String="",val localTags:String="")
 data class ReadingBookmark(val id: String, val title: String, val chapter: Int, val index: Int, val offset: Int, val bookOffset: Int = -1, val fraction: Double = -1.0)
 
 class ReadingLibrary(private val root: File) {
@@ -44,14 +44,14 @@ class ReadingLibrary(private val root: File) {
     }
     @Synchronized fun entries(): List<LibraryEntry> {
         val data = array("index.json")
-        return (0 until data.length()).map { i -> val entry = data.getJSONObject(i); val book = fic(entry.getJSONObject("fic")); LibraryEntry(book, entry.optLong("openedAt"), File(root, "${id(book.id)}.json").exists(), entry.optBoolean("favorite"),entry.optLong("savedAt"),File(root,"${book.id}.json").length(),entry.optBoolean("includesImages")) }.sortedByDescending { it.openedAt }
+        return (0 until data.length()).map { i -> val entry = data.getJSONObject(i); val book = fic(entry.getJSONObject("fic")); LibraryEntry(book, entry.optLong("openedAt"), File(root, "${id(book.id)}.json").exists(), entry.optBoolean("favorite"),entry.optLong("savedAt"),File(root,"${book.id}.json").length(),entry.optBoolean("includesImages"),entry.optBoolean("localBookmark"),entry.optString("localNotes"),entry.optString("localTags")) }.sortedByDescending { it.openedAt }
     }
     private fun writeEntries(entries: List<LibraryEntry>) {
-        val array = JSONArray(); entries.forEach { array.put(JSONObject().put("fic", ficJson(it.fic)).put("openedAt", it.openedAt).put("favorite", it.favorite).put("savedAt",it.savedAt).put("includesImages",it.includesImages)) }; write("index.json", array.toString())
+        val array = JSONArray(); entries.forEach { array.put(JSONObject().put("fic", ficJson(it.fic)).put("openedAt", it.openedAt).put("favorite", it.favorite).put("savedAt",it.savedAt).put("includesImages",it.includesImages).put("localBookmark",it.bookmarked).put("localNotes",it.localNotes).put("localTags",it.localTags)) }; write("index.json", array.toString())
     }
     @Synchronized fun remember(fic: Fic,savedAt:Long?=null,includesImages:Boolean?=null) {
         id(fic.id); val previous = entries(); val old=previous.find { it.fic.id == fic.id };val favorite=old?.favorite ?: false
-        writeEntries(listOf(LibraryEntry(fic, System.currentTimeMillis(), File(root, "${fic.id}.json").exists(), favorite,savedAt ?: old?.savedAt ?: 0,includesImages=includesImages ?: old?.includesImages ?: false)) + previous.filterNot { it.fic.id == fic.id })
+        writeEntries(listOf(LibraryEntry(fic, System.currentTimeMillis(), File(root, "${fic.id}.json").exists(), favorite,savedAt ?: old?.savedAt ?: 0,includesImages=includesImages ?: old?.includesImages ?: false,bookmarked=old?.bookmarked ?: false,localNotes=old?.localNotes.orEmpty(),localTags=old?.localTags.orEmpty())) + previous.filterNot { it.fic.id == fic.id })
     }
     @Synchronized fun saveOffline(fic: Fic, chapters: List<Chapter>) {
         id(fic.id); require(chapters.isNotEmpty())
@@ -67,6 +67,11 @@ class ReadingLibrary(private val root: File) {
     }
     @Synchronized fun removeOffline(ficId: String) { val file = File(root, "${id(ficId)}.json"); check(!file.exists() || file.delete()) { "Could not remove saved fic" } }
     @Synchronized fun favorite(ficId: String, favorite: Boolean) { id(ficId); writeEntries(entries().map { if(it.fic.id == ficId) it.copy(favorite = favorite) else it }) }
+    @Synchronized fun localBookmark(fic:Fic,enabled:Boolean,notes:String="",tags:String="") {
+        require(notes.length<=10000 && tags.length<=2000){"Bookmark notes or tags are too long"}
+        if(entries().none{it.fic.id==fic.id})remember(fic)
+        writeEntries(entries().map{if(it.fic.id==fic.id)it.copy(bookmarked=enabled,localNotes=if(enabled)notes else "",localTags=if(enabled)tags else "") else it})
+    }
     @Synchronized fun bookmarks(ficId: String): List<ReadingBookmark> {
         val data = array("${id(ficId)}-bookmarks.json")
         return (0 until data.length()).map { val item = data.getJSONObject(it); ReadingBookmark(item.getString("id"), item.getString("title"), item.getInt("chapter"), item.getInt("index"), item.getInt("offset"), item.optInt("bookOffset", -1),item.optDouble("fraction",-1.0)) }

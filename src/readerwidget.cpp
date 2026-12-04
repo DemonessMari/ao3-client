@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "actionicon.h"
 #include "readerspeech.h"
 #ifdef AO3_WEBENGINE
@@ -113,6 +114,7 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
             button->setAccessibleName(action.first);button->setToolTip(action.first);tools->addWidget(button);
             connect(button, &QPushButton::clicked, this, action.second);
         }
+        auto *local=new QPushButton("Bookmark work",this);tools->addWidget(local);connect(local,&QPushButton::clicked,this,[this]{if(!m_work.id.isEmpty())emit localBookmarkRequested(m_work);});
         tools->addStretch(); layout->addLayout(tools);
     }
 
@@ -278,8 +280,8 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
     else layout->insertLayout(1,modes);
     connect(hide,&QPushButton::clicked,this,[this] { m_status->setText("F10, Escape, or double-click text to restore controls."); setTextOnly(true); });
     connect(book,&QCheckBox::toggled,this,&ReaderWidget::setBookMode);
-    connect(flip,&QCheckBox::toggled,this,[this](bool value) { QSettings().setValue("reader/pageAnimation",value); m_book->animated=value; });
-    m_book->animated=flip->isChecked();
+    connect(flip,&QCheckBox::toggled,this,[this](bool value) { QSettings().setValue("reader/pageAnimation",value); m_book->animated=value && !QSettings().value("accessibility/reduceMotion",false).toBool(); });
+    m_book->animated=flip->isChecked() && !QSettings().value("accessibility/reduceMotion",false).toBool();
     connect(previousPage,&QPushButton::clicked,this,[this] { if(m_bookMode) m_book->turn(-1); });
     connect(nextPage,&QPushButton::clicked,this,[this] { if(m_bookMode) m_book->turn(1); });
     auto *pageNumber=new QLabel(this); pageNumber->setObjectName("bookPageNumber"); modes->addWidget(pageNumber);
@@ -540,6 +542,7 @@ void ReaderWidget::showSettings()
         for(const auto &path:{":/docs/PRIVACY.md",":/docs/THIRD-PARTY-NOTICES.md",":/docs/LICENSE"}) { QFile file(path); if(file.open(QIODevice::ReadOnly)) content+=QString::fromUtf8(file.readAll())+"\n\n"; }
         text.setPlainText(content); body.addWidget(&text); QDialogButtonBox close(QDialogButtonBox::Close,&info); body.addWidget(&close); connect(&close,&QDialogButtonBox::rejected,&info,&QDialog::reject); info.exec();
     });
+    layout->addWidget(accessibilityControls(&dialog,[this]{applyAppSkin();applyAppearance();m_book->animated=QSettings().value("reader/pageAnimation",true).toBool() && !QSettings().value("accessibility/reduceMotion",false).toBool();emit preferencesChanged();}));
     layout->addStretch();
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog); outer->addWidget(buttons);
     buttons->setStyleSheet(secondaryButtonStyle());
@@ -589,7 +592,7 @@ void ReaderWidget::refreshSkin() {if(m_index>=0)renderText(m_browser->toPlainTex
 void ReaderWidget::applyAppearance()
 {
     const int theme = QSettings().value("reader/theme", 0).toInt();
-    AppSkin skin;const bool custom=readerAppSkin(skin) && QSettings().value("reader/useAppSkin",true).toBool();
+    AppSkin skin;const bool custom=readerAppSkin(skin) && (QSettings().value("reader/useAppSkin",true).toBool() || QSettings().value("accessibility/highContrast",false).toBool());
     const QString background = custom ? skin.background : theme == 2 ? "#191b1e" : theme == 1 ? "#f1e3c7" : "#faf8f3";
     const QString foreground = custom ? skin.text : theme == 2 ? "#e7e1d8" : "#292723";
     m_browser->setStyleSheet(QStringLiteral("QTextBrowser { background: %1; color: %2; border: none; padding: %3px %4px; }").arg(background, foreground).arg(mobileUi() ? 8 : 24).arg(qBound(0,QSettings().value("reader/margin",24).toInt(),64)));
@@ -628,7 +631,7 @@ void ReaderWidget::showBookmarks()
     fill(); auto *row = new QHBoxLayout; auto *open = new QPushButton("Go to bookmark", &dialog); auto *remove = new QPushButton("Delete bookmark", &dialog); row->addWidget(open); row->addWidget(remove); layout->addLayout(row);
     auto jump = [&] { const int index = list->currentRow(); if (index < 0) return; const auto item = entries[index].toMap(); const int chapter = item.value("chapter").toInt(); if (chapter < 0 || chapter >= m_chapters.size()) return; showChapter(chapter); renderText(m_chapters[chapter].text, item.value("position").toDouble()); dialog.accept(); };
     connect(open, &QPushButton::clicked, &dialog, jump); connect(list, &QListWidget::itemDoubleClicked, &dialog, [&](QListWidgetItem *) { jump(); });
-    connect(remove, &QPushButton::clicked, &dialog, [&] { if (list->currentRow() < 0) return; entries.removeAt(list->currentRow()); QSettings().setValue("bookmarks/" + m_work.id, entries); fill(); });
+    connect(remove, &QPushButton::clicked, &dialog, [&] { if (list->currentRow() < 0) return; if(QMessageBox::question(&dialog,"Delete reading bookmark?","Delete this saved position?")!=QMessageBox::Yes)return; entries.removeAt(list->currentRow()); QSettings().setValue("bookmarks/" + m_work.id, entries); fill(); });
     dialog.exec();
 }
 

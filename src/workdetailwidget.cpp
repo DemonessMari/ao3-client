@@ -127,6 +127,7 @@ WorkDetailWidget::WorkDetailWidget(QWidget *parent)
     connect(readingAction,&QPushButton::clicked,this,[this] {if(!m_currentWork.id.isEmpty())emit readingActionRequested(m_currentWork.id);});
     m_kudosButton=new QPushButton("Give kudos",m_buttonBar);m_kudosButton->setObjectName("giveKudos");btnLayout->addWidget(m_kudosButton);
     connect(m_kudosButton,&QPushButton::clicked,this,[this] { if(!m_currentWork.id.isEmpty())emit kudosRequested(m_currentWork.id); });
+    auto *local=new QPushButton("Bookmark work",m_buttonBar);btnLayout->addWidget(local);connect(local,&QPushButton::clicked,this,[this]{if(!m_currentWork.id.isEmpty())emit localBookmarkRequested(m_currentWork);});
     auto *profile = new QPushButton("Author profile", m_buttonBar); profile->setObjectName("authorProfileButton"); profile->setVisible(!mobileUi()); btnLayout->addWidget(profile);
     connect(profile, &QPushButton::clicked, this, [this] { if(!m_currentWork.authorUrl.isEmpty()) emit profileRequested(m_currentWork.authorUrl); });
     auto *series=new QPushButton("Series",m_buttonBar);series->setObjectName("workSeries");btnLayout->addWidget(series);

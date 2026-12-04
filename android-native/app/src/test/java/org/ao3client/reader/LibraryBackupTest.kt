@@ -38,8 +38,10 @@ class LibraryBackupTest {
     }
     @Test fun compactBackupKeepsMetadataBookmarksAndProgressWithoutDownloads() {
         val library=ReadingLibrary(directory.newFolder()); val prefs=MemoryPreferences(); LibraryBackup.merge(fixture(),library,prefs)
+        library.localBookmark(library.entries().single().fic,true,"Private notes","comfort, long")
         val compact=LibraryBackup.snapshot(library,prefs,includeDownloads=false); assertEquals(0,compact.getJSONArray("works").getJSONObject(0).getJSONArray("chapters").length())
         val restored=ReadingLibrary(directory.newFolder()); LibraryBackup.merge(compact,restored,MemoryPreferences())
+        assertTrue(restored.entries().single().bookmarked); assertEquals("Private notes",restored.entries().single().localNotes); assertEquals("comfort, long",restored.entries().single().localTags)
         assertNull(restored.load("987654321")); assertTrue(restored.entries().single().favorite); assertEquals(1,restored.bookmarks("987654321").size)
     }
     @Test fun badBackupDoesNotModifyExistingLibrary() {

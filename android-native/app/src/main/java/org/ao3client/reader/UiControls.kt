@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable internal fun LabeledCheckbox(label:String,checked:Boolean,onChange:(Boolean)->Unit,modifier:Modifier=Modifier,enabled:Boolean=true) {
-    Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(checked,enabled=enabled,role=Role.Checkbox,onValueChange=onChange),verticalAlignment=Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(checked,enabled=enabled,role=Role.Checkbox,onValueChange=onChange),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Checkbox(checked,onCheckedChange=null,enabled=enabled)
         Text(label,Modifier.weight(1f),color=LocalContentColor.current.copy(alpha=LocalContentColor.current.alpha*if(enabled)1f else .38f))
     }

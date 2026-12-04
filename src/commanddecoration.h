@@ -1,0 +1,43 @@
+#pragma once
+#include "actionicon.h"
+#include <QPushButton>
+#include <QMenu>
+#include <QCursor>
+#include <QTimer>
+#include <QPointer>
+inline QString commandIcon(const QString &label){
+ const auto t=label.toLower().trimmed();
+ if(t.startsWith("unsubscribe"))return "unsubscribe";if(t.contains("subscri"))return "subscribe";
+ if(t.contains("report abuse"))return "warning";if(t.contains("bookmark"))return t.contains("ao3")?"bookmark-online":"bookmark";
+ if(t.contains("delete") || t.startsWith("remove") || t.startsWith("discard"))return "delete";
+ if(t.contains("offline") || t.contains("download") || t.startsWith("export"))return "download";
+ if(t.contains("comment"))return "comments";if(t.contains("fullscreen"))return "fullscreen";if(t.contains("aloud"))return "speech";
+ if(t.contains("refresh") || t.startsWith("reset") || t.startsWith("reload") || t.startsWith("update"))return "refresh";
+ if(t.contains("picture") || t.contains("image"))return "picture";if(t.contains("crop"))return "crop";
+ if(t.contains("search") || t.contains("browse"))return "search";if(t.contains("filter"))return "filter";
+ if(t.contains("profile") || t.contains("account") || t.contains("pseud") || t.contains("sign in"))return "person";
+ if(t.contains("inbox") || t.contains("support") || t.contains("email"))return "mail";
+ if(t.contains("settings") || t.contains("appearance") || t.contains("preferences") || t.contains("accessibility") || t.contains("adjustment"))return "settings";
+ if(t=="save" || t.startsWith("apply") || t.startsWith("check") || t.startsWith("mark as read"))return "check";
+ if(t=="cancel" || t=="close" || t.contains("sign out"))return "close";
+ if(t.contains("history") || t.contains("later"))return "clock";
+ if(t.contains("collection") || t.contains("challenge") || t.contains("library"))return "folder";
+ if(t.contains("help") || t.contains("polic") || t.contains("privacy") || t.contains("license") || t.contains("about") || t.contains("known issues"))return "info";
+ if(t.contains("work") || t.contains("writing") || t.contains("draft") || t.contains("series") || t.contains("notes") || t.contains("news"))return "document";
+ return {};
+}
+class CommandDecoration final:public QObject {
+public:using QObject::QObject;
+ bool eventFilter(QObject *object,QEvent *event)override{
+  if(auto *menu=qobject_cast<QMenu *>(object)){
+   if(event->type()==QEvent::Show)for(auto *a:menu->actions()){if(a->isSeparator())continue;const auto kind=commandIcon(a->text());if(a->icon().isNull() && !kind.isEmpty())setActionIcon(a,kind,menu);}
+   if(event->type()==QEvent::Hide){menu->setActiveAction(nullptr);QTimer::singleShot(0,qApp,[]{if(auto *popup=qobject_cast<QMenu *>(QApplication::activePopupWidget());popup && popup->isVisible())return;for(auto *w:QApplication::allWidgets())if(auto *b=qobject_cast<QPushButton *>(w);b && b->menu()){b->setDown(false);if(!b->rect().contains(b->mapFromGlobal(QCursor::pos()))){b->setAttribute(Qt::WA_UnderMouse,false);QEvent leave(QEvent::Leave);QApplication::sendEvent(b,&leave);}b->update();}});}
+  }
+  if(event->type()==QEvent::PaletteChange)if(auto *b=qobject_cast<QPushButton *>(object);b && b->property("autoCommandIcon").toBool())b->setIcon(actionIcon(commandIcon(b->text()),b->palette()));
+  if((event->type()==QEvent::Show || event->type()==QEvent::Paint))if(auto *b=qobject_cast<QPushButton *>(object);b && !b->isFlat() && !b->property("accountAvatar").toBool() && (b->icon().isNull() || b->property("autoCommandIcon").toBool()) && b->property("commandIconLabel").toString()!=b->text()){
+    const auto kind=commandIcon(b->text());b->setProperty("commandIconLabel",b->text());if(!kind.isEmpty()){b->setProperty("autoCommandIcon",true);b->setIcon(actionIcon(kind,b->palette()));}
+  }
+  return false;
+ }
+};
+inline void installCommandDecoration(){static bool installed=false;if(!installed){qApp->installEventFilter(new CommandDecoration(qApp));installed=true;}}

@@ -1,12 +1,12 @@
 # Feature coverage
 
-3.2.0-rc.33 prerelease. The 3.1.0 release excludes the newest native account actions and embedded website view.
+3.2.0-rc.34 prerelease. The 3.1.0 release excludes the newest native account actions and embedded website view.
 
 | Area | Native controls | Embedded AO3 website |
 | --- | --- | --- |
-| Search and discovery | Work search, filters including single-chapter inclusion/exclusion, tag suggestions, profiles with AO3 pictures, public work/bookmark listings; dedicated people, tag and bookmark search with search-specific filters, pagination and bookmark notes; media/fandom directories and tag feeds | — |
-| Reading | Chapters, notes, inline styles/links, offline read-aloud with language/rate/pause/stop, configurable book-mode tap zones, auto-scroll with speed/pause, remappable Android volume-button navigation and keep-screen-on, translation, text-only/fullscreen, scrolling/paged reading; isolated original-formatting view with tables, poetry, images, footnotes and work-skin CSS; optional external images, styles, audio/video and isolated embedded players | Provider sign-in and unsupported player interactions |
-| Offline library | Downloads with chapter HTML/work-skin CSS and optional images, progress, favorites, local bookmarks, backups, text export | Website view requires a connection |
+| Search and discovery | Work search, filters including single-chapter inclusion/exclusion, tag suggestions, profiles with AO3 or cropped local pictures, public work/bookmark listings; dedicated people, tag and bookmark search with search-specific filters, pagination and bookmark notes; media/fandom directories and tag feeds | — |
+| Reading | Chapters, notes, inline styles/links, offline read-aloud with language/rate/pause/stop, high-contrast interface, reduced page-turn motion, image brightness/contrast and color separation controls; configurable book-mode tap zones, auto-scroll with speed/pause, remappable Android volume-button navigation and keep-screen-on, translation, text-only/fullscreen, scrolling/paged reading; isolated original-formatting view with tables, poetry, images, footnotes and work-skin CSS; optional external images, styles, audio/video and isolated embedded players | Provider sign-in and unsupported player interactions |
+| Offline library | Downloads with chapter HTML/work-skin CSS and optional images, progress, favorites, private work bookmarks with tags/notes, reading-position bookmarks, backups, text export | Website view requires a connection |
 | Account work actions | Kudos, Mark for Later/Read, work/author/series subscriptions; own AO3 bookmark and subscription lists; AO3 bookmark create/edit/delete with notes, tags, collections, pseuds, privacy and recommendations; edit/delete work, series and external bookmarks; create series and external bookmarks; server-provided bulk forms | — |
 | Comments | Reading, paging, posting, replies, editing, deletion, offered moderation/freezing controls, native news comments and paginated inbox with individual and bulk read/unread/delete | — |
 | Series and collections | Full series listings, memberships and previous/next visible work navigation from work details and the reader; native tools for related works, gifts, collections, challenge signups, claims, assignment updates and participant roles; account-verified CSV/TSV/XLS/XLSX exports | — |

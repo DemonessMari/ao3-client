@@ -20,7 +20,7 @@ object LibraryBackup {
             savedChapters.forEach { chapter -> val key="progress.$id.$chapter"; val index=prefs.getInt("$key.index",0); val book=prefs.getInt("$key.bookOffset",-1)
                 positions.put(JSONObject().put("chapter",chapter).put("index",index).put("offset",prefs.getInt("$key.offset",0)).put("bookOffset",book).put("fraction",if(prefs.contains("$key.fraction")) prefs.getFloat("$key.fraction",0f).toDouble() else fraction(chapter,index,book))) }
             val work=JSONObject().put("id",id).put("title",entry.fic.title).put("author",entry.fic.author).put("authorUrl",entry.fic.authorPath).put("fandom",entry.fic.fandom).put("summary",entry.fic.summary).put("language",entry.fic.language).put("rating",entry.fic.rating).put("warnings",entry.fic.warnings)
-            works.put(JSONObject().put("work",work).put("savedAt",entry.savedAt).put("favorite",entry.favorite).put("chapters",content).put("bookmarks",marks).put("progress",JSONObject().put("chapter",prefs.getInt("progress.$id.chapter",0)).put("positions",positions)))
+            works.put(JSONObject().put("work",work).put("savedAt",entry.savedAt).put("favorite",entry.favorite).put("localBookmark",entry.bookmarked).put("localNotes",entry.localNotes).put("localTags",entry.localTags).put("chapters",content).put("bookmarks",marks).put("progress",JSONObject().put("chapter",prefs.getInt("progress.$id.chapter",0)).put("positions",positions)))
         }
         return JSONObject().put("format","ao3-client-library").put("version",1).put("works",works)
     }
@@ -29,6 +29,7 @@ object LibraryBackup {
         val works=root.getJSONArray("works"); require(works.length()<=10000) { "Backup contains too many works" }; val ids=mutableSetOf<String>()
         for(i in 0 until works.length()) {
             val entry=works.getJSONObject(i); val id=entry.getJSONObject("work").getString("id")
+            require(entry.optString("localNotes").length<=10000 && entry.optString("localTags").length<=2000) { "Local bookmark text exceeds its limit" }
             require(id.matches(Regex("\\d+")) && ids.add(id)) { "Invalid or duplicate fic ID" }
             val chapters=entry.getJSONArray("chapters"); for(c in 0 until chapters.length()) {
                 val chapter=chapters.getJSONObject(c)
@@ -50,6 +51,7 @@ object LibraryBackup {
             val content=entry.getJSONArray("chapters"); val chapters=(0 until content.length()).map { val chapter=content.getJSONObject(it); Chapter.fromJson(chapter) }
             if(chapters.isNotEmpty() && library.load(id)==null){library.saveOffline(fic,chapters);library.remember(fic,savedAt=entry.optLong("savedAt",0).takeIf{it in 0..253402300799999L} ?: 0L)}
             if(entry.optBoolean("favorite")) library.favorite(id,true)
+            if(entry.optBoolean("localBookmark")) library.localBookmark(fic,true,entry.optString("localNotes"),entry.optString("localTags"))
             val marks=entry.getJSONArray("bookmarks"); val existing=library.bookmarks(id)
             for(m in 0 until marks.length()) {
                 val mark=marks.getJSONObject(m); val chapter=mark.getInt("chapter"); val fraction=mark.getDouble("fraction")

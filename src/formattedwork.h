@@ -1,3 +1,4 @@
+#include "imageaccessibility.h"
 #pragma once
 #include "commentpage.h"
 #include "textstyle.h"
@@ -66,6 +67,7 @@ inline QString formattedDocument(const QString &html,QString css,const QString &
     css=readingCssUrls(css);
     css.replace("</","<\\/");
     auto document=QString("<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html{background:%1;color:%2}body{margin:%3px;font:%4px serif;line-height:%5;overflow-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}th,td{padding:.3em}pre{white-space:pre-wrap}a{color:inherit;text-decoration:underline}.landmark,.hidden{display:none}</style><style>%6</style><style>%8</style></head><body><div id=\"workskin\"><div id=\"chapters\"><div class=\"userstuff\">%7</div></div></div></body></html>").arg(background,text).arg(margin).arg(size).arg(spacing).arg(workSkin?css:QString(),body,fontCss);
+    document.replace("</head>","<style>"+imageAccessibilityCss()+"</style></head>");document.replace("<body>","<body>"+imageAccessibilityDefinitions());
     if(external){const int start=document.indexOf("default-src 'none'"),end=document.indexOf('"',start);auto policy=document.mid(start,end-start);policy.replace("img-src data:;","img-src data: https:;");policy.replace("style-src 'unsafe-inline';","style-src 'unsafe-inline' https:;");policy.replace("font-src data:;","font-src data: https:;");policy.replace("media-src data:;","media-src data: https:;");document.replace(start,end-start,policy);}
     return document;
 }

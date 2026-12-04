@@ -7,6 +7,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +35,7 @@ import androidx.core.net.toUri
     val colors=MaterialTheme.colorScheme
     fun hex(value:androidx.compose.ui.graphics.Color)="#%06x".format(value.toArgb() and 0xffffff)
     val font by produceState<ByteArray?>(null,vm.preferences.fontFamily,vm.importedFonts) {value=withContext(Dispatchers.IO){vm.importedFonts.firstOrNull{it.id==vm.preferences.fontFamily}?.file?.takeIf{it.length()<=ReaderFontStore.MAX_BYTES}?.readBytes()}}
-    val document=remember(chapter,workSkin,external,vm.preferences,colors.background,colors.onBackground,font) {formattedDocument(chapter,hex(colors.background),hex(colors.onBackground),vm.preferences.fontSize,vm.preferences.lineSpacing.toDouble(),vm.preferences.margin,workSkin,font,vm.preferences.fontFamily,external)}
+    val document=remember(chapter,workSkin,external,vm.preferences,vm.accessibility,colors.background,colors.onBackground,font) {formattedDocument(chapter,hex(colors.background),hex(colors.onBackground),vm.preferences.fontSize,vm.preferences.lineSpacing.toDouble(),vm.preferences.margin,workSkin,font,vm.preferences.fontFamily,external,vm.accessibility)}
     val progressKey="formatted.${workId}.${vm.chapter}"
     var restored by remember(vm.chapter){mutableStateOf(false)}
     var loadGeneration by remember(vm.chapter){mutableIntStateOf(0)}
@@ -45,17 +47,20 @@ import androidx.core.net.toUri
         }
     }}.getOrNull()}
     DisposableEffect(view) {onDispose {resources.close();view?.stopLoading();view?.destroy()}}
+    var adjustments by remember{mutableStateOf(false)}
+    if(adjustments)AlertDialog(onDismissRequest={adjustments=false},title={Text("Image adjustments")},text={Column(Modifier.fillMaxWidth().heightIn(max=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.6f).dp).verticalScroll(rememberScrollState())){ImageAdjustmentControls(vm)}},confirmButton={SkinTextButton(onClick={adjustments=false}){Text("Done")}})
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                SkinTextButton(onClick=onClose){Text("Back to reader")}
+                SkinTextButton(onClick=onClose){ActionLabel("Back to reader")}
                 SkinTextButton(onClick={workSkin=!workSkin;vm.storage.edit().putBoolean("formattedWorkSkin",workSkin).apply()}){Text(if(workSkin)"Work skin on" else "Work skin off")}
             }
             SkinTextButton(onClick={if(external){external=false;resources.cancelRequests()}else externalConsent=true}){Text(if(external)"External content on" else "External content off")}
+            SkinTextButton(onClick={adjustments=true}){ActionLabel("Image adjustments")}
             Row(Modifier.fillMaxWidth()) {
                 Text(chapter.title,Modifier.weight(1f).padding(horizontal=16.dp,vertical=12.dp),style=MaterialTheme.typography.titleMedium)
-                SkinTextButton(onClick={vm.fontSize(vm.preferences.fontSize-1)}){Text("A−")}
-                SkinTextButton(onClick={vm.fontSize(vm.preferences.fontSize+1)}){Text("A+")}
+                SkinTextButton(onClick={vm.fontSize(vm.preferences.fontSize-1)}){ActionLabel("A−")}
+                SkinTextButton(onClick={vm.fontSize(vm.preferences.fontSize+1)}){ActionLabel("A+")}
             }
             if(view==null)Text("Android System WebView is unavailable.",Modifier.padding(16.dp))
             else key(view) {AndroidView(modifier=Modifier.weight(1f).fillMaxWidth(),factory={
@@ -78,13 +83,13 @@ import androidx.core.net.toUri
                 }
             },update={it.settings.blockNetworkLoads=!external;if(it.tag!=document){restored=false;loadGeneration++;it.tag=document;it.loadDataWithBaseURL("https://archiveofourown.org/works/${workId}",document,"text/html","UTF-8",null)}})}
             if(preview==null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                SkinTextButton(onClick={vm.changeChapter(vm.chapter-1)},enabled=vm.chapter>0){Text("Previous chapter")}
+                SkinTextButton(onClick={vm.changeChapter(vm.chapter-1)},enabled=vm.chapter>0){ActionLabel("Previous chapter")}
                 Text("${vm.chapter+1} / ${vm.chapters.size}",Modifier.padding(vertical=12.dp))
-                SkinTextButton(onClick={vm.changeChapter(vm.chapter+1)},enabled=vm.chapter<vm.chapters.lastIndex){Text("Next chapter")}
+                SkinTextButton(onClick={vm.changeChapter(vm.chapter+1)},enabled=vm.chapter<vm.chapters.lastIndex){ActionLabel("Next chapter")}
             }
         }}
     }
-    if(externalConsent)AlertDialog(onDismissRequest={externalConsent=false},title={Text("Load external content?")},text={Text("Images, styles and media will contact their hosts.")},confirmButton={SkinTextButton(onClick={externalConsent=false;external=true}){Text("Load")}},dismissButton={SkinTextButton(onClick={externalConsent=false}){Text("Cancel")}})
+    if(externalConsent)AlertDialog(onDismissRequest={externalConsent=false},title={Text("Load external content?")},text={Text("Images, styles and media will contact their hosts.")},confirmButton={SkinTextButton(onClick={externalConsent=false;external=true}){ActionLabel("Load")}},dismissButton={SkinTextButton(onClick={externalConsent=false}){ActionLabel("Cancel")}})
 
     player?.let{url->EmbeddedPlayer(url){player=null}}
 

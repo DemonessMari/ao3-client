@@ -39,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
 @Composable internal fun readerColors(vm:ClientState):ColorScheme {
+    if(vm.accessibility.highContrast)return accessibleSkin(vm.appSkin,vm.preferences.theme!="light" && vm.preferences.theme!="sepia").colorScheme()
     if(vm.preferences.useAppSkinColors)vm.appSkin?.let{return it.colorScheme()}
     val theme=if(vm.preferences.theme=="system") {if(androidx.compose.foundation.isSystemInDarkTheme())"dark" else "light"} else vm.preferences.theme
     return AppSkin.preset(theme).colorScheme()
@@ -127,7 +128,7 @@ import androidx.lifecycle.LifecycleEventObserver
         bottomBar = { if(!hideChrome) Surface(tonalElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = { vm.changeChapter(vm.chapter - 1) }, enabled = vm.chapter > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous chapter") }
-                Box { SkinTextButton(onClick = { chaptersMenu = true }) { Text("Chapter ${vm.chapter + 1} of ${vm.chapters.size}") }
+                Box { SkinTextButton(onClick = { chaptersMenu = true }) { ActionLabel("Chapter ${vm.chapter + 1} of ${vm.chapters.size}") }
                     DropdownMenu(expanded = chaptersMenu, onDismissRequest = { chaptersMenu = false }, modifier = Modifier.heightIn(max = 320.dp).widthIn(max = 320.dp)) {
                         vm.chapters.forEachIndexed { i, chapter -> DropdownMenuItem(text = { Text("${i + 1}. ${chapter.title}", softWrap = true) }, onClick = { chaptersMenu = false; vm.changeChapter(i) }) }
                     }
@@ -138,9 +139,9 @@ import androidx.lifecycle.LifecycleEventObserver
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
-                if(vm.loading && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); SkinTextButton(onClick=vm::cancelLoad) { Text("Cancel request") } }
-                if(speech.active && !vm.textOnly) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {SkinTextButton(onClick={speech.pauseOrResume()}){Text(if(speech.paused)"Resume speech" else "Pause speech")};SkinTextButton(onClick={speech.stop()}){Text("Stop speech")}}
-                if(autoScroll && !vm.textOnly) SkinTextButton(onClick={autoScroll=false}) {Text("Pause auto-scroll")}
+                if(vm.loading && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); SkinTextButton(onClick=vm::cancelLoad) { ActionLabel("Cancel request") } }
+                if(speech.active && !vm.textOnly) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {SkinTextButton(onClick={speech.pauseOrResume()}){Text(if(speech.paused)"Resume speech" else "Pause speech")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop speech")}}
+                if(autoScroll && !vm.textOnly) SkinTextButton(onClick={autoScroll=false}) {ActionLabel("Pause auto-scroll")}
                 if(!vm.textOnly)ReaderChapterHeader(currentChapter.title,currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank(),vm.fullScreen,{notes=true},{vm.fullScreen=false})
                 if(!vm.textOnly) vm.error?.let { ErrorCard(it) { vm.error = null } }
                 if(vm.translating && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(vm.translationProgress, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium) }
@@ -151,8 +152,8 @@ import androidx.lifecycle.LifecycleEventObserver
                         itemsIndexed(paragraphs) { i, paragraph -> Text(rich.subSequence(paragraphOffsets[i],paragraphOffsets[i]+paragraph.length), fontFamily = readingFamily, fontSize = vm.preferences.fontSize.sp, lineHeight = (vm.preferences.fontSize * vm.preferences.lineSpacing).sp,modifier=Modifier.fillMaxWidth(),textAlign=readingAlignment(vm.preferences.alignment)) }
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                SkinTextButton(onClick = { vm.changeChapter(vm.chapter - 1) }, enabled = vm.chapter > 0) { Text("Previous chapter") }
-                                SkinTextButton(onClick = { vm.changeChapter(vm.chapter + 1) }, enabled = vm.chapter < vm.chapters.lastIndex) { Text("Next chapter") }
+                                SkinTextButton(onClick = { vm.changeChapter(vm.chapter - 1) }, enabled = vm.chapter > 0) { ActionLabel("Previous chapter") }
+                                SkinTextButton(onClick = { vm.changeChapter(vm.chapter + 1) }, enabled = vm.chapter < vm.chapters.lastIndex) { ActionLabel("Next chapter") }
                             }
                         }
                         item { Spacer(Modifier.height(24.dp)) }
@@ -189,18 +190,19 @@ import androidx.lifecycle.LifecycleEventObserver
             MenuRow("Series",onClick={tools=false;vm.showSeries()})
             MenuRow("Comments",onClick={tools=false;vm.showComments(fic.id)})
             if(currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank()) MenuRow("Author notes",onClick={tools=false;notes=true})
+            vm.selected?.let{LocalWorkBookmarkButton(vm,it,menu=true)}
             MenuRow("Add bookmark", onClick = { tools = false; bookmarkName = vm.chapters[vm.chapter].title; bookmarkDialog = true })
             MenuRow("Bookmarks · ${vm.bookmarks.size}", onClick = { tools = false; bookmarksMenu = true })
             MenuRow("Reading appearance", onClick = { tools = false; appearance = true })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Text size · ${vm.preferences.fontSize}", Modifier.weight(1f))
-                Row { SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize - 1) }) { Text("A−") }; Spacer(Modifier.width(12.dp)); SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize + 1) }) { Text("A+") } }
+                Row { SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize - 1) }) { ActionLabel("A−") }; Spacer(Modifier.width(12.dp)); SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize + 1) }) { ActionLabel("A+") } }
             }
             MenuRow(if(vm.translating) "Cancel translation" else "Translate chapter to ${vm.preferences.language}",onClick={if(vm.translating || vm.storage.getBoolean("translationConsented",false)){vm.translate();tools=false}else translationConsent=true})
             if(vm.translation != null) MenuRow("Show original", onClick = { vm.original(); tools = false })
             MenuRow("Text only",  onClick={ tools=false; vm.textOnly=true })
             LabeledSwitch("Book mode",vm.bookMode,{vm.readingMode(book=it)})
-            LabeledSwitch("Animate page turns",vm.pageAnimation,{vm.readingMode(animation=it)})
+            LabeledSwitch("Animate page turns",vm.pageAnimation,{vm.readingMode(animation=it)},enabled=!vm.accessibility.reduceMotion)
             MenuRow("Fullscreen reading", onClick = { tools = false; vm.fullScreen = true })
             MenuRow("Reading and translation settings", onClick = { tools = false; vm.navigate("settings") })
             MenuRow("Save full fic as text", onClick = { tools = false; save.launch(fic.title.replace(Regex("[/\\:*?\"<>|]"), "_") + ".txt") })
@@ -217,9 +219,9 @@ import androidx.lifecycle.LifecycleEventObserver
             SkinOutlinedTextField(language,{language=it.take(16)},label={Text("Speech language, e.g. en or es")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text("Speech rate · ${"%.1f".format(rate)}×");Slider(rate,{rate=it},valueRange=.5f..2f)
             speech.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-            SkinButton(onClick={vm.storage.edit().putString("speechLanguage",language.trim()).putFloat("speechRate",rate).apply();val offset=if(vm.bookMode)vm.bookOffset.coerceAtLeast(0) else paragraphOffsets.getOrElse(scroll.firstVisibleItemIndex){text.length};speech.start(text,offset,language.trim(),rate)},modifier=Modifier.fillMaxWidth()){Text("Read from here")}
-            Row {SkinTextButton(onClick={speech.pauseOrResume()},enabled=speech.active){Text(if(speech.paused)"Resume" else "Pause")};SkinTextButton(onClick={speech.stop()}){Text("Stop")}}
-            SkinTextButton(onClick={speechOptions=false}){Text("Done")}
+            SkinButton(onClick={vm.storage.edit().putString("speechLanguage",language.trim()).putFloat("speechRate",rate).apply();val offset=if(vm.bookMode)vm.bookOffset.coerceAtLeast(0) else paragraphOffsets.getOrElse(scroll.firstVisibleItemIndex){text.length};speech.start(text,offset,language.trim(),rate)},modifier=Modifier.fillMaxWidth()){ActionLabel("Read from here")}
+            Row {SkinTextButton(onClick={speech.pauseOrResume()},enabled=speech.active){Text(if(speech.paused)"Resume" else "Pause")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop")}}
+            SkinTextButton(onClick={speechOptions=false}){ActionLabel("Done")}
         }
     }
     if(notes) ModalBottomSheet(onDismissRequest={notes=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp)) {
@@ -231,10 +233,10 @@ import androidx.lifecycle.LifecycleEventObserver
                     if(currentChapter.notesAfter.isNotBlank()) { Text("After chapter",style=MaterialTheme.typography.titleMedium); Text(currentChapter.notesAfter,fontFamily=readingFamily,fontSize=vm.preferences.fontSize.sp,lineHeight=(vm.preferences.fontSize*vm.preferences.lineSpacing).sp) }
                 }
             }
-            SkinButton(onClick={notes=false},modifier=Modifier.fillMaxWidth()) { Text("Done") }
+            SkinButton(onClick={notes=false},modifier=Modifier.fillMaxWidth()) { ActionLabel("Done") }
         }
     }
-    if(translationConsent) AlertDialog(onDismissRequest={translationConsent=false},title={Text("Send chapter for translation?")},text={Text("Chapter text will be sent to your translation service.")},confirmButton={SkinTextButton(onClick={vm.storage.edit().putBoolean("translationConsented",true).apply(); translationConsent=false; tools=false; vm.translate()}) { Text("Translate") }},dismissButton={SkinTextButton(onClick={translationConsent=false}) { Text("Cancel") }})
+    if(translationConsent) AlertDialog(onDismissRequest={translationConsent=false},title={Text("Send chapter for translation?")},text={Text("Chapter text will be sent to your translation service.")},confirmButton={SkinTextButton(onClick={vm.storage.edit().putBoolean("translationConsented",true).apply(); translationConsent=false; tools=false; vm.translate()}) { ActionLabel("Translate") }},dismissButton={SkinTextButton(onClick={translationConsent=false}) { ActionLabel("Cancel") }})
     if(appearance) ModalBottomSheet(
         onDismissRequest = { appearance = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -242,13 +244,13 @@ import androidx.lifecycle.LifecycleEventObserver
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ReadingAppearanceControls(vm)
-            SkinButton(onClick = { appearance = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            SkinButton(onClick = { appearance = false }, modifier = Modifier.fillMaxWidth()) { ActionLabel("Done") }
         }
     }
     if(bookmarkDialog) AlertDialog(onDismissRequest = { bookmarkDialog = false }, title = { Text("Add bookmark") }, text = {
         SkinOutlinedTextField(bookmarkName, { bookmarkName = it }, label = { Text("Bookmark name") }, singleLine = true)
-    }, confirmButton = { SkinTextButton(onClick = { vm.addBookmark(bookmarkName); bookmarkDialog = false }, enabled = bookmarkName.isNotBlank()) { Text("Save bookmark") } }, dismissButton = { SkinTextButton(onClick = { bookmarkDialog = false }) { Text("Cancel") } })
-    removeReadingBookmark?.let{bookmark->AlertDialog(onDismissRequest={removeReadingBookmark=null},title={Text("Delete reading bookmark?")},text={Text("Delete “${bookmark.title}”?",Modifier.heightIn(max=240.dp).verticalScroll(rememberScrollState()))},confirmButton={SkinTextButton(onClick={removeReadingBookmark=null;vm.removeBookmark(bookmark)}){Text("Delete")}},dismissButton={SkinTextButton(onClick={removeReadingBookmark=null}){Text("Cancel")}})}
+    }, confirmButton = { SkinTextButton(onClick = { vm.addBookmark(bookmarkName); bookmarkDialog = false }, enabled = bookmarkName.isNotBlank()) { ActionLabel("Save bookmark") } }, dismissButton = { SkinTextButton(onClick = { bookmarkDialog = false }) { ActionLabel("Cancel") } })
+    removeReadingBookmark?.let{bookmark->AlertDialog(onDismissRequest={removeReadingBookmark=null},title={Text("Delete reading bookmark?")},text={Text("Delete “${bookmark.title}”?",Modifier.heightIn(max=240.dp).verticalScroll(rememberScrollState()))},confirmButton={SkinTextButton(onClick={removeReadingBookmark=null;vm.removeBookmark(bookmark)}){ActionLabel("Delete")}},dismissButton={SkinTextButton(onClick={removeReadingBookmark=null}){ActionLabel("Cancel")}})}
     if(bookmarksMenu) ModalBottomSheet(onDismissRequest = { bookmarksMenu = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
         LazyColumn(contentPadding = PaddingValues(16.dp)) {
             item { Text("Bookmarks", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp)) }

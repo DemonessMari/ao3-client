@@ -1,3 +1,4 @@
+#include "commanddecoration.h"
 #include "localprofilepicture.h"
 #include "storagedialog.h"
 #include "localdrafts.h"
@@ -58,6 +59,7 @@ MainWindow::MainWindow(QWidget *parent)
     , m_currentPage(1)
 {
     m_draftTimer=new QTimer(this);m_draftTimer->setSingleShot(true);m_draftTimer->setInterval(300);connect(m_draftTimer,&QTimer::timeout,this,[this]{saveLocalDrafts();});connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{saveLocalDrafts();});
+    installCommandDecoration();
     setupUI();
     m_defaultLanguageApplied = true;
     if (QSettings().value(QStringLiteral("reader/filterLanguage"), false).toBool()) {
@@ -234,6 +236,10 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_client,&AO3Client::accountReadingsFetched,this,[this](bool later,const SearchResult &result) {
         if(m_readingMode==(later?"later":"history"))onSearchCompleted(result);
     });
+    connect(m_detailWidget,&WorkDetailWidget::localBookmarkRequested,this,&MainWindow::editLocalBookmark);
+    connect(m_reader,&ReaderWidget::localBookmarkRequested,this,&MainWindow::editLocalBookmark);
+    connect(m_client,&AO3Client::workChaptersFetched,this,[this](const QString &id,const QString &,const QVector<WorkChapter> &chapters){if(!m_localBookmarkDownloads.contains(id))return;const auto work=m_localBookmarkDownloads.take(id);if(!ReadingLibrary().saveOffline(work,chapters)){onError("Could not save offline copy");return;}refreshLibrary();statusBar()->showMessage("Local bookmark saved offline.");});
+    connect(m_client,&AO3Client::errorOccurred,this,[this]{m_localBookmarkDownloads.clear();});
     connect(m_detailWidget, &WorkDetailWidget::downloadRequested, this, [this](const Work &work) {
         statusBar()->showMessage(QStringLiteral("Fetching download formats…"));
         m_client->fetchOfficialDownloads(work.id);
@@ -423,14 +429,54 @@ void MainWindow::setupUI()
     navLayout->addWidget(readingSettings);
     auto *online=makeNavBtn("AO3 website"); auto *onlineMenu=new QMenu(online); online->setMenu(onlineMenu); navLayout->addWidget(online);
     online->setText("AO3 tools");
-    for(const auto &item:QVector<QPair<QString,QString>>{{"Import a work","/works/new?import=true"},{"Account overview","/users/{user}"},{"Statistics","/users/{user}/stats"},{"Co-creator requests","/users/{user}/creatorships"},{"Tag sets and nominations","/users/{user}/tag_sets"},{"Post a work","/works/new"},{"Drafts","/users/{user}/works/drafts"},{"Manage works","/users/{user}/works/show_multiple"},{"Series","/users/{user}/series"},{"Collections","/collections"},{"Create collection","/collections/new"},{"My collections","/users/{user}/collections"},{"Challenges","/collections/list_challenges"},{"Assignments","/users/{user}/assignments"},{"Claims","/users/{user}/claims"},{"Challenge sign-ups","/users/{user}/signups"},{"Gifts","/users/{user}/gifts"},{"Related works","/users/{user}/related_works"},{"Invitations","/users/{user}/invitations"},{"Profile pictures and pseuds","/users/{user}/pseuds"},{"Site and work skins","/users/{user}/skins"},{"Change password","/users/{user}/change_password"},{"Change email","/users/{user}/change_email"},{"Change username","/users/{user}/change_username"},{"Manage AO3 bookmarks","/users/{user}/bookmarks"}})onlineMenu->addAction(item.first,this,[this,item]{auto path=item.second;path.replace("{user}",m_loginManager->username());if(path.contains("/users//")){showLoginView();return;}showNativeTools(path);});
-    onlineMenu->addSeparator();
-    for(const auto &item:QVector<QPair<QString,QString>>{{"AO3 help","/faq"},{"AO3 news","/admin_posts"},{"News feed","/admin_posts.rss"},{"Known issues","/known_issues"},{"Contact Support","/support"},{"Report abuse","/abuse_reports/new"},{"Terms of Service","/tos"},{"Content policy","/content"},{"AO3 privacy policy","/privacy"}}){auto *action=onlineMenu->addAction(item.first,this,[this,item]{showNativeTools(item.second);});if(item.first=="Report abuse")setActionIcon(action,"warning",onlineMenu);}
-    onlineMenu->addSeparator();
-    onlineMenu->addAction("AO3 website",this,[this] { openArchiveWebsite(QUrl("https://archiveofourown.org/")); });
-    for(const auto &item:QVector<QPair<QString,QString>>{{"Profile pictures","pseuds"},{"My profile",""},{"My AO3 bookmarks","bookmarks"},{"My subscriptions","subscriptions"},{"Reading history","readings"},{"Marked for later","readings?show=to-read"},{"Inbox","inbox"},{"Skins","skins"},{"Account preferences","preferences"},{"Drafts","works/drafts"}}) {
-        onlineMenu->addAction(item.first,this,[this,item] { const QString user=m_loginManager->username(); openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/"+item.second)); });
-    }
+    onlineMenu->setObjectName("ao3ToolsMenu");
+    auto *accountTools=onlineMenu->addMenu("Account");auto *writingTools=onlineMenu->addMenu("Writing");auto *collectionTools=onlineMenu->addMenu("Collections and challenges");auto *helpTools=onlineMenu->addMenu("Help and policies");auto *websiteTools=onlineMenu->addMenu("Website");
+    auto tool=[this](QMenu *menu,const QString &label,QString path){menu->addAction(label,this,[this,path]{auto route=path;route.replace("{user}",m_loginManager->username());if(route.contains("/users//")){showLoginView();return;}showNativeTools(route);});};
+    tool(writingTools,"Import a work","/works/new?import=true");
+    tool(accountTools,"Account overview","/users/{user}");
+    tool(accountTools,"Statistics","/users/{user}/stats");
+    tool(writingTools,"Co-creator requests","/users/{user}/creatorships");
+    tool(collectionTools,"Tag sets and nominations","/users/{user}/tag_sets");
+    tool(writingTools,"Post a work","/works/new");
+    tool(writingTools,"Drafts","/users/{user}/works/drafts");
+    tool(writingTools,"Manage works","/users/{user}/works/show_multiple");
+    tool(writingTools,"Series","/users/{user}/series");
+    tool(collectionTools,"Collections","/collections");
+    tool(collectionTools,"Create collection","/collections/new");
+    tool(collectionTools,"My collections","/users/{user}/collections");
+    tool(collectionTools,"Challenges","/collections/list_challenges");
+    tool(collectionTools,"Assignments","/users/{user}/assignments");
+    tool(collectionTools,"Claims","/users/{user}/claims");
+    tool(collectionTools,"Challenge sign-ups","/users/{user}/signups");
+    tool(writingTools,"Gifts","/users/{user}/gifts");
+    tool(writingTools,"Related works","/users/{user}/related_works");
+    tool(accountTools,"Invitations","/users/{user}/invitations");
+    tool(accountTools,"Profile pictures and pseuds","/users/{user}/pseuds");
+    tool(accountTools,"Site and work skins","/users/{user}/skins");
+    tool(accountTools,"Change password","/users/{user}/change_password");
+    tool(accountTools,"Change email","/users/{user}/change_email");
+    tool(accountTools,"Change username","/users/{user}/change_username");
+    tool(accountTools,"Manage AO3 bookmarks","/users/{user}/bookmarks");
+    tool(helpTools,"AO3 help","/faq");
+    tool(helpTools,"AO3 news","/admin_posts");
+    tool(helpTools,"News feed","/admin_posts.rss");
+    tool(helpTools,"Known issues","/known_issues");
+    tool(helpTools,"Contact Support","/support");
+    tool(helpTools,"Report abuse","/abuse_reports/new");
+    tool(helpTools,"Terms of Service","/tos");
+    tool(helpTools,"Content policy","/content");
+    tool(helpTools,"AO3 privacy policy","/privacy");
+    websiteTools->addAction("AO3 home",this,[this]{openArchiveWebsite(QUrl("https://archiveofourown.org/"));});
+    websiteTools->addAction("Profile pictures",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/pseuds"));});
+    websiteTools->addAction("My profile",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/"));});
+    websiteTools->addAction("My AO3 bookmarks",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/bookmarks"));});
+    websiteTools->addAction("My subscriptions",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/subscriptions"));});
+    websiteTools->addAction("Reading history",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/readings"));});
+    websiteTools->addAction("Marked for later",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/readings?show=to-read"));});
+    websiteTools->addAction("Inbox",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/inbox"));});
+    websiteTools->addAction("Skins",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/skins"));});
+    websiteTools->addAction("Account preferences",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/preferences"));});
+    websiteTools->addAction("Drafts",this,[this]{const auto user=m_loginManager->username();openArchiveWebsite(QUrl(user.isEmpty()?"https://archiveofourown.org/users/login":"https://archiveofourown.org/users/"+QString::fromLatin1(QUrl::toPercentEncoding(user))+"/works/drafts"));});
     if (!mobileUi()) { auto *profile = makeNavBtn("My profile"); navLayout->addWidget(profile); connect(profile, &QPushButton::clicked, this, [this] { if(m_loginManager->isLoggedIn()) showProfile("/users/" + m_loginManager->username()); else showLoginView(); }); }
 
 
@@ -639,8 +685,8 @@ void MainWindow::setupUI()
     auto *libraryLayout = new QVBoxLayout(m_libraryPage);
     auto *libraryHeading = new QLabel(QStringLiteral("Library"), m_libraryPage);
     libraryHeading->setStyleSheet(QStringLiteral("font-size: 18pt; font-weight: bold; color: palette(text);")); libraryLayout->addWidget(libraryHeading);
-    m_libraryFilter = new QComboBox(m_libraryPage); m_libraryFilter->addItems({"Recent reads", "Offline saved", "Favorites"}); libraryLayout->addWidget(m_libraryFilter);
-    m_librarySearch=new QLineEdit(m_libraryPage); m_librarySearch->setPlaceholderText("Search library by title or author"); libraryLayout->addWidget(m_librarySearch); connect(m_librarySearch,&QLineEdit::textChanged,this,[this] { refreshLibrary(); });
+    m_libraryFilter = new QComboBox(m_libraryPage); m_libraryFilter->addItems({"Recent reads", "Offline saved", "Favorites", "Bookmarks"}); libraryLayout->addWidget(m_libraryFilter);
+    m_librarySearch=new QLineEdit(m_libraryPage); m_librarySearch->setPlaceholderText("Search library"); libraryLayout->addWidget(m_librarySearch); connect(m_librarySearch,&QLineEdit::textChanged,this,[this] { refreshLibrary(); });
     auto *backupRow=new QHBoxLayout; auto *backup=new QPushButton("Export library backup",m_libraryPage); auto *restore=new QPushButton("Import library backup",m_libraryPage); backupRow->addWidget(backup); backupRow->addWidget(restore); libraryLayout->addLayout(backupRow);
     connect(backup,&QPushButton::clicked,this,[this] {
         m_reader->saveProgress(); const auto path=QFileDialog::getSaveFileName(this,"Export library backup","ao3-library-backup.json","JSON files (*.json)"); if(path.isEmpty()) return;
@@ -661,6 +707,7 @@ void MainWindow::setupUI()
     auto *openSaved = new QPushButton("Open / continue", m_libraryPage); auto *favorite = new QPushButton(m_libraryPage); auto *removeSaved = new QPushButton("Remove offline copy", m_libraryPage);
     setActionIcon(favorite,"favorite");favorite->setCheckable(true);favorite->setMinimumSize(40,40);favorite->setEnabled(false);favorite->setAccessibleName("Local favorite");favorite->setToolTip("Add local favorite");
     connect(m_libraryList,&QListWidget::currentItemChanged,this,[favorite](QListWidgetItem *item){favorite->setEnabled(item!=nullptr);const bool checked=item && item->data(Qt::UserRole).toMap().value("favorite").toBool();favorite->setChecked(checked);favorite->setToolTip(checked?"Remove local favorite":"Add local favorite");});
+    auto *localBookmark=new QPushButton("Local bookmark",m_libraryPage);libraryActions->addWidget(localBookmark);connect(localBookmark,&QPushButton::clicked,this,[this]{if(auto *item=m_libraryList->currentItem())editLocalBookmark(ReadingLibrary::work(QJsonObject::fromVariantMap(item->data(Qt::UserRole).toMap())));});
     libraryActions->addWidget(openSaved); libraryActions->addWidget(favorite); libraryActions->addWidget(removeSaved); libraryLayout->addLayout(libraryActions);
     m_contentStack->addWidget(m_libraryPage);
     connect(m_libraryFilter, &QComboBox::currentIndexChanged, this, [this] { refreshLibrary(); });
@@ -925,7 +972,7 @@ void MainWindow::onLoginClicked()
         auto *profile=menu.addAction("My profile");auto *works=menu.addAction("My works");auto *later=menu.addAction("Marked for Later");auto *history=menu.addAction("AO3 reading history");auto *bookmarks=menu.addAction("My AO3 bookmarks");auto *subscriptions=menu.addAction("Subscriptions");auto *inbox=menu.addAction("Inbox");auto *preferences=menu.addAction("AO3 preferences");auto *editProfile=menu.addAction("Edit profile");auto *pseuds=menu.addAction("Pseuds");auto *blocked=menu.addAction("Blocked users");auto *muted=menu.addAction("Muted users");auto *verify=menu.addAction("Check native sign-in");menu.addSeparator();auto *logout=menu.addAction("Sign out");
         menu.addSeparator();auto *localPicture=menu.addAction("Choose local profile picture");auto *ao3Picture=menu.addAction("Use AO3 picture");ao3Picture->setEnabled(!LocalProfilePicture::load(m_loginManager->username()).isNull());
         auto *selected=menu.exec(m_loginButton->mapToGlobal(QPoint(0,m_loginButton->height())));
-        if(selected==localPicture){const auto source=QFileDialog::getOpenFileName(this,"Choose local profile picture",QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),"Images (*.png *.jpg *.jpeg *.gif)");if(!source.isEmpty()){if(LocalProfilePicture::save(m_loginManager->username(),source)){m_accountPictureUser.clear();setLoggedInState(true);if(m_profileUsername==m_loginManager->username())m_profileAvatar->setPixmap(QPixmap::fromImage(LocalProfilePicture::load(m_profileUsername)).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));statusBar()->showMessage("Local profile picture saved.");}else onError("Choose a PNG, JPEG or GIF up to 2 MB and 4 megapixels.");}}
+        if(selected==localPicture){const auto source=QFileDialog::getOpenFileName(this,"Choose local profile picture",QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),"Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif *.heic *.heif *.tif *.tiff *.svg *.ico);;All files (*)");if(!source.isEmpty()){bool cancelled=false;if(LocalProfilePicture::save(m_loginManager->username(),source,this,&cancelled)){m_accountPictureUser.clear();setLoggedInState(true);if(m_profileUsername==m_loginManager->username())m_profileAvatar->setPixmap(QPixmap::fromImage(LocalProfilePicture::load(m_profileUsername)).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));statusBar()->showMessage("Local profile picture saved.");}else if(!cancelled)onError("Could not open this image. Choose a supported image up to 8 MB and 64 megapixels.");}}
         else if(selected==ao3Picture){if(LocalProfilePicture::remove(m_loginManager->username())){m_accountPictureUser.clear();setLoggedInState(true);if(m_profileUsername==m_loginManager->username()){m_profileAvatar->clear();m_profileAvatar->setText(m_profileUsername.left(1).toUpper());m_client->fetchAuthorProfile(m_profileUsername);}}else onError("Could not remove the local picture.");}
         else if(selected==profile)showProfile("/users/"+m_loginManager->username());
         else if(selected==bookmarks)showArchiveList("bookmarks");else if(selected==subscriptions)showArchiveList("subscriptions");else if(selected==inbox)showArchiveList("inbox");else if(selected==later)showAccountReadings(true);else if(selected==history)showArchiveList("history");else if(selected==works)showUserWorks();else if(selected==preferences)showAccountEditor("preferences");else if(selected==editProfile)showAccountEditor("profile");else if(selected==pseuds)showArchiveList("pseuds");else if(selected==blocked)showArchiveList("blocked");else if(selected==muted)showArchiveList("muted");else if(selected==verify){statusBar()->showMessage("Checking native sign-in...");m_client->checkSession();}else if(selected==logout)onLogout();
@@ -1264,11 +1311,13 @@ void MainWindow::refreshLibrary()
     m_libraryList->clear();
     for (const auto &value : ReadingLibrary().entries()) {
         const auto entry = value.toObject(); const auto work = ReadingLibrary::work(entry);
-        if(m_librarySearch && !m_librarySearch->text().trimmed().isEmpty() && !(work.title+" "+work.author).contains(m_librarySearch->text().trimmed(),Qt::CaseInsensitive)) continue;
+        if(m_libraryFilter->currentIndex()==3 && !entry.value("localBookmark").toBool())continue;
+        if(m_librarySearch && !m_librarySearch->text().trimmed().isEmpty() && !(work.title+" "+work.author+" "+entry.value("localTags").toString()+" "+entry.value("localNotes").toString()).contains(m_librarySearch->text().trimmed(),Qt::CaseInsensitive)) continue;
         if (m_libraryFilter->currentIndex() == 1 && !entry.value("offline").toBool()) continue;
         if (m_libraryFilter->currentIndex() == 2 && !entry.value("favorite").toBool()) continue;
         auto *item = new QListWidgetItem(QStringLiteral("%1\nby %2 · %3%4").arg(work.title, work.author, entry.value("offline").toBool() ? "Saved offline" : "Online", entry.value("favorite").toBool() ? " · Favorite" : ""), m_libraryList);
         if(entry.value("offline").toBool()){const auto date=QDateTime::fromString(entry.value("savedAt").toString(),Qt::ISODateWithMs);item->setText(item->text()+"\nSaved: "+(date.isValid()?QLocale().toString(date.toLocalTime(),QLocale::ShortFormat):QString("Date unavailable"))+" · "+QLocale().formattedDataSize(qint64(entry.value("savedBytes").toDouble())));}
+        if(!entry.value("localTags").toString().isEmpty())item->setText(item->text()+"\n"+entry.value("localTags").toString());
         item->setData(Qt::UserRole, entry.toVariantMap()); item->setSizeHint(QSize(0, entry.value("offline").toBool()?96:72));if(work.id==selected)m_libraryList->setCurrentItem(item);
     }
     statusBar()->showMessage(QStringLiteral("%1 works in this view").arg(m_libraryList->count()));
@@ -1356,7 +1405,7 @@ void MainWindow::renderNativeTools()
             else if(field.type=="area") {auto *input=new QTextEdit(body);input->setAcceptRichText(false);input->setPlainText(values.value(0));input->setMinimumHeight(150);input->setMaximumHeight(300);input->setObjectName("tool_"+field.name);input->setAccessibleName(field.label);fields->addWidget(input);connect(input,&QTextEdit::textChanged,this,[this,key,name=field.name,input]{m_toolDraft[key][name]={input->toPlainText()};queueLocalDrafts();});}
             else if(field.type=="file") {
                 auto *select=new QPushButton(m_toolUploads.value(key).contains(field.name)?m_toolUploads.value(key).value(field.name).filename:QString("Choose image"),body);fields->addWidget(select);
-                connect(select,&QPushButton::clicked,this,[this,key,name=field.name]{const auto path=QFileDialog::getOpenFileName(this,"Choose image",{},"Images (*.png *.jpg *.jpeg *.gif)");if(path.isEmpty())return;QFile file(path);if(!file.open(QIODevice::ReadOnly)){statusBar()->showMessage("Could not read this image.");return;}QString error;const auto upload=NativeTools::upload(name,QFileInfo(path).fileName(),file.read(2*1024*1024+1),error);qint64 total=upload.bytes.size()-m_toolUploads.value(key).value(name).bytes.size();for(auto i=m_toolUploads.cbegin();i!=m_toolUploads.cend();++i)for(const auto &f:i.value())total+=f.bytes.size();if(!error.isEmpty() || total>8*1024*1024){statusBar()->showMessage(error.isEmpty()?"Selected images are too large.":error);return;}m_toolUploads[key][name]=upload;renderNativeTools();});
+                connect(select,&QPushButton::clicked,this,[this,key,name=field.name]{const auto path=QFileDialog::getOpenFileName(this,"Choose image",{},"Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif *.heic *.heif *.tif *.tiff *.svg *.ico);;All files (*)");if(path.isEmpty())return;QFile file(path);if(!file.open(QIODevice::ReadOnly)){statusBar()->showMessage("Could not read this image.");return;}QString error;const auto upload=NativeTools::upload(name,QFileInfo(path).fileName(),file.read(2*1024*1024+1),error);qint64 total=upload.bytes.size()-m_toolUploads.value(key).value(name).bytes.size();for(auto i=m_toolUploads.cbegin();i!=m_toolUploads.cend();++i)for(const auto &f:i.value())total+=f.bytes.size();if(!error.isEmpty() || total>8*1024*1024){statusBar()->showMessage(error.isEmpty()?"Selected images are too large.":error);return;}m_toolUploads[key][name]=upload;renderNativeTools();});
                 if(m_toolUploads.value(key).contains(field.name)){auto *clear=new QPushButton("Remove selected image",body);fields->addWidget(clear);connect(clear,&QPushButton::clicked,this,[this,key,name=field.name]{m_toolUploads[key].remove(name);renderNativeTools();});}
             } else if(field.type=="choice") {auto *input=new QComboBox(body);input->setObjectName("tool_"+field.name);for(const auto &choice:field.choices)input->addItem(choice.first,choice.second);input->setCurrentIndex(input->findData(values.value(0)));fields->addWidget(input);connect(input,&QComboBox::currentIndexChanged,this,[this,key,name=field.name,input]{m_toolDraft[key][name]={input->currentData().toString()};});}
             else {
@@ -1635,4 +1684,11 @@ void MainWindow::recoverLocalToolDrafts(){
         const auto fields=saved.value("fields").toObject();for(const auto &field:form.fields)if(LocalDrafts::field(field.name) && fields.contains(field.name)){QStringList values;for(const auto &value:fields.value(field.name).toArray())values<<value.toString();m_toolDraft[form.key][field.name]=values;}
         if(saved.value("uncertain").toBool())m_submittedDraftTarget="tools|"+form.source+"|"+(form.authorityKey.isEmpty()?form.key:form.authorityKey);m_tools.uncertain |= saved.value("uncertain").toBool();statusBar()->showMessage(m_tools.uncertain?"Recovered editor. Check AO3 before submitting again.":"Recovered local draft. Review before submitting.");
     }
+}
+
+void MainWindow::editLocalBookmark(const Work &work) {
+ QJsonObject entry;for(const auto &value:ReadingLibrary().entries())if(ReadingLibrary::work(value.toObject()).id==work.id)entry=value.toObject();
+ QDialog dialog(this);dialog.setWindowTitle("Local bookmark");dialog.resize(500,400);QVBoxLayout layout(&dialog);QFormLayout form;layout.addLayout(&form);QLineEdit tags(entry.value("localTags").toString());tags.setMaxLength(2000);QTextEdit notes;notes.setAcceptRichText(false);notes.setPlainText(entry.value("localNotes").toString());form.addRow("Tags",&tags);form.addRow("Notes",&notes);QCheckBox offline("Download an offline copy");if(!entry.value("offline").toBool())layout.addWidget(&offline);
+ if(entry.value("localBookmark").toBool()){auto *remove=new QPushButton("Remove local bookmark",&dialog);layout.addWidget(remove);connect(remove,&QPushButton::clicked,&dialog,[&]{if(QMessageBox::question(&dialog,"Remove local bookmark?","Remove local notes and tags? Offline text and reading positions are kept.")!=QMessageBox::Yes)return;if(!ReadingLibrary().localBookmark(work,false)){onError("Could not remove local bookmark");return;}dialog.reject();refreshLibrary();});}
+ QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel);layout.addWidget(&buttons);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);connect(&buttons,&QDialogButtonBox::accepted,&dialog,[&]{if(!ReadingLibrary().localBookmark(work,true,notes.toPlainText().trimmed(),tags.text().trimmed())){onError("Could not save local bookmark. Notes are limited to 10,000 characters.");return;}dialog.accept();refreshLibrary();if(offline.isChecked()){m_localBookmarkDownloads[work.id]=work;statusBar()->showMessage("Downloading offline copy…");m_client->fetchWorkContent(work.id);}});dialog.exec();
 }

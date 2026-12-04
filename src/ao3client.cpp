@@ -526,7 +526,7 @@ void AO3Client::fetchArchivePage(const QString &kind,const QString &id,int page)
     const auto user=m_loginManager->username();const auto route=ArchivePages::route(kind,user,id);
     if(route.isEmpty() || (!QStringList{"series","media","fandoms"}.contains(kind) && !m_loginManager->isLoggedIn())){emit errorOccurred("Sign in to open this AO3 list.");return;}
     page=qBound(1,page,1000000);const auto generation=++m_listingGeneration;const auto auth=m_authGeneration;
-    auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route+"?page="+QString::number(page))));
+    auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route+"?show_comments=true&view_adult=true&page="+QString::number(page))));
     connect(reply,&QNetworkReply::finished,this,[this,reply,kind,id,page,user,generation,auth]{reply->deleteLater();if(auth!=m_authGeneration || generation!=m_listingGeneration || (!QStringList{"series","media","fandoms"}.contains(kind) && (!m_loginManager->isLoggedIn() || user!=m_loginManager->username())))return;
         ArchivePage out;if(ao3RequestFailed(reply))out.error=ao3NetworkError(reply);else out=ArchivePages::parse(QString::fromUtf8(reply->readAll()),kind,user,id,page);emit archivePageFetched(kind,id,out);
     });
@@ -997,7 +997,7 @@ void AO3Client::fetchComments(const QString &workId,int page) {
     if(!QRegularExpression("^(?:[0-9]+|comment:[0-9]+)$").match(workId).hasMatch() || page<1) {emit errorOccurred("Invalid comments request");return;}
     const auto generation=m_authGeneration; const auto revision=++m_commentsGeneration;
     const auto route=workId.startsWith("comment:")?"/comments/"+workId.mid(8):"/works/"+workId+"/comments";
-    auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route+"?page="+QString::number(page))));
+    auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route+"?show_comments=true&view_adult=true&page="+QString::number(page))));
     connect(reply,&QNetworkReply::finished,this,[this,reply,workId,page,generation,revision] {
         reply->deleteLater(); if(generation!=m_authGeneration || revision!=m_commentsGeneration)return;
         if(ao3RequestFailed(reply)) {emit errorOccurred(ao3NetworkError(reply));return;}

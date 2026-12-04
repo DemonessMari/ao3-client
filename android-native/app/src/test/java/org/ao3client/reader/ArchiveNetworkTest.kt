@@ -21,6 +21,9 @@ class ArchiveNetworkTest {
         override fun getHeaderFields():Map<String,List<String>> = headers.mapValues{listOf(it.value)}
         override fun getHeaderField(name:String)=if(name=="Location")location else headers[name]
     }
+    @Test fun commentsRequestExpandsThreadsInsteadOfAcceptingAnEmptyPlaceholder(){
+      var query="";val html=javaClass.classLoader!!.getResource("comments-page.html")!!.readText();val client=Archive(MemoryPreferences(),connectionFactory={url->query=url.query;Reply(url,200,if(query.contains("show_comments=true"))html else "<div id='comments_placeholder' style='display:none'></div>")});assertEquals(3,client.comments("123").comments.size);assertTrue(query.contains("show_comments=true"))
+    }
     @Test fun canceledReadCannotOpenAnotherConnection()=runBlocking {
         val entered=java.util.concurrent.CountDownLatch(1);val resume=java.util.concurrent.CountDownLatch(1);var calls=0
         val client=Archive(MemoryPreferences(),connectionFactory={url->calls++;Reply(url,200,"<p>Not requested</p>")})

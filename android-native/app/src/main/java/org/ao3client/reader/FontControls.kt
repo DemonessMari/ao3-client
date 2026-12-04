@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
     vm.fontError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         SkinOutlinedButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!vm.fontImporting) {Text(if(vm.fontImporting)"Importing…" else "Import font")}
-        if(ReaderFontStore.validId(vm.preferences.fontFamily))SkinTextButton(onClick={removeId=vm.preferences.fontFamily},enabled=!vm.fontImporting) {Text("Remove font")}
+        if(ReaderFontStore.validId(vm.preferences.fontFamily))SkinTextButton(onClick={removeId=vm.preferences.fontFamily},enabled=!vm.fontImporting) {ActionLabel("Remove font")}
     }
-    removeId?.let{id->AlertDialog(onDismissRequest={removeId=null},title={Text("Remove font?")},text={Text("Remove “${vm.importedFonts.firstOrNull{it.id==id}?.name ?: "Imported font"}” from the app?")},confirmButton={SkinTextButton(onClick={removeId=null;vm.removeFont(id)}){Text("Remove")}},dismissButton={SkinTextButton(onClick={removeId=null}){Text("Cancel")}})}
+    removeId?.let{id->AlertDialog(onDismissRequest={removeId=null},title={Text("Remove font?")},text={Text("Remove “${vm.importedFonts.firstOrNull{it.id==id}?.name ?: "Imported font"}” from the app?")},confirmButton={SkinTextButton(onClick={removeId=null;vm.removeFont(id)}){ActionLabel("Remove")}},dismissButton={SkinTextButton(onClick={removeId=null}){ActionLabel("Cancel")}})}
 }
 
 @Composable internal fun authoringTypeface(vm:ClientState):Typeface {

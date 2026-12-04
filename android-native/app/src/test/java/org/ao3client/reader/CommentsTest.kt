@@ -2,6 +2,7 @@ package org.ao3client.reader
 import org.junit.Assert.*
 import org.junit.Test
 class CommentsTest {
+    @Test fun collapsedCommentsAreNotReportedAsAnEmptyThread(){assertTrue(runCatching{CommentParser.parse("<div id='comments_placeholder' style='display: none;'></div>")}.isFailure)}
     @Test fun managementUsesActualPermissionsAndEditKeepsHtmlAndNewlines() {
         val html=javaClass.classLoader!!.getResource("comment-managed.html")!!.readText()
         val controls=CommentManagement.controls(org.jsoup.Jsoup.parse(html),"55")

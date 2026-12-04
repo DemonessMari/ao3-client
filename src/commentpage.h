@@ -64,9 +64,10 @@ inline CommentPage parseCommentPage(const QString &source,int page=1) {
     const QString html=CommentHtml::visibleListingHtml(source);
     using namespace CommentHtml; CommentPage result; result.page=page; result.pages=page;
     if(html.size()>8*1024*1024) {result.error="Comments page is too large";return result;}
-    const auto list=nodes(html); bool recognized=false; const QRegularExpression idRx("^comment_(\\d+)$");
+    const auto list=nodes(html); bool recognized=false,collapsed=false; const QRegularExpression idRx("^comment_(\\d+)$");
     for(int i=0;i<list.size();++i) {
         const auto &node=list[i];
+        if(node.attrs.value("id")=="comments_placeholder" && QRegularExpression(R"rx(display\s*:\s*none)rx",QRegularExpression::CaseInsensitiveOption).match(node.attrs.value("style")).hasMatch())collapsed=true;
         if(node.attrs.value("id")=="comments_placeholder" || node.attrs.value("id")=="feedback" || hasClass(node,"thread")) recognized=true;
         if(hasClass(node,"pagination")) for(int j=i+1;j<list.size();++j) if(list[j].tag=="a" && beneath(list,j,i)) result.pages=qMax(result.pages,QUrlQuery(QUrl(list[j].attrs.value("href"))).queryItemValue("page").toInt());
         const auto id=idRx.match(node.attrs.value("id")); if(node.tag!="li" || !id.hasMatch() || !hasClass(node,"comment"))continue;
@@ -89,6 +90,7 @@ inline CommentPage parseCommentPage(const QString &source,int page=1) {
         if(comment.author.isEmpty())comment.author="Comment";
         result.comments.append(comment);
     }
+    if(collapsed && result.comments.isEmpty())result.error="AO3 returned collapsed comments. Refresh to load the threads.";
     if(!recognized)result.error="AO3 did not return a comments page. Sign in if the work is restricted.";
     return result;
 }
@@ -138,7 +140,8 @@ inline CommentForm parseCommentForm(const QString &html) {
 inline CommentSubmission parseCommentSubmission(const QString &html,bool management=false) {
     using namespace CommentHtml;CommentSubmission result;const auto list=nodes(html);
     for(int i=0;i<list.size();++i) {
-        const auto &node=list[i];bool story=hasClass(node,"userstuff");
+        const auto &node=list[i];
+        bool story=hasClass(node,"userstuff");
         for(int p=node.parent;p>=0;p=list[p].parent) if(list[p].attrs.value("id")=="workskin" || hasClass(list[p],"userstuff"))story=true;
         if(story)continue;
         if(hasClass(node,"flash") && (hasClass(node,"comment_notice") || (management && hasClass(node,"notice"))))result.notice=text(html.mid(node.begin,node.end-node.begin));

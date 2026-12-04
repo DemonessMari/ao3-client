@@ -85,6 +85,11 @@ public:
         if (QFile::exists(cachePath(id)) && !QFile::remove(cachePath(id))) return false;
         return update(id, "offline", false);
     }
+    bool localBookmark(const Work &work,bool enabled,const QString &notes={},const QString &tags={}) {
+        if(notes.size()>10000 || tags.size()>2000 || !valid(work.id))return false;
+        bool found=false;for(const auto &v:entries())if(ReadingLibrary::work(v.toObject()).id==work.id)found=true;if(!found && !remember(work))return false;
+        QJsonArray changed;for(const auto &value:entries()){auto entry=value.toObject();if(ReadingLibrary::work(entry).id==work.id){entry["localBookmark"]=enabled;entry["localNotes"]=enabled?notes:QString();entry["localTags"]=enabled?tags:QString();}changed.append(entry);}return write(m_root+"/index.json",{{"entries",changed}});
+    }
     bool favorite(const QString &id, bool value) { return update(id, "favorite", value); }
 private:
     QJsonArray actualEntries(const QJsonArray &list) const {

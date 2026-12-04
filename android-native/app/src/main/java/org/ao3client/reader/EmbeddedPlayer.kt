@@ -37,7 +37,7 @@ internal class PlayerCookies(private val manager:CookieManager=CookieManager.get
     DisposableEffect(view) {onDispose{view?.stopLoading();view?.destroy();cookieSession?.close();synchronized(origins){origins.forEach{WebStorage.getInstance().deleteOrigin(it)}}}}
     Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){SkinTextButton(onClick=onClose){Text("Close player")};SkinTextButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}}){Text("Open in browser")}}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){SkinTextButton(onClick=onClose){ActionLabel("Close player")};SkinTextButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}}){ActionLabel("Open in browser")}}
             Text(runCatching{URI(url).host}.getOrDefault("Embedded player"),Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
             if(error!=null)Text(error.orEmpty(),Modifier.padding(16.dp))
             if(!loaded) {

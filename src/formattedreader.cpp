@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "formattedreader.h"
 #include "formattedwork.h"
 #include "readinglibrary.h"
@@ -141,6 +142,7 @@ FormattedPosition showFormattedReader(QWidget *parent,const Work &work,const QVe
         QSaveFile file(documentUrl.toLocalFile());if(!file.open(QIODevice::WriteOnly))return;file.setPermissions(QFile::ReadOwner|QFile::WriteOwner);file.write(html.toUtf8());if(file.commit())view.load(location);
     };
     QObject::connect(&external,&QCheckBox::toggled,&dialog,[&](bool enabled){if(enabled && QMessageBox::question(&dialog,"Load external content?","Images, styles and media will contact their hosts. Continue?")!=QMessageBox::Yes){external.setChecked(false);return;}requests.external=enabled;view.settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,enabled);render();});
+    auto *adjustments=accessibilityControls(&dialog,[&]{render();},true);adjustments->hide();layout.insertWidget(2,adjustments);QPushButton imageOptions("Image adjustments");appearance.addWidget(&imageOptions);QObject::connect(&imageOptions,&QPushButton::clicked,&dialog,[=]{adjustments->setVisible(!adjustments->isVisible());});
     QObject::connect(&chapter,&QComboBox::currentIndexChanged,&dialog,[&]{render();});QObject::connect(&workSkin,&QCheckBox::toggled,&dialog,[&]{QSettings().setValue("reader/formattedWorkSkin",workSkin.isChecked());render();});QObject::connect(&fontSize,&QSpinBox::valueChanged,&dialog,[&]{QSettings().setValue("reader/fontSize",fontSize.value());render();});QObject::connect(&previous,&QPushButton::clicked,&dialog,[&]{chapter.setCurrentIndex(chapter.currentIndex()-1);});QObject::connect(&next,&QPushButton::clicked,&dialog,[&]{chapter.setCurrentIndex(chapter.currentIndex()+1);});render();dialog.exec();
     return {chapter.currentIndex(),fraction};
 }

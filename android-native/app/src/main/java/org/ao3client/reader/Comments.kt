@@ -28,6 +28,7 @@ object CommentParser {
             body?.select("p, div, li, blockquote")?.forEach { it.appendText("\n\n") }
             ArchiveComment(element.id().removePrefix("comment_"), author?.text() ?: heading?.text() ?: "Comment",author?.attr("href").orEmpty(),date,body?.wholeText()?.trim() ?: copy.selectFirst("p.message, p")?.text().orEmpty(),(element.parents().count { it.tagName()=="ol" && it.hasClass("thread") }-1).coerceIn(0,8),CommentManagement.controls(element,element.id().removePrefix("comment_")).map{it.label},element.select("#navigation_for_comment_"+element.id().removePrefix("comment_")).firstOrNull()?.select("li[id^=add_comment_reply_link_]")?.isNotEmpty() ?: true)
         }
+        if(comments.isEmpty())check(doc.selectFirst("#comments_placeholder")?.attr("style")?.let{Regex("""display\s*:\s*none""",RegexOption.IGNORE_CASE).containsMatchIn(it)}!=true) {"AO3 returned collapsed comments. Refresh to load the threads."}
         val pages=doc.select(".pagination a[href]").mapNotNull { Regex("[?&]page=(\\d+)").find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: page
         return CommentPage(comments,page,maxOf(page,pages))
     }
@@ -43,7 +44,7 @@ fun CommentsScreen(vm:ClientState) {
         verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
     ) {
         item { SkinOutlinedButton(onClick={vm.showComments(vm.commentsWork,page?.page ?: 1)},enabled=!vm.loading) { androidx.compose.material3.Text("Refresh") } }
-        item { SkinOutlinedButton(onClick={vm.composeComment()},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { Text("Add comment") } }
+        item { SkinOutlinedButton(onClick={vm.composeComment()},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { ActionLabel("Add comment") } }
         vm.commentForm?.let { form -> item {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(if(form.editing)"Edit comment" else if(form.context.isBlank()) "New comment" else "Reply to comment #${form.context}",style=MaterialTheme.typography.titleMedium)
@@ -57,7 +58,7 @@ fun CommentsScreen(vm:ClientState) {
                 SkinOutlinedTextField(value=vm.commentDraft,onValueChange={vm.editCommentDraft(it)},label={Text("Comment")},minLines=4,enabled=!vm.commentSending,modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     SkinButton(onClick={vm.sendComment()},enabled=!vm.commentSending && !vm.commentUncertain && vm.commentDraft.isNotBlank() && (if(form.guest)vm.commentName.isNotBlank() && vm.commentEmail.isNotBlank() else form.pseuds.isEmpty() || vm.commentPseud.isNotBlank())) { Text(if(vm.commentSending) "Saving…" else if(form.editing)"Save changes" else "Post") }
-                    SkinTextButton(onClick={vm.closeComment()},enabled=!vm.commentSending) { Text("Close") }
+                    SkinTextButton(onClick={vm.closeComment()},enabled=!vm.commentSending) { ActionLabel("Close") }
                 }
             }
         } }
@@ -68,7 +69,7 @@ fun CommentsScreen(vm:ClientState) {
                     androidx.compose.material3.Text(comment.author,style=androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     if(comment.date.isNotBlank()) androidx.compose.material3.Text(comment.date,style=androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     androidx.compose.foundation.text.selection.SelectionContainer { androidx.compose.material3.Text(comment.text) }
-                    if(comment.canReply && !comment.text.contains("This comment has been deleted")) SkinTextButton(onClick={vm.composeComment(comment.id)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { Text("Reply") }
+                    if(comment.canReply && !comment.text.contains("This comment has been deleted")) SkinTextButton(onClick={vm.composeComment(comment.id)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { ActionLabel("Reply") }
                     comment.actions.forEach{action->SkinTextButton(onClick={if(action in listOf("Delete","Mark as spam"))confirmation=comment.id to action else vm.manageComment(comment.id,action)},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain){Text(action)}}
                     androidx.compose.material3.HorizontalDivider()
                 }
@@ -76,7 +77,7 @@ fun CommentsScreen(vm:ClientState) {
             item {PageNavigation(page.page,page.pages,!vm.loading,{vm.showComments(vm.commentsWork,page.page-1)},{vm.showComments(vm.commentsWork,page.page+1)})}
         }
     }
-    confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){Text("Cancel")}})}
+    confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){ActionLabel("Cancel")}})}
 }
 
 data class CommentForm(val action:String,val hidden:Map<String,String>,val pseuds:List<Pair<String,String>>,val guest:Boolean,val notice:String,val context:String="",val editing:Boolean=false,val initialText:String="",val source:String="",val actor:String="",val sessionGeneration:Int=-1)

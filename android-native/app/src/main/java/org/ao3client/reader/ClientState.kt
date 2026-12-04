@@ -67,18 +67,24 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     internal val localProfilePictures=LocalProfilePictures(File(getApplication<android.app.Application>().filesDir,"local-profile-pictures"))
     internal var localPictureRevision by mutableIntStateOf(0);private set
+    internal var localPictureDraft by mutableStateOf<android.graphics.Bitmap?>(null);private set
+    private var localPictureDraftOwner=""
+    fun cancelLocalPicture(){localPictureDraft=null;localPictureDraftOwner=""}
+    fun cropLocalPicture(zoom:Float,x:Float,y:Float){val image=localPictureDraft ?: return;val owner=localPictureDraftOwner;if(owner!=username){cancelLocalPicture();return};try{val r=pictureCrop(image,zoom,x,y);localProfilePictures.save(owner,android.graphics.Bitmap.createBitmap(image,r.left,r.top,r.width(),r.height()));cancelLocalPicture();localPictureRevision++;notice="Local profile picture saved."}catch(e:Exception){error=e.message ?: "Could not save this picture."}}
     internal var localPictureImporting by mutableStateOf(false);private set
     fun importLocalProfilePicture(resolver:ContentResolver,uri:Uri) {
         val owner=username ?: return
         if(localPictureImporting)return
         localPictureImporting=true
         viewModelScope.launch {
-            try{withContext(Dispatchers.IO){val bytes=resolver.openInputStream(uri)?.use{input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(output.size()<=2*1024*1024){val n=input.read(buffer,0,minOf(buffer.size,2*1024*1024+1-output.size()));if(n<0)break;if(n==0)continue;output.write(buffer,0,n)};output.toByteArray()} ?: error("Could not open this picture.");localProfilePictures.save(owner,bytes)};localPictureRevision++;notice="Local profile picture saved."}
+            try{withContext(Dispatchers.IO){val bytes=resolver.openInputStream(uri)?.use{input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(output.size()<=8*1024*1024){val n=input.read(buffer,0,minOf(buffer.size,8*1024*1024+1-output.size()));if(n<0)break;if(n==0)continue;output.write(buffer,0,n)};output.toByteArray()} ?: error("Could not open this picture.");prepareLocalPicture(bytes)}.let{if(owner==username){localPictureDraftOwner=owner;localPictureDraft=it}}}
             catch(e:Exception){if(e is kotlinx.coroutines.CancellationException)throw e;error=e.message ?: "Could not save this picture."}
             finally{localPictureImporting=false}
         }
     }
     fun removeLocalProfilePicture(){val owner=username ?: return;localProfilePictures.remove(owner);localPictureRevision++;notice="Using your AO3 picture."}
+    internal var accessibility by mutableStateOf(ReaderAccessibility(storage.getBoolean("accessibility.highContrast",false),storage.getBoolean("accessibility.reduceMotion",false),storage.getInt("accessibility.contrast",100),storage.getInt("accessibility.brightness",100),storage.getString("accessibility.colors","original")!!));private set
+    internal fun accessibility(value:ReaderAccessibility){accessibility=value;storage.edit().putBoolean("accessibility.highContrast",value.highContrast).putBoolean("accessibility.reduceMotion",value.reduceMotion).putInt("accessibility.contrast",value.contrast).putInt("accessibility.brightness",value.brightness).putString("accessibility.colors",value.colors).apply()}
     internal val avatarCache=AvatarCache<android.graphics.Bitmap>({it.byteCount})
     internal var avatarRevision by mutableIntStateOf(0);private set
     internal var toolPage by mutableStateOf<ToolPage?>(null);private set
@@ -539,7 +545,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
                 }}}
         }
     }
-    private fun clearAccountEditor(){flushDrafts();++commentFormRevision;commentForm=null;commentDraft="";commentSending=false;commentsPage=null;commentsWork="";commentEmail="";commentName="";avatarCache.clear();clearTools();++accountSaveRevision;accountSaveJob?.cancel();accountForm=null;accountDraft=emptyMap();accountSending=false;accountUncertain=false;pendingAccountForm=null}
+    private fun clearAccountEditor(){cancelLocalPicture();flushDrafts();++commentFormRevision;commentForm=null;commentDraft="";commentSending=false;commentsPage=null;commentsWork="";commentEmail="";commentName="";avatarCache.clear();clearTools();++accountSaveRevision;accountSaveJob?.cancel();accountForm=null;accountDraft=emptyMap();accountSending=false;accountUncertain=false;pendingAccountForm=null}
     internal fun showAccountEditor(kind:String,id:String="",reload:Boolean=false,discard:Boolean=false) {
         val user=username ?: run{navigate("login");return}
         if(accountSending){error="An account change is still being sent.";return}
@@ -680,6 +686,13 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     fun clearAvatarCache(){avatarCache.clear();avatarRevision++;notice="Profile picture cache cleared"}
     fun removeOffline(ficId: String) { try { library.removeOffline(ficId); refreshLibrary() } catch(e: Exception) { error = e.message } }
+    fun saveLocalWorkBookmark(fic:Fic,notes:String,tags:String,download:Boolean)=load {
+        withContext(Dispatchers.IO+ArchiveRequestContext()) {
+            if(download && library.load(fic.id)==null){val content=if(selected?.id==fic.id && chapters.isNotEmpty())chapters else archive.read(fic.id).first;library.saveOffline(fic,content)}
+            library.localBookmark(fic,true,notes.trim(),tags.trim())
+        };refreshLibrary();notice="Local bookmark saved."
+    }
+    fun removeLocalWorkBookmark(fic:Fic){try{library.localBookmark(fic,false);refreshLibrary()}catch(e:Exception){error=e.message}}
     fun refreshBookmarks() { try { bookmarks = selected?.let { library.bookmarks(it.id) }.orEmpty() } catch(e: Exception) { error = e.message } }
     fun addBookmark(title: String) {
         val fic = selected ?: return

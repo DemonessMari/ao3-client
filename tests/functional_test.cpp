@@ -598,7 +598,8 @@ private slots:
         MainWindow window;window.show();auto *network=installNetwork(window);QTest::qWait(30);network->page=html.toUtf8();
         window.showComments("123");
         QTRY_VERIFY(window.m_commentsText->toPlainText().contains("Hello & 世界."));
-        QCOMPARE(network->requests.last().path(),QString("/works/123/comments"));
+        QCOMPARE(network->requests.last().path(),QString("/works/123/comments"));QCOMPARE(QUrlQuery(network->requests.last()).queryItemValue("show_comments"),QString("true"));
+        QVERIFY(!parseCommentPage("<div id='comments_placeholder' style='display:none'></div>").error.isEmpty());
         QCOMPARE(window.m_contentStack->currentWidget(),window.m_commentsPage);QVERIFY(window.m_commentsNext->isEnabled());
         QTest::mouseClick(window.m_commentsNext,Qt::LeftButton);
         QTRY_COMPARE(window.m_commentsCurrent,2);QCOMPARE(QUrlQuery(network->requests.last()).queryItemValue("page"),QString("2"));
@@ -649,11 +650,13 @@ private slots:
         QTemporaryDir source,destination; QFile fixture(QString(AO3_FIXTURE_DIR)+"/library-backup-v1.json"); QVERIFY(fixture.open(QIODevice::ReadOnly));
         const auto data=QJsonDocument::fromJson(fixture.readAll()).object(); QString error;
         QVERIFY2(LibraryBackup::merge(data,&error,ReadingLibrary(source.path())),qPrintable(error));
+        Work saved; saved.id="987654321"; saved.title="Saved"; QVERIFY(ReadingLibrary(source.path()).localBookmark(saved,true,"Private notes","comfort, long"));
         const auto snapshot=LibraryBackup::snapshot(ReadingLibrary(source.path()));
         const auto bytes=QJsonDocument(snapshot).toJson(); QVERIFY(!bytes.contains("cookies")); QVERIFY(!bytes.contains("translation/key"));
         QVERIFY2(LibraryBackup::merge(snapshot,&error,ReadingLibrary(destination.path())),qPrintable(error));
         QVERIFY(LibraryBackup::merge(snapshot,&error,ReadingLibrary(destination.path())));
         ReadingLibrary imported(destination.path()); QCOMPARE(imported.entries().size(),1); QCOMPARE(imported.load("987654321").size(),2);
+        QCOMPARE(imported.entries().first().toObject().value("localTags").toString(),QString("comfort, long")); QCOMPARE(imported.entries().first().toObject().value("localNotes").toString(),QString("Private notes"));
         QVERIFY(imported.entries().first().toObject().value("favorite").toBool()); QCOMPARE(QSettings().value("bookmarks/987654321").toList().size(),1);
         auto invalid=data; auto works=invalid.value("works").toArray(); auto entry=works.first().toObject(); auto work=entry.value("work").toObject(); work["id"]="../escape"; entry["work"]=work; works[0]=entry; invalid["works"]=works;
         QVERIFY(!LibraryBackup::merge(invalid,&error,imported)); QCOMPARE(imported.entries().size(),1);

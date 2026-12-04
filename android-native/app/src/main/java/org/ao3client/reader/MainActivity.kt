@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
             val readingFamily=readerFontFamily(model)
             val interfaceFamily=if(useImportedInterfaceFont(model.preferences))readingFamily else FontFamily.Default
             val typography=remember(interfaceFamily) {interfaceTypography(interfaceFamily)}
-            val skin=model.appSkin
+            val skin=if(model.accessibility.highContrast)accessibleSkin(model.appSkin,(model.appSkin?.colorScheme()?.background ?: colors.background).let{it.luminance()<.5f}) else model.appSkin
             val density=androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(LocalSkinTypography provides typography, LocalAppSkin provides skin, LocalSkinRadius provides skin?.takeIf{it.version>=2}?.cornerRadius, androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density*(skin?.uiScale ?: 1.0).toFloat(),density.fontScale)) {
                 MaterialTheme(colorScheme = skin?.colorScheme() ?: colors,typography=typography,shapes=skin?.takeIf{it.version>=2}?.shapes() ?: Shapes()) {
@@ -85,13 +86,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun ClientApp(vm: ClientState) {
-    vm.pendingAccountForm?.let{pending->AlertDialog(onDismissRequest={vm.pendingAccountForm=null},title={Text("Discard changes?")},text={Text("Discard your unsaved changes and load this form from AO3?")},confirmButton={SkinTextButton(onClick={vm.pendingAccountForm=null;vm.showAccountEditor(pending.first,pending.second,pending.third,true)}){Text("Discard")}},dismissButton={SkinTextButton(onClick={vm.pendingAccountForm=null}){Text("Cancel")}})}
-    if(vm.notice!=null) AlertDialog(onDismissRequest={vm.notice=null},title={Text("AO3 Client")},text={Text(vm.notice.orEmpty())},confirmButton={SkinTextButton(onClick={vm.notice=null}) { Text("OK") }})
+    vm.pendingAccountForm?.let{pending->AlertDialog(onDismissRequest={vm.pendingAccountForm=null},title={Text("Discard changes?")},text={Text("Discard your unsaved changes and load this form from AO3?")},confirmButton={SkinTextButton(onClick={vm.pendingAccountForm=null;vm.showAccountEditor(pending.first,pending.second,pending.third,true)}){ActionLabel("Discard")}},dismissButton={SkinTextButton(onClick={vm.pendingAccountForm=null}){ActionLabel("Cancel")}})}
+    if(vm.notice!=null) AlertDialog(onDismissRequest={vm.notice=null},title={Text("AO3 Client")},text={Text(vm.notice.orEmpty())},confirmButton={SkinTextButton(onClick={vm.notice=null}) { ActionLabel("OK") }})
     if(vm.settingsConfirmation) AlertDialog(
         onDismissRequest = { vm.settingsConfirmation = false },
         title = { Text("Settings saved") },
         text = { Text("Language and translation settings saved.") },
-        confirmButton = { SkinTextButton(onClick = { vm.settingsConfirmation = false }) { Text("OK") } }
+        confirmButton = { SkinTextButton(onClick = { vm.settingsConfirmation = false }) { ActionLabel("OK") } }
     )
     val keyboard = LocalSoftwareKeyboardController.current
     BackHandler(vm.screen !in listOf("home", "reader")) {
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
                 "skins" -> SkinControls(vm)
                 "settings" -> SettingsScreen(vm)
                 "login" -> LoginScreen(vm)
-                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfilePicture(vm,vm.username.orEmpty()); Text(vm.username.orEmpty(), style = MaterialTheme.typography.headlineSmall); LocalProfilePictureControls(vm); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); HorizontalDivider(); NativeAccountLinks(vm); HorizontalDivider(); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession){Text("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout) { Text("Sign out") } }
+                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfilePicture(vm,vm.username.orEmpty()); Text(vm.username.orEmpty(), style = MaterialTheme.typography.headlineSmall); LocalProfilePictureControls(vm); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); HorizontalDivider(); NativeAccountLinks(vm); HorizontalDivider(); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession){ActionLabel("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout) { ActionLabel("Sign out") } }
             }
         }
     }
@@ -172,7 +173,7 @@ class MainActivity : ComponentActivity() {
     val account: @Composable () -> Unit = {
         if(vm.screen !in listOf("login","settings")) {
             val user=vm.username
-            if(user==null)SkinTextButton(onClick={vm.navigate("login")}) {Text("Sign in")}
+            if(user==null)SkinTextButton(onClick={vm.navigate("login")}) {ActionLabel("Sign in")}
             else {
                 var expanded by remember(user) { mutableStateOf(false) }
                 Box {
@@ -221,12 +222,12 @@ class MainActivity : ComponentActivity() {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("Home",style=MaterialTheme.typography.headlineMedium)}
         item {Text("${vm.libraryEntries.size} recent works · ${vm.libraryEntries.count{it.offline}} offline · ${vm.libraryEntries.count{it.favorite}} favorites")}
-        item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){Text("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){Text("Library")};SkinOutlinedButton(onClick=vm::showSkins){Text("App skin")}}}
+        item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){ActionLabel("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){ActionLabel("Library")};SkinOutlinedButton(onClick=vm::showSkins){ActionLabel("App skin")}}}
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
         if(vm.libraryEntries.isEmpty())item{Text("No recent reads.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
-        item {SkinOutlinedButton(onClick={vm.navigate("help")},modifier=Modifier.fillMaxWidth()){Text("AO3 help")}}
-        item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){Text("Browse AO3 website")}}
+        item {SkinOutlinedButton(onClick={vm.navigate("help")},modifier=Modifier.fillMaxWidth()){ActionLabel("AO3 help")}}
+        item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){ActionLabel("Browse AO3 website")}}
     }
 }
 @Composable private fun HelpScreen(vm:ClientState) {
@@ -244,8 +245,8 @@ class MainActivity : ComponentActivity() {
         if(!vm.ownWorks) {
             item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 listOf("people" to "People","tags" to "Tags","bookmarks" to "Bookmarks").forEach{(kind,title)->SkinTextButton(onClick={vm.startDiscovery(kind)}){Text(title)}}
-                SkinTextButton(onClick={vm.showArchiveList("media")}){Text("Fandoms")}
-                SkinTextButton(onClick={vm.showTools("/collections")}){Text("Collections")}
+                SkinTextButton(onClick={vm.showArchiveList("media")}){ActionLabel("Fandoms")}
+                SkinTextButton(onClick={vm.showTools("/collections")}){ActionLabel("Collections")}
             }}
             item {Row(verticalAlignment=Alignment.CenterVertically) {
                 SkinOutlinedTextField(vm.query,{vm.query=it},Modifier.weight(1f),placeholder={Text("Title, author, keywords")},singleLine=true,
@@ -290,8 +291,8 @@ class MainActivity : ComponentActivity() {
         }
         Surface(tonalElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SkinOutlinedButton(onClick = { vm.filterDraft = emptyMap() }) { Text("Reset") }
-                SkinButton(onClick = { vm.filters = vm.filterDraft; vm.search() }, Modifier.weight(1f)) { Text("Apply and search") }
+                SkinOutlinedButton(onClick = { vm.filterDraft = emptyMap() }) { ActionLabel("Reset") }
+                SkinButton(onClick = { vm.filters = vm.filterDraft; vm.search() }, Modifier.weight(1f)) { ActionLabel("Apply and search") }
             }
         }
     }
@@ -351,7 +352,7 @@ class MainActivity : ComponentActivity() {
         Column { if(formats.isEmpty()) Text("AO3 has no download formats available for this work.")
             formats.forEach { item -> SkinTextButton(onClick={downloadWorkId=fic.id;downloadUrl=item.url;downloadFormat=item.format;vm.officialDownloads=null;saveDownload.launch(item.filename)}) { Text(item.format.uppercase()) } }
         }
-    },confirmButton={SkinTextButton(onClick={vm.officialDownloads=null}) { Text("Close") }}) }
+    },confirmButton={SkinTextButton(onClick={vm.officialDownloads=null}) { ActionLabel("Close") }}) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(fic.title, style = MaterialTheme.typography.headlineMedium)
         Text("by ${fic.author}",modifier=if(fic.authorPath.isNotBlank())Modifier.clickable(role=androidx.compose.ui.semantics.Role.Button){vm.showProfile(fic.authorPath)} else Modifier,style=MaterialTheme.typography.titleMedium,color=if(fic.authorPath.isNotBlank())MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,textDecoration=if(fic.authorPath.isNotBlank())androidx.compose.ui.text.style.TextDecoration.Underline else null)
@@ -367,6 +368,7 @@ class MainActivity : ComponentActivity() {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){KudosButton(vm,fic.id);WorkAccountButton(vm,fic.id)}
         MenuRow("Series",onClick={vm.showSeries()},enabled=!vm.loading)
         MenuRow("Comments",onClick={vm.showComments(fic.id)})
+        LocalWorkBookmarkButton(vm,fic,menu=true)
         MenuRow("Download",onClick={vm.fetchOfficialDownloads(fic.id)},enabled=!vm.loading)
         Ao3WorkLinks(vm,fic.id)
 
@@ -379,8 +381,8 @@ class MainActivity : ComponentActivity() {
         Text("Sign in to AO3", style = MaterialTheme.typography.headlineMedium)
         SkinOutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Username or email") }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
         SkinOutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); vm.login(name, password); password = "" }))
-        SkinButton(onClick = { keyboard?.hide(); vm.login(name, password); password = "" }, enabled = name.isNotBlank() && password.isNotEmpty() && !vm.loading, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Sign in") }
-        SkinOutlinedButton(onClick={keyboard?.hide();password="";vm.openWebsite(Archive.BASE+"/users/login")},modifier=Modifier.fillMaxWidth()) {Text("Sign in on AO3 website")}
+        SkinButton(onClick = { keyboard?.hide(); vm.login(name, password); password = "" }, enabled = name.isNotBlank() && password.isNotEmpty() && !vm.loading, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel("Sign in") }
+        SkinOutlinedButton(onClick={keyboard?.hide();password="";vm.openWebsite(Archive.BASE+"/users/login")},modifier=Modifier.fillMaxWidth()) {ActionLabel("Sign in on AO3 website")}
     }
 }
 @Composable fun ReadingAppearanceControls(vm: ClientState) {
@@ -414,6 +416,7 @@ class MainActivity : ComponentActivity() {
     Text("Sample text.\n\nSecond paragraph.",modifier=Modifier.fillMaxWidth().background(previewColors.background).padding(horizontal=prefs.margin.dp,vertical=12.dp),color=previewColors.onBackground,textAlign=readingAlignment(prefs.alignment),
         fontFamily = readerFontFamily(vm),
         fontSize = prefs.fontSize.sp, lineHeight = (prefs.fontSize * prefs.lineSpacing).sp)
+    AccessibilityControls(vm)
 }
 
 @Composable fun SettingsScreen(vm: ClientState) {
@@ -444,7 +447,7 @@ class MainActivity : ComponentActivity() {
             Text("API key (optional)", style = MaterialTheme.typography.labelLarge)
             SkinOutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth().semantics { contentDescription = "API key (optional)" }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
         }
-        SkinButton(onClick = { vm.savePreferences(vm.preferences.copy(language = language, filterLanguage = filter, service = service, apiKey = apiKey)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save language and translation") }
+        SkinButton(onClick = { vm.savePreferences(vm.preferences.copy(language = language, filterLanguage = filter, service = service, apiKey = apiKey)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { ActionLabel("Save language and translation") }
     }
 }
 
@@ -457,20 +460,20 @@ class MainActivity : ComponentActivity() {
     Text("Library backup",style=MaterialTheme.typography.titleLarge)
     Text("Backups contain reading data, not credentials. Files are not encrypted.",style=MaterialTheme.typography.bodySmall)
     LabeledCheckbox("Include downloaded chapter text",includeDownloads,{includeDownloads=it})
-    SkinOutlinedButton(onClick={export.launch("ao3-library-backup.json")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Export library backup") }
-    SkinOutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Import library backup") }
-    if(confirm!=null) AlertDialog(onDismissRequest={confirm=null},title={Text("Import library backup?")},text={Text("This adds the backup's fics and bookmarks. Existing downloads and progress are kept.")},confirmButton={SkinTextButton(onClick={ val uri=confirm; confirm=null; if(uri!=null)vm.importLibrary { resolver.openInputStream(uri) ?: error("Cannot read backup") } }) { Text("Import") }},dismissButton={SkinTextButton(onClick={confirm=null}) { Text("Cancel") }})
+    SkinOutlinedButton(onClick={export.launch("ao3-library-backup.json")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { ActionLabel("Export library backup") }
+    SkinOutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { ActionLabel("Import library backup") }
+    if(confirm!=null) AlertDialog(onDismissRequest={confirm=null},title={Text("Import library backup?")},text={Text("This adds the backup's fics and bookmarks. Existing downloads and progress are kept.")},confirmButton={SkinTextButton(onClick={ val uri=confirm; confirm=null; if(uri!=null)vm.importLibrary { resolver.openInputStream(uri) ?: error("Cannot read backup") } }) { ActionLabel("Import") }},dismissButton={SkinTextButton(onClick={confirm=null}) { ActionLabel("Cancel") }})
 }
 
 @Composable fun LibraryScreen(vm: ClientState) {
     var removeEntry by remember{mutableStateOf<LibraryEntry?>(null)}
     var filter by rememberSaveable { mutableStateOf("recent") }
     var query by rememberSaveable { mutableStateOf("") }
-    val entries = vm.libraryEntries.filter { (filter != "offline" || it.offline) && (filter != "favorites" || it.favorite) && (it.fic.title.contains(query, true) || it.fic.author.contains(query, true)) }
+    val entries = vm.libraryEntries.filter { (filter != "offline" || it.offline) && (filter != "favorites" || it.favorite) && (filter != "bookmarks" || it.bookmarked) && (it.fic.title.contains(query, true) || it.fic.author.contains(query, true) || it.localTags.contains(query,true) || it.localNotes.contains(query,true)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SkinOutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search library") }, singleLine = true) }
         item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("recent" to "Recent", "offline" to "Offline", "favorites" to "Favorites").forEach { (value, title) -> FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(title) }) }
+            listOf("recent" to "Recent", "offline" to "Offline", "favorites" to "Favorites", "bookmarks" to "Bookmarks").forEach { (value, title) -> FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(title) }) }
         } }
         if(entries.isEmpty()) item { Text("No works.") }
         items(entries, key = { it.fic.id }) { entry ->
@@ -478,21 +481,23 @@ class MainActivity : ComponentActivity() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(entry.fic.title, style = MaterialTheme.typography.titleLarge)
                     Text("by ${entry.fic.author}")
+                    if(entry.localTags.isNotBlank())Text(entry.localTags,style=MaterialTheme.typography.bodyMedium)
                     Text(if(entry.offline) "Available offline" else "Needs AO3 to reopen", style = MaterialTheme.typography.labelLarge)
                     if(entry.offline)Text("Saved · "+(if(entry.savedAt>0)java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(entry.savedAt)) else "Date unavailable")+" · "+android.text.format.Formatter.formatShortFileSize(LocalContext.current,entry.savedBytes),style=MaterialTheme.typography.bodySmall)
                     Text("Last read · " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(entry.openedAt)), style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         IconToggleButton(checked=entry.favorite,onCheckedChange={vm.favorite(entry.fic.id,it)},modifier=Modifier.size(48.dp).semantics {contentDescription=if(entry.favorite) "Remove local favorite" else "Add local favorite";stateDescription=if(entry.favorite) "Favorited locally" else "Not favorited"}) {Icon(if(entry.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,null)}
+                        LocalWorkBookmarkButton(vm,entry.fic)
                         if(entry.offline){
                             SkinTextButton(onClick={vm.updateOffline(entry)},enabled=!vm.loading){Icon(Icons.Default.Refresh,null);Spacer(Modifier.width(6.dp));Text("Update offline copy")}
-                            SkinTextButton(onClick={removeEntry=entry},enabled=!vm.loading){Text("Remove download")}
+                            SkinTextButton(onClick={removeEntry=entry},enabled=!vm.loading){ActionLabel("Remove download")}
                         }
                     }
                 }
             }
         }
     }
-    removeEntry?.let{entry->AlertDialog(onDismissRequest={removeEntry=null},title={Text("Remove offline copy?")},text={Text("Remove the saved text for “${entry.fic.title}”? Favorites, bookmarks and reading position are kept.")},confirmButton={SkinTextButton(onClick={removeEntry=null;vm.removeOffline(entry.fic.id)}){Text("Remove")}},dismissButton={SkinTextButton(onClick={removeEntry=null}){Text("Cancel")}})}
+    removeEntry?.let{entry->AlertDialog(onDismissRequest={removeEntry=null},title={Text("Remove offline copy?")},text={Text("Remove the saved text for “${entry.fic.title}”? Favorites, bookmarks and reading position are kept.")},confirmButton={SkinTextButton(onClick={removeEntry=null;vm.removeOffline(entry.fic.id)}){ActionLabel("Remove")}},dismissButton={SkinTextButton(onClick={removeEntry=null}){ActionLabel("Cancel")}})}
 
 }
 
@@ -508,7 +513,7 @@ class MainActivity : ComponentActivity() {
             LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){ProfilePicture(vm,vm.profileUser,profile?.avatarUrl.orEmpty(),profile?.avatarAlt.orEmpty());Text(vm.profileUser,Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium)} }
                 item{EntitySubscriptionButton(vm,"User",vm.profileUser)}
-                if(vm.username!=null)item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(vm.username==vm.profileUser){SkinTextButton(onClick={vm.showAccountEditor("profile")}){Text("Edit profile")};SkinTextButton(onClick={vm.showArchiveList("pseuds")}){Text("Pseuds")}}else{SkinOutlinedButton(onClick={vm.showAccountEditor("mute",vm.profileUser)}){Text("Mute")};SkinOutlinedButton(onClick={vm.showAccountEditor("block",vm.profileUser)}){Text("Block")}}}}
+                if(vm.username!=null)item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(vm.username==vm.profileUser){SkinTextButton(onClick={vm.showAccountEditor("profile")}){ActionLabel("Edit profile")};SkinTextButton(onClick={vm.showArchiveList("pseuds")}){ActionLabel("Pseuds")}}else{SkinOutlinedButton(onClick={vm.showAccountEditor("mute",vm.profileUser)}){ActionLabel("Mute")};SkinOutlinedButton(onClick={vm.showAccountEditor("block",vm.profileUser)}){ActionLabel("Block")}}}}
                 if(profile != null) {
                     if(profile.title.isNotBlank()) item { Text(profile.title, style = MaterialTheme.typography.titleLarge) }
                     if(profile.details.isNotBlank()) item { Text(profile.details) }
@@ -536,9 +541,9 @@ class MainActivity : ComponentActivity() {
         if(entries!=null && entries.isEmpty())Text("This work is not part of a series.")
         entries?.forEach {entry->
             Text(entry.position,style=MaterialTheme.typography.titleMedium)
-            SkinOutlinedButton(onClick={vm.showArchiveList("series",entry.id)}){Text("View series")}
-            SkinButton(onClick={entry.previous?.let(vm::openSeriesWork)},enabled=entry.previous!=null && !vm.loading,modifier=Modifier.fillMaxWidth()){Text("Previous work")}
-            SkinButton(onClick={entry.next?.let(vm::openSeriesWork)},enabled=entry.next!=null && !vm.loading,modifier=Modifier.fillMaxWidth()){Text("Next work")}
+            SkinOutlinedButton(onClick={vm.showArchiveList("series",entry.id)}){ActionLabel("View series")}
+            SkinButton(onClick={entry.previous?.let(vm::openSeriesWork)},enabled=entry.previous!=null && !vm.loading,modifier=Modifier.fillMaxWidth()){ActionLabel("Previous work")}
+            SkinButton(onClick={entry.next?.let(vm::openSeriesWork)},enabled=entry.next!=null && !vm.loading,modifier=Modifier.fillMaxWidth()){ActionLabel("Next work")}
             HorizontalDivider()
         }
     }

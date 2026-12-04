@@ -42,6 +42,7 @@ protected:
     void hideEvent(QHideEvent *event) override;
     bool eventFilter(QObject *, QEvent *) override;
 signals:
+    void localBookmarkRequested(const Work &work);
     void storageRequested();
     void seriesRequested(const QString &workId);
     void archiveRequested(const QUrl &url);

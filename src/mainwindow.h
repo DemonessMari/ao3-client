@@ -53,6 +53,8 @@ private slots:
     void showLoginView();
 
 private:
+    void editLocalBookmark(const Work &work);
+    QMap<QString,Work> m_localBookmarkDownloads;
     QTimer *m_draftTimer=nullptr;
     QString m_commentDraftOwner,m_submittedDraftTarget;
     bool saveLocalDrafts();

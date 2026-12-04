@@ -15,6 +15,11 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void localBookmarkMetadataAndPictureCropAreStable(){
+  QTemporaryDir directory;ReadingLibrary library(directory.path());Work work;work.id="123";work.title="Work";QVERIFY(library.localBookmark(work,true,"Notes","comfort, long"));QVERIFY(library.saveOffline(work,{{"One","Text"}}));QCOMPARE(library.entries().first().toObject().value("localTags").toString(),QString("comfort, long"));QVERIFY(library.entries().first().toObject().value("localBookmark").toBool());
+  QImage image(400,200,QImage::Format_ARGB32);image.fill(Qt::blue);PictureCropView crop(image);crop.zoom=2;crop.x=1;crop.y=0;QCOMPARE(crop.source(),QRect(300,0,100,100));QCOMPARE(crop.cropped().size(),QSize(256,256));
+ }
+
  void localProfilePicturesPersistSeparatelyAndRejectBadImports(){
   QStandardPaths::setTestModeEnabled(true);QTemporaryDir dir;const auto owner="picture-test-"+QUuid::createUuid().toString();QImage source(400,200,QImage::Format_ARGB32);source.fill(Qt::green);const auto input=dir.filePath("image.png");QVERIFY(source.save(input));
   QVERIFY(LocalProfilePicture::save(owner,input));QCOMPARE(LocalProfilePicture::load(owner).size(),QSize(256,128));QVERIFY(LocalProfilePicture::load(owner+"other").isNull());QVERIFY(!LocalProfilePicture::save(owner,dir.filePath("missing.png")));QVERIFY(!LocalProfilePicture::load(owner).isNull());QVERIFY(LocalProfilePicture::remove(owner));QVERIFY(LocalProfilePicture::load(owner).isNull());

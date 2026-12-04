@@ -23,6 +23,7 @@
 #include <QStyleOptionButton>
 #include <QPainter>
 #include <QTimer>
+#include <QCursor>
 #include <QEvent>
 #include <QDoubleSpinBox>
 #include <QSpinBox>
@@ -54,6 +55,7 @@ public:
     NativeSkinStyle():QProxyStyle(QStyleFactory::create("Fusion")){}
     double scale=1;int radius=8;bool custom=false;AppSkin skin;
     int pixelMetric(PixelMetric metric,const QStyleOption *option=nullptr,const QWidget *widget=nullptr)const override {
+        if(metric==PM_CheckBoxLabelSpacing || metric==PM_RadioButtonLabelSpacing)return qRound(12*scale);
         const auto rule=skin.component(skinRole(widget));
         if(metric==PM_ButtonMargin && rule.contains("padding"))return rule.value("padding").toInt()*2;
         const int value=QProxyStyle::pixelMetric(metric,option,widget);
@@ -87,16 +89,23 @@ public:
         const auto *button=qstyleoption_cast<const QStyleOptionButton *>(option);if(!button)return;
         if(button->features & QStyleOptionButton::Flat){
             painter->save();
-            if(button->state & (State_MouseOver|State_Sunken|State_On|State_HasFocus)){
+            if((button->state & (State_Sunken|State_On)) || ((button->state & State_MouseOver) && widget && widget->rect().contains(widget->mapFromGlobal(QCursor::pos())))){
                 painter->setPen(QPen(button->palette.color(QPalette::WindowText),2));
-                painter->drawLine(button->rect.bottomLeft()+QPoint(8,-2),button->rect.bottomRight()+QPoint(-8,-2));
+                const auto content=subElementRect(SE_PushButtonContents,button,widget);
+                const int textWidth=button->fontMetrics.horizontalAdvance(QString(button->text).remove('&'));
+                const int iconWidth=button->icon.isNull()?0:button->iconSize.width()+4;
+                const int total=qMin(content.width(),textWidth+iconWidth);
+                const int left=content.center().x()-total/2+iconWidth;
+                const int y=button->fontMetrics.boundingRect(content,Qt::AlignCenter|Qt::TextShowMnemonic,button->text).bottom()+1;
+                painter->drawLine(left,y,left+qMin(textWidth,content.width()-iconWidth),y);
             }
             painter->restore();
             auto label=*button;label.palette.setColor(QPalette::ButtonText,button->palette.color(QPalette::WindowText));
-            QProxyStyle::drawControl(CE_PushButtonLabel,&label,painter,widget);return;
+            QProxyStyle::drawControl(CE_PushButtonLabel,&label,painter,widget);
+            if((button->state & State_HasFocus) && (button->state & State_KeyboardFocusChange)){painter->save();painter->setPen(QPen(button->palette.color(QPalette::Highlight),1,Qt::DotLine));painter->setBrush(Qt::NoBrush);painter->drawRect(subElementRect(SE_PushButtonFocusRect,button,widget));painter->restore();}return;
         }
         const bool enabled=button->state & State_Enabled;
-        const bool active=button->state & (State_Sunken|State_On|State_MouseOver);
+        const bool active=(button->state & (State_Sunken|State_On)) || ((button->state & State_MouseOver) && widget && widget->rect().contains(widget->mapFromGlobal(QCursor::pos())));
         const auto group=enabled?QPalette::Active:QPalette::Disabled;
         painter->save();painter->setRenderHint(QPainter::Antialiasing);
         const auto rule=skinRole(widget)=="buttons"?skin.component("buttons"):QJsonObject();const double width=rule.value("borderWidth").toDouble(button->state & State_HasFocus?2:1);
@@ -206,10 +215,13 @@ public:using QObject::QObject;
 
 
 AppSkin resolvedAppSkin(bool dark) {
-    if(QSettings().value("appearance/followSystem",false).toBool())return AppSkin::preset(dark?1:0);
-    AppSkin skin;if(!customAppSkin(skin))skin=AppSkin::preset(0);return skin;
+    AppSkin skin;if(QSettings().value("appearance/followSystem",false).toBool())skin=AppSkin::preset(dark?1:0);else if(!customAppSkin(skin))skin=AppSkin::preset(0);
+    if(QSettings().value("accessibility/highContrast",false).toBool()){const bool night=QColor(skin.background).lightnessF()<.5;skin.background=skin.surface=night?"#000000":"#FFFFFF";skin.text=night?"#FFFFFF":"#000000";skin.accent=night?"#FFFF00":"#000080";skin.onAccent=night?"#000000":"#FFFFFF";skin.components={};skin.images={};skin.layers={};skin.version=3;}
+    return skin;
 }
+
 bool readerAppSkin(AppSkin &skin) {
+    if(QSettings().value("accessibility/highContrast",false).toBool()){skin=resolvedAppSkin(false);return true;}
     if(QSettings().value("appearance/followSystem",false).toBool()){skin=resolvedAppSkin(QGuiApplication::styleHints()->colorScheme()==Qt::ColorScheme::Dark);return true;}
     return customAppSkin(skin);
 }

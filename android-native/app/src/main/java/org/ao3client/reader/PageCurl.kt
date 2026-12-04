@@ -169,7 +169,7 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
     val pad=with(density) { Offset(vm.preferences.margin.dp.toPx(),20.dp.toPx()) }
     LaunchedEffect(index) { changed(index) }
     fun settle(commit:Boolean) { busy=true; scope.launch {
-        if(vm.pageAnimation && target!=index) animate(phase,if(commit) 1f else 0f,animationSpec=tween(420)) { value,_->phase=value }
+        if((vm.pageAnimation && !vm.accessibility.reduceMotion) && target!=index) animate(phase,if(commit) 1f else 0f,animationSpec=tween(420)) { value,_->phase=value }
         if(commit) index=target
         phase=0f; target=index; busy=false
     } }
@@ -202,7 +202,7 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
                     }
                     when(val action=tapZoneAction(point.x/size.width,vm.tapLeft,vm.tapCenter,vm.tapRight,vm.tapEdge)){-1,1->turn(action);2->vm.textOnly=!vm.textOnly}
                 }
-            }.pointerInput(index,vm.pageAnimation) {
+            }.pointerInput(index,(vm.pageAnimation && !vm.accessibility.reduceMotion)) {
                 detectHorizontalDragGestures(
                     onDragStart={ if(!busy) { drag=0f; phase=0f; target=index } },
                     onHorizontalDrag={ change, amount -> if(!busy) { change.consume(); drag+=amount; target=(index+if(drag<0) 1 else -1).coerceIn(pages.indices); phase=(abs(drag)/size.width).coerceIn(0f,1f) } },
@@ -211,7 +211,7 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
                 )
             }) {
                 val canvas=drawContext.canvas.nativeCanvas; canvas.save(); canvas.clipRect(0f,0f,size.width,size.height)
-                if(target==index || !vm.pageAnimation) { drawRect(paper); drawText(old,color=ink,topLeft=pad) }
+                if(target==index || !(vm.pageAnimation && !vm.accessibility.reduceMotion)) { drawRect(paper); drawText(old,color=ink,topLeft=pad) }
                 else if(target>index) paperTurn(old,other,phase,paper,ink,pad)
                 else paperTurn(other,old,1-phase,paper,ink,pad)
                 canvas.restore()

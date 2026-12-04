@@ -26,7 +26,7 @@ object ReadingActions {
 @Composable
 fun WorkAccountButton(vm:ClientState,id:String,menu:Boolean=false) {
     var choosing by remember(id) { mutableStateOf(false) }
-    if(vm.username!=null){if(menu)MenuRow("AO3 account",onClick={choosing=true},enabled=id !in vm.accountPending) else SkinOutlinedButton(onClick={choosing=true},enabled=id !in vm.accountPending){Text("AO3 account")}}
+    if(vm.username!=null){if(menu)MenuRow("AO3 account",onClick={choosing=true},enabled=id !in vm.accountPending) else SkinOutlinedButton(onClick={choosing=true},enabled=id !in vm.accountPending){ActionLabel("AO3 account")}}
     if(choosing)AlertDialog(onDismissRequest={choosing=false},title={Text("AO3 account")},text={
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().heightIn(max=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp*.6f).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             MenuRow("Add or edit AO3 bookmark",onClick={choosing=false;vm.editArchiveBookmark(id)})
@@ -35,5 +35,5 @@ fun WorkAccountButton(vm:ClientState,id:String,menu:Boolean=false) {
             MenuRow("Subscribe to work",onClick={choosing=false;vm.setWorkSubscribed(id,true)})
             MenuRow("Unsubscribe from work",onClick={choosing=false;vm.setWorkSubscribed(id,false)})
         }
-    },confirmButton={SkinTextButton(onClick={choosing=false}) { Text("Cancel") }})
+    },confirmButton={SkinTextButton(onClick={choosing=false}) { ActionLabel("Cancel") }})
 }

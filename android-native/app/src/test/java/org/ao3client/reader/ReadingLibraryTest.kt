@@ -9,6 +9,9 @@ import java.io.File
 class ReadingLibraryTest {
     @get:Rule val directory = TemporaryFolder()
     private val fic = Fic("123", "Title 世界", "Author", summary = "Summary")
+    @Test fun localBookmarkTagsSurviveOfflineUpdatesAndReopening(){
+      val root=java.nio.file.Files.createTempDirectory("bookmark-tags").toFile();try{val l=ReadingLibrary(root);val f=Fic("123","Work","Writer");l.localBookmark(f,true,"Private notes","comfort, favorites");l.saveOffline(f,listOf(Chapter("One","Text")));l.remember(f.copy(title="New title"));val e=ReadingLibrary(root).entries().single();assertTrue(e.bookmarked);assertEquals("Private notes",e.localNotes);assertEquals("comfort, favorites",e.localTags);l.removeOffline(f.id);assertTrue(l.entries().single().bookmarked)}finally{root.deleteRecursively()}
+    }
     @Test fun updatingAnOfflineCopyPreservesFavoritesBookmarksAndSaveMetadata() {
         val library=ReadingLibrary(directory.newFolder());library.saveOffline(fic,listOf(Chapter("One","Original")))
         library.favorite(fic.id,true);library.addBookmark(fic.id,"Here",0,1,0)

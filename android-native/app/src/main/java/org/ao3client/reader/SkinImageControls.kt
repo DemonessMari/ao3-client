@@ -51,15 +51,15 @@ internal fun importSkinImage(bytes:ByteArray):SkinImage {
         SkinOutlinedTextField(asset.credit,{vm.draftSkinImages=vm.draftSkinImages+(id to asset.copy(credit=it.take(1024)))},Modifier.fillMaxWidth(),label={Text("Image credit")})
         Text(asset.license,style=MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            SkinOutlinedButton(onClick={addLayer(id)},enabled=vm.draftSkinLayers.size<8){Text("Add layer")}
-            SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filter{it.image!=id};vm.draftSkinImages=vm.draftSkinImages-id}){Text("Remove image")}
+            SkinOutlinedButton(onClick={addLayer(id)},enabled=vm.draftSkinLayers.size<8){ActionLabel("Add layer")}
+            SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filter{it.image!=id};vm.draftSkinImages=vm.draftSkinImages-id}){ActionLabel("Remove image")}
         }
     }}}
     vm.draftSkinLayers.forEachIndexed{index,layer->key(index,layer.image){
         var expanded by rememberSaveable{mutableStateOf(false)}
         fun update(value:SkinLayer){vm.draftSkinLayers=vm.draftSkinLayers.toMutableList().also{it[index]=value}}
         OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){Text("${index+1}. ${layer.target} · ${layer.placement}",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall);SkinTextButton(onClick={expanded=!expanded}){Text(if(expanded)"Collapse" else "Edit")};SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filterIndexed{i,_->i!=index}}){Text("Remove")}}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("${index+1}. ${layer.target} · ${layer.placement}",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall);SkinTextButton(onClick={expanded=!expanded}){Text(if(expanded)"Collapse" else "Edit")};SkinTextButton(onClick={vm.draftSkinLayers=vm.draftSkinLayers.filterIndexed{i,_->i!=index}}){ActionLabel("Remove")}}
             if(expanded){
                 val fillsArea=layer.placement=="background" && layer.fit=="cover"
                 Text("Target");FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){listOf("window","header","cards").forEach{v->FilterChip(selected=layer.target==v,onClick={update(layer.copy(target=v,placement=if(v!="header" && layer.placement=="banner")"overlay" else layer.placement))},label={Text(v)})}}

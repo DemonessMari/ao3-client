@@ -520,7 +520,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
     fun comments(workId:String,page:Int=1):CommentPage {
         require((workId.matches(Regex("\\d+")) || workId.matches(Regex("comment:[0-9]+"))) && page>0)
         val route=if(workId.startsWith("comment:")) "/comments/"+workId.removePrefix("comment:") else "/works/$workId/comments"
-        return CommentParser.parse(request("$route?page=$page"),page)
+        return CommentParser.parse(request("$route?show_comments=true&view_adult=true&page=$page"),page)
     }
     private fun persistCookies(user:String?=null,agent:String?=null) {
         val saved=JSONArray()
