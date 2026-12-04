@@ -651,14 +651,14 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun exportLibrary(openStream: () -> java.io.OutputStream, includeDownloads:Boolean = true) = load {
         saveProgress()
         withContext(Dispatchers.IO+ArchiveRequestContext()) { openStream().bufferedWriter().use { val data=LibraryBackup.snapshot(library,storage,includeDownloads).toString(); require(data.toByteArray(Charsets.UTF_8).size<=LibraryBackup.MAX_BYTES) { "Backup exceeds 100 MB. Export reading data without downloads, and save large fics separately as text." }; it.write(data) } }
-        notice="Library backup exported. Keep it private: it contains reading history and downloaded text."
+        notice="Library backup exported."
     }
     fun importLibrary(openStream: () -> java.io.InputStream) = load {
         withContext(Dispatchers.IO+ArchiveRequestContext()) { openStream().use {
             val bytes=readBackupBytes(it); require(bytes.size<=LibraryBackup.MAX_BYTES) { "Backup exceeds 100 MB" }
             LibraryBackup.merge(JSONObject(String(bytes,Charsets.UTF_8)),library,storage)
         } }
-        refreshLibrary(); refreshBookmarks(); notice="Library backup imported. Existing downloads and reading positions were kept."
+        refreshLibrary(); refreshBookmarks(); notice="Library backup imported."
     }
     fun refreshLibrary() { try { libraryEntries = library.entries(); if(java.io.File(getApplication<Application>().filesDir,"reading-library").listFiles().orEmpty().any { it.name.contains(".corrupt-") } && !storage.getBoolean("recoveryNoticeShown",false)) { notice="Some damaged library data was preserved and recovered where possible. Check your bookmarks and keep a backup."; storage.edit().putBoolean("recoveryNoticeShown",true).apply() } } catch(e: Exception) { error = e.message } }
     fun openLibrary(entry: LibraryEntry) { selected = entry.fic; readerReturn = "library"; read() }

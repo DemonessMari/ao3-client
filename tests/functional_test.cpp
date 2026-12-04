@@ -78,14 +78,16 @@ public:
     QByteArray page;
     QList<QByteArray> pages;
     QList<QMap<QByteArray,QByteArray>> responseHeaders;
+    QList<int> statuses;
+    QList<QNetworkRequest> sentRequests;
     bool fail = false,failPosts=false;
     int status = 200;
 protected:
     QNetworkReply *createRequest(Operation operation, const QNetworkRequest &request, QIODevice *body) override {
-        requests.append(request.url());
+        requests.append(request.url());sentRequests.append(request);
         operations.append(operation);
         bodies.append(body ? body->readAll() : QByteArray());
-        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail || (failPosts && operation==PostOperation), status,responseHeaders.isEmpty()?QMap<QByteArray,QByteArray>():responseHeaders.takeFirst());
+        return new FixtureReply(request, pages.isEmpty() ? page : pages.takeFirst(), this, fail || (failPosts && operation==PostOperation), statuses.isEmpty()?status:statuses.takeFirst(),responseHeaders.isEmpty()?QMap<QByteArray,QByteArray>():responseHeaders.takeFirst());
     }
 };
 
@@ -530,7 +532,22 @@ private slots:
         window.m_client->saveOfficialDownload("123",QUrl("https://evil.example/downloads/123/A.pdf"),path);
         QCOMPARE(network->requests.size(),requests); QCOMPARE(errors.count(),3);
     }
+    void officialDownloadRedirectsStayOnTheSameWorkAndDoNotSendCookiesToTheDownloadHost() {
+        MainWindow window;auto *network=installNetwork(window);QTest::qWait(50);QTemporaryDir dir;const auto path=dir.filePath("story.pdf");QSignalSpy saved(window.m_client,&AO3Client::officialDownloadSaved);QSignalSpy errors(window.m_client,&AO3Client::errorOccurred);
+        network->page="%PDF-1.4 redirect fixture";network->statuses={301,200};network->responseHeaders={{{"Location","https://download.archiveofourown.org/downloads/123/A.pdf?updated_at=2"}}, {}};
+        window.m_client->saveOfficialDownload("123",QUrl("https://archiveofourown.org/downloads/123/A.pdf"),path);QTRY_COMPARE(saved.count(),1);
+        QCOMPARE(network->requests.last().host(),QString("download.archiveofourown.org"));QCOMPARE(network->sentRequests.last().attribute(QNetworkRequest::CookieLoadControlAttribute).toInt(),int(QNetworkRequest::Manual));QCOMPARE(network->sentRequests.last().attribute(QNetworkRequest::CookieSaveControlAttribute).toInt(),int(QNetworkRequest::Manual));
+        for(const auto &target:QStringList{"https://evil.example/downloads/123/A.pdf","http://download.archiveofourown.org/downloads/123/A.pdf","https://archiveofourown.org/downloads/999/A.pdf","https://archiveofourown.org/users/login","https://download.archiveofourown.org/downloads/123/A.html"}) {
+            network->status=301;network->responseHeaders={{{"Location",target.toUtf8()}}};const int requests=network->requests.size(),failures=errors.count();window.m_client->saveOfficialDownload("123",QUrl("https://archiveofourown.org/downloads/123/A.pdf"),path);QTRY_COMPARE(errors.count(),failures+1);QCOMPARE(network->requests.size(),requests+1);QCOMPARE(saved.count(),1);
+        }
+        QFile file(path);QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),network->page);
+    }
     void officialDownloadLinks() {
+        QVERIFY(archiveDownloadUrl(QUrl("https://download.archiveofourown.org/downloads/123/A.epub")));
+        QVERIFY(!archiveWebUrl(QUrl("https://download.archiveofourown.org/users/login")));
+        QVERIFY(!archiveDownloadUrl(QUrl("https://download.archiveofourown.org/users/login")));
+        QVERIFY(!archiveDownloadUrl(QUrl("https://download.archiveofourown.org.evil.example/downloads/123/A.epub")));
+
         QFile fixture(QStringLiteral(AO3_FIXTURE_DIR "/official-downloads.html")); QVERIFY(fixture.open(QIODevice::ReadOnly));
         const auto links=officialDownloads(QString::fromUtf8(fixture.readAll()),"123");
         QCOMPARE(links.size(),5); QCOMPARE(links[0].format,QString("epub"));

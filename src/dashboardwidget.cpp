@@ -16,7 +16,7 @@ DashboardWidget::DashboardWidget(QWidget *parent) : QWidget(parent)
     for(auto *b:{search,library,skin}){b->setMinimumHeight(44);actions->addWidget(b);}
     connect(search,&QPushButton::clicked,this,&DashboardWidget::browseRequested);connect(library,&QPushButton::clicked,this,&DashboardWidget::libraryRequested);connect(skin,&QPushButton::clicked,this,&DashboardWidget::skinRequested);
     auto *heading=new QLabel("Recent reads",body);layout->addWidget(heading);
-    m_empty=new QLabel("Your recent reads will appear here.",body);m_empty->setWordWrap(true);layout->addWidget(m_empty);
+    m_empty=new QLabel("No recent reads.",body);m_empty->setWordWrap(true);layout->addWidget(m_empty);
     m_recent=new QListWidget(body);m_recent->setObjectName("homeRecentReads");m_recent->setMinimumHeight(160);m_recent->setMaximumHeight(360);m_recent->setWordWrap(true);layout->addWidget(m_recent);
     connect(m_recent,&QListWidget::itemClicked,this,[this](QListWidgetItem *item){emit workRequested(item->data(Qt::UserRole).toString());});
     connect(m_recent,&QListWidget::itemActivated,this,[this](QListWidgetItem *item){emit workRequested(item->data(Qt::UserRole).toString());});

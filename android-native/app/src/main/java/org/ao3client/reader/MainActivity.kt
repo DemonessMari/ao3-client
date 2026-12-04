@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity() {
         item {Text("${vm.libraryEntries.size} recent works · ${vm.libraryEntries.count{it.offline}} offline · ${vm.libraryEntries.count{it.favorite}} favorites")}
         item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){Text("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){Text("Library")};SkinOutlinedButton(onClick=vm::showSkins){Text("App skin")}}}
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
-        if(vm.libraryEntries.isEmpty())item{Text("Your recent reads will appear here.")}
+        if(vm.libraryEntries.isEmpty())item{Text("No recent reads.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth()){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(entry.fic.title,style=MaterialTheme.typography.titleMedium);Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
         item {SkinOutlinedButton(onClick={vm.navigate("help")},modifier=Modifier.fillMaxWidth()){Text("AO3 help")}}
         item {SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+"/")},modifier=Modifier.fillMaxWidth()){Text("Browse AO3 website")}}
@@ -386,7 +386,6 @@ class MainActivity : ComponentActivity() {
 @Composable fun ReadingAppearanceControls(vm: ClientState) {
     val prefs = vm.preferences
     Text("Reading appearance", style = MaterialTheme.typography.titleLarge)
-    Text("Changes save automatically.", style = MaterialTheme.typography.bodySmall)
     SkinOutlinedButton(onClick=vm::showSkins){Text("App skin" + (vm.appSkin?.let { " · "+it.name } ?: ""))}
     if(vm.appSkin!=null)LabeledSwitch("Use app skin colors for reading",prefs.useAppSkinColors,{vm.appearance(useAppSkinColors=it)})
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -412,7 +411,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     val previewColors=readerColors(vm)
-    Text("Text preview. Change the margins and alignment to see how your reading text will look.\nSecond paragraph of text.",modifier=Modifier.fillMaxWidth().background(previewColors.background).padding(horizontal=prefs.margin.dp,vertical=12.dp),color=previewColors.onBackground,textAlign=readingAlignment(prefs.alignment),
+    Text("Sample text.\n\nSecond paragraph.",modifier=Modifier.fillMaxWidth().background(previewColors.background).padding(horizontal=prefs.margin.dp,vertical=12.dp),color=previewColors.onBackground,textAlign=readingAlignment(prefs.alignment),
         fontFamily = readerFontFamily(vm),
         fontSize = prefs.fontSize.sp, lineHeight = (prefs.fontSize * prefs.lineSpacing).sp)
 }
@@ -433,7 +432,7 @@ class MainActivity : ComponentActivity() {
         Text("Language", style = MaterialTheme.typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Default language code", style = MaterialTheme.typography.labelLarge)
-            SkinOutlinedTextField(language, { language = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Default language code" }, supportingText = { Text("For example: en, et, es, fr, de, ja") }, singleLine = true)
+            SkinOutlinedTextField(language, { language = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Default language code" }, singleLine = true)
         }
         LabeledCheckbox("Use this language for new searches",filter,{filter=it})
         HorizontalDivider(); Text("Translation service", style = MaterialTheme.typography.titleLarge)
@@ -458,7 +457,6 @@ class MainActivity : ComponentActivity() {
     Text("Library backup",style=MaterialTheme.typography.titleLarge)
     Text("Backups contain reading data, not credentials. Files are not encrypted.",style=MaterialTheme.typography.bodySmall)
     LabeledCheckbox("Include downloaded chapter text",includeDownloads,{includeDownloads=it})
-    Text("Maximum size: 100 MB.",style=MaterialTheme.typography.bodySmall)
     SkinOutlinedButton(onClick={export.launch("ao3-library-backup.json")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Export library backup") }
     SkinOutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Import library backup") }
     if(confirm!=null) AlertDialog(onDismissRequest={confirm=null},title={Text("Import library backup?")},text={Text("This adds the backup's fics and bookmarks. Existing downloads and progress are kept.")},confirmButton={SkinTextButton(onClick={ val uri=confirm; confirm=null; if(uri!=null)vm.importLibrary { resolver.openInputStream(uri) ?: error("Cannot read backup") } }) { Text("Import") }},dismissButton={SkinTextButton(onClick={confirm=null}) { Text("Cancel") }})

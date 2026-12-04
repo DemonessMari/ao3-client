@@ -111,6 +111,7 @@ signals:
     void authorWorksFetched(const QString &username, bool bookmarks, const SearchResult &result);
 
 private:
+    void requestOfficialDownload(const QString &workId,const QUrl &url,const QString &path,const QString &format,int redirects,QSet<QUrl> visited);
     void verifyToolDownload(ToolPage page,quint64 auth,quint64 revision);
     void loadProfileAvatar(const QString &username,const QUrl &url,quint64 revision,quint64 auth,int redirects,const QString &cacheKey);
     struct AvatarEntry {QImage image; qint64 checked=std::numeric_limits<qint64>::min()/2,retry=0,accessed=0;};

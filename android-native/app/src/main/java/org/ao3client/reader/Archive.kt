@@ -381,7 +381,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
     }
     fun downloadSession(item:OfficialDownload,id:String):Pair<String?,String> = synchronized(cookieLock) {
         require(OfficialDownloads.format(item.url,id)==item.format) {"Invalid AO3 download link"}
-        cookies.get(URI(item.url),emptyMap())["Cookie"]?.joinToString("; ") to (prefs.getString("networkUserAgent",null) ?: "AO3Client/3.0 (Unofficial Android Reader)")
+        (if(URI(item.url).host=="archiveofourown.org")cookies.get(URI(item.url),emptyMap())["Cookie"]?.joinToString("; ") else null) to (prefs.getString("networkUserAgent",null) ?: "AO3Client/3.0 (Unofficial Android Reader)")
     }
     fun downloads(id:String):List<OfficialDownload> {
         require(id.matches(Regex("[0-9]+")))

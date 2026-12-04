@@ -12,6 +12,8 @@ Local-picture checks cover persistence, account isolation, rejection of invalid 
 
 Implementation commit: 74c55c0. Both GitHub jobs pass for that implementation commit. The packaged desktop app passes startup with isolated settings and data. RC33 has not been installed or released. The physical phone is disconnected; the remaining website/download/comments menu audit and post-fix physical acceptance are pending. Guest, moderation and other context-dependent menus were reviewed in source where unavailable. No account submissions were made during this audit.
 
+The resumed physical audit captured comments and website menus, then exposed an HTTP 301 download failure. Additional changes accept the official download host, follow bounded same-work/same-format redirects without forwarding native cookies to the download host, and remove redundant interface notes. Verification of this follow-up is in progress; the earlier RC33 build is not installed.
+
 ## 3.2.0-rc.32
 
 2026-12-03: Android storage actions and menu actions use outlined skin-aware controls, with aligned labels and trailing icons. Home has an outlined entry to a dedicated help screen instead of an expanding text block. Slow requests have a delayed bottom status row with an accessible Cancel icon. Refreshed and restored native cookies use browser-format request headers instead of RFC 2965 metadata. The cookie-header regression reproduced before the fix; tests now verify both refreshed cookies and migration of the old saved representation. This fixes a possible cause of lost remembered sign-in; the reported update/logout still requires physical-device acceptance.

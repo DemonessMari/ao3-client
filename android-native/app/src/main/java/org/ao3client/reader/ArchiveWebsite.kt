@@ -90,7 +90,6 @@ fun ArchiveWebsiteScreen(vm:ClientState) {
                 }
             }
         }
-        Text("AO3 website · separate sign-in",style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=16.dp))
         if(busy || vm.loading || vm.websiteImporting)LinearProgressIndicator(Modifier.fillMaxWidth())
         problem?.let {ErrorCard(it){problem=null}}
         vm.error?.let {ErrorCard(it){vm.error=null}}
@@ -106,6 +105,7 @@ fun ArchiveWebsiteScreen(vm:ClientState) {
                 override fun shouldOverrideUrlLoading(v:WebView,request:WebResourceRequest):Boolean {
                     val url=request.url.toString()
                     if(!request.isForMainFrame)return request.url.scheme !in listOf("https","about")
+                    if(OfficialDownloads.workId(url)!=null){download=url;downloadAgent=v.settings.userAgentString;downloadPicker.launch(URI(url).path.substringAfterLast('/'));return true}
                     if(archiveWebsiteUrl(url))return false
                     if(request.hasGesture())outside(url) else problem="Navigation outside AO3 was blocked."
                     return true
@@ -129,7 +129,7 @@ fun ArchiveWebsiteScreen(vm:ClientState) {
                 override fun onGeolocationPermissionsShowPrompt(origin:String,callback:GeolocationPermissions.Callback) {callback.invoke(origin,false,false)}
             }
             view.setDownloadListener {url,_,_,_,_->
-                val id=runCatching {Regex("^/downloads/([0-9]+)/").find(URI(url).path)?.groupValues?.get(1)}.getOrNull()
+                val id=OfficialDownloads.workId(url)
                 val format=id?.let {OfficialDownloads.format(url,it)}
                 if(format==null)problem="This download format is not supported here. Use Open in browser."
                 else {download=url;downloadAgent=view.settings.userAgentString;downloadPicker.launch(URI(url).path.substringAfterLast('/'))}

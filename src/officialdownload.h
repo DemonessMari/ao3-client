@@ -8,7 +8,7 @@
 
 struct OfficialDownload { QString format; QUrl url; };
 inline QString officialDownloadFormat(const QUrl &url, const QString &workId) {
-    if (!url.isValid() || url.scheme() != "https" || url.host() != "archiveofourown.org" ||
+    if (!url.isValid() || url.scheme() != "https" || !QStringList{"archiveofourown.org","download.archiveofourown.org"}.contains(url.host()) ||
         !url.userInfo().isEmpty() || (url.port(-1) != -1 && url.port() != 443) ||
         !QRegularExpression("^[0-9]+$").match(workId).hasMatch()) return {};
     const QString path = url.path();

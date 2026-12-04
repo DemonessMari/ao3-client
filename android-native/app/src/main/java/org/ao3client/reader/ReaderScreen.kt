@@ -181,7 +181,7 @@ import androidx.lifecycle.LifecycleEventObserver
             if(vm.volumeNavigation)VolumeControls(vm)
             LabeledSwitch("Keep screen on",vm.keepScreenOn,vm::keepScreenOn)
 
-            if(currentChapter.html.isNotBlank())MenuRow("Original formatting",supportingText="Tables, poetry, images and work skin",onClick={tools=false;vm.formattedReading=true})
+            if(currentChapter.html.isNotBlank())MenuRow("Original formatting",onClick={tools=false;vm.formattedReading=true})
             MenuRow("Save offline with images",onClick={tools=false;vm.saveOffline(true)})
             MenuRow(if(vm.libraryEntries.any { it.fic.id == fic.id && it.offline }) "Save current copy offline" else "Save offline", onClick = { tools = false; vm.saveOffline() })
             KudosButton(vm,fic.id,menu=true)
@@ -191,14 +191,14 @@ import androidx.lifecycle.LifecycleEventObserver
             if(currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank()) MenuRow("Author notes",onClick={tools=false;notes=true})
             MenuRow("Add bookmark", onClick = { tools = false; bookmarkName = vm.chapters[vm.chapter].title; bookmarkDialog = true })
             MenuRow("Bookmarks · ${vm.bookmarks.size}", onClick = { tools = false; bookmarksMenu = true })
-            MenuRow("Reading appearance", supportingText = "Theme, font, text size and line spacing · applies immediately", onClick = { tools = false; appearance = true })
+            MenuRow("Reading appearance", onClick = { tools = false; appearance = true })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Text size · ${vm.preferences.fontSize}", Modifier.weight(1f))
                 Row { SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize - 1) }) { Text("A−") }; Spacer(Modifier.width(12.dp)); SkinOutlinedButton(onClick = { vm.fontSize(vm.preferences.fontSize + 1) }) { Text("A+") } }
             }
             MenuRow(if(vm.translating) "Cancel translation" else "Translate chapter to ${vm.preferences.language}",onClick={if(vm.translating || vm.storage.getBoolean("translationConsented",false)){vm.translate();tools=false}else translationConsent=true})
             if(vm.translation != null) MenuRow("Show original", onClick = { vm.original(); tools = false })
-            MenuRow("Text only", supportingText="Hide all controls. Tap the center or press Back to restore them.", onClick={ tools=false; vm.textOnly=true })
+            MenuRow("Text only",  onClick={ tools=false; vm.textOnly=true })
             LabeledSwitch("Book mode",vm.bookMode,{vm.readingMode(book=it)})
             LabeledSwitch("Animate page turns",vm.pageAnimation,{vm.readingMode(animation=it)})
             MenuRow("Fullscreen reading", onClick = { tools = false; vm.fullScreen = true })

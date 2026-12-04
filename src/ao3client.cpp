@@ -30,11 +30,23 @@ void AO3Client::fetchOfficialDownloads(const QString &workId) {
 void AO3Client::saveOfficialDownload(const QString &workId,const QUrl &url,const QString &path) {
     const auto format=officialDownloadFormat(url,workId);
     if(format.isEmpty()) { emit errorOccurred("Invalid AO3 download link"); return; }
-    auto request=makeRequest(url); request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+    requestOfficialDownload(workId,url,path,format,0,{});
+}
+void AO3Client::requestOfficialDownload(const QString &workId,const QUrl &url,const QString &path,const QString &format,int redirects,QSet<QUrl> visited) {
+    if(redirects>5 || visited.contains(url) || officialDownloadFormat(url,workId)!=format){emit errorOccurred("AO3 returned an unsupported download redirect");return;}
+    visited.insert(url);
+    auto request=makeRequest(url);
+    if(url.host()=="download.archiveofourown.org"){request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);request.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);}
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
     auto *reply=m_manager->get(request);
     connect(reply,&QNetworkReply::downloadProgress,this,[reply](qint64 received,qint64 total) { if(received>64*1024*1024 || total>64*1024*1024) { reply->setProperty("oversized",true); reply->abort(); } });
-    connect(reply,&QNetworkReply::finished,this,[this,reply,path,format] {
+    connect(reply,&QNetworkReply::finished,this,[this,reply,path,format,workId,redirects,visited] {
         reply->deleteLater(); const auto data=reply->readAll(); const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if(QList<int>{301,302,303,307,308}.contains(status)) {
+            const auto location=reply->rawHeader("Location");
+            if(location.isEmpty()){emit errorOccurred("AO3 download redirect has no destination");return;}
+            requestOfficialDownload(workId,reply->url().resolved(QUrl(QString::fromUtf8(location))),path,format,redirects+1,visited);return;
+        }
         const auto type=reply->header(QNetworkRequest::ContentTypeHeader).toString();
         if(reply->error()!=QNetworkReply::NoError || status!=200 || data.isEmpty() || data.size()>64*1024*1024 || (format!="html" && type.contains("text/html"))) {
             emit errorOccurred(reply->property("oversized").toBool()?"Download exceeds 64 MB":"AO3 did not return the requested file. Try again later."); return;

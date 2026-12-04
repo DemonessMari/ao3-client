@@ -287,7 +287,7 @@ void editAppSkin(QWidget *parent) {
     auto *imageForm=addTab("Images");
     auto *preview=new QWidget(&dialog);preview->setObjectName("skinPreview");preview->setAutoFillBackground(true);auto *pv=new QVBoxLayout(preview);
     auto *header=new SkinPreviewPanel("header",preview);auto *headerLayout=new QVBoxLayout(header);headerLayout->addWidget(new QLabel("Archive of Our Own",header));pv->addWidget(header);
-    auto *card=new SkinPreviewPanel("cards",preview);auto *cardLayout=new QVBoxLayout(card);auto *cardText=new QLabel("Chapter title\nA preview of your reading text.",card);cardText->setWordWrap(true);cardLayout->addWidget(cardText);pv->addWidget(card);
+    auto *card=new SkinPreviewPanel("cards",preview);auto *cardLayout=new QVBoxLayout(card);auto *cardText=new QLabel("Chapter title\nSample text.",card);cardText->setWordWrap(true);cardLayout->addWidget(cardText);pv->addWidget(card);
     auto *input=new QLineEdit("Search preview",preview);input->setReadOnly(true);pv->addWidget(input);
     auto *button=new QPushButton("Button",preview);pv->addWidget(button);layout->addWidget(preview);
     auto *previewStyle=new NativeSkinStyle;previewStyle->setParent(preview);previewStyle->custom=true;button->setStyle(previewStyle);input->setStyle(previewStyle);
