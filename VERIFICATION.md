@@ -2,17 +2,19 @@
 
 ## 3.2.0-rc.33
 
-2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Reader, account, help and storage actions use labeled, skin-colored icons without adding an icon library.
+2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Both editions support account-scoped, device-only profile pictures. Mobile fixes cover system-navigation insets, pagination alignment, labeled toggles, Account Back navigation, group headings, disabled choices, dialog spacing, menu text scaling and card decorations. Removing an imported font or local reading bookmark requires confirmation. Redundant interface notes were removed.
 
-The phone menu audit also identified navigation-bar overlap, inconsistent pagination, unlabeled switches, misleading selector headings, dense dialogs and card decorations intersecting text. The pending changes add an optional, account-scoped local profile picture on both editions and address these, add Account Back navigation, honor menu text scaling, clean search-count wording, and confirm font and local reading-bookmark removal.
+Official downloads accept the main AO3 host and its download host. Redirects are bounded, must retain the work and format, and cannot downgrade HTTPS or escape the allowed hosts. Native cookies are excluded from the download host. Native and website download links recognize the official download host.
 
-All seven local desktop suites pass, including 80 functional and 24 native-tool checks. Android passes 236 offline tests, with two optional live checks skipped. Lint reports no errors, 47 warnings and two hints. The six phone configurations cover 138 screen states with no reported clipping or viewport failures. Large-text Account and Nebula Home renders were inspected. Test classes run in separate processes to prevent shared simulator state from leaking between classes; all existing checks remain enabled.
+All seven local desktop suites pass, including 81 functional and 24 native-tool checks. Android passes 238 offline tests; two optional live checks are skipped. Lint reports no errors, 47 warnings and two hints. Six phone configurations cover 138 screen states without reported text clipping or viewport failures. Test classes run in separate processes to isolate simulator state. Both GitHub jobs pass for implementation commit 32c9135.
 
-Local-picture checks cover persistence, account isolation, rejection of invalid imports, removal, and mobile display without an AO3 request. The signed APK and app bundle verify; the APK uses the RC32 signing identity, version code 48, and passes 16 KB alignment. Bundled privacy text matches the source and release DEX files contain no test framework classes.
+The signed APK and app bundle verify with the RC32 signing identity, Android version code 48. APK 16 KB alignment and bundled privacy text verify; release DEX files contain no test framework classes.
 
-Implementation commit: 74c55c0. Both GitHub jobs pass for that implementation commit. The packaged desktop app passes startup with isolated settings and data. RC33 has not been installed or released. The physical phone is disconnected; the remaining website/download/comments menu audit and post-fix physical acceptance are pending. Guest, moderation and other context-dependent menus were reviewed in source where unavailable. No account submissions were made during this audit.
+Physical POCO verification covers an update over RC32 with native sign-in, Neos Nebula, the imported interface font, library data and page 9/15 preserved. Local-picture import, app restart persistence and return to the original AO3 picture pass; generated image files were removed. A live HTML download saved successfully and its 16,908 bytes contained the chapter content; the generated download was removed after validation. Screenshots confirm the distinct action icons, bottom safe area, cleaned reader menus and removed website footer. There are 123 baseline and 31 follow-up screenshots in local audit evidence, excluded from the repository.
 
-The resumed physical audit captured comments and website menus, then exposed an HTTP 301 download failure. Additional changes accept the official download host, follow bounded same-work/same-format redirects without forwarding native cookies to the download host, and remove redundant interface notes. Verification of this follow-up is in progress; the earlier RC33 build is not installed.
+The desktop installation in ~/Applications/ao3-client matches the tested build and passes startup from /tmp with isolated settings and data. No app data was cleared during either update. No production account submissions were made.
+
+The embedded website presented AO3's human-verification page, so full embedded-page acceptance remains pending. The phone's system Downloads shortcut intermittently failed to load; its device-storage provider worked. Context-dependent guest/moderation flows remain source-reviewed rather than live-submitted. This remains a prerelease.
 
 ## 3.2.0-rc.32
 
