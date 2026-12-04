@@ -1,5 +1,13 @@
 # Verification
 
+## 3.2.0-rc.35
+
+2026-12-04: account actions, website links, server forms, navigation, clipboard and utility commands have action icons. Typographic size controls retain their letter labels. Mobile library favorites sit beside each work title; desktop favorites have a separate selected-title row. Favorite toggling keeps its local state and does not open the work.
+
+Image vision modes include Protanomaly, Protanopia, Deuteranomaly, Deuteranopia, Tritanomaly, Tritanopia, Achromatopsia contrast and Photophobia dimming, alongside Original, Grayscale and Inverted. The six condition-specific color transforms use AOSP-derived LMS correction/error redistribution in linear RGB, generated from one source for both editions. Legacy red/green and blue/yellow settings map to their new named choices. Default images retain their original styling. License and adaptation notices are included in both distributions.
+
+Focused Android tests cover icon coverage, correction matrices, legacy settings and narrow-screen favorite placement/interaction. All 26 native-tool test results pass. The rendered-reader check verifies a color transform while retaining work styles, tables and navigation. Android lint has no errors. Both signed Android artifacts retain the release signing identity, with version code 50; APK alignment, bundled privacy text and exclusion of test frameworks verify. The desktop installation in ~/Applications/ao3-client matches the tested build and passes isolated startup from /tmp. No app data was cleared. The phone was disconnected, so physical-device acceptance remains pending. This remains a prerelease.
+
 ## 3.2.0-rc.34
 
 2026-12-04: both editions add private work bookmarks with tags, notes and optional offline copies; metadata travels in library backups. Reading-position bookmarks remain separate. Local-picture import accepts device-supported formats, including WebP, with a square crop preview. Appearance adds high contrast, reduced page-turn motion, and image brightness, contrast and color separation controls. Desktop AO3 tools are grouped, hover underlines follow text, and closed menus no longer retain pointer highlights. Checkbox spacing and action icons are updated.
