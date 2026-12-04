@@ -1,5 +1,15 @@
 # Verification
 
+## 3.2.0-rc.34
+
+2026-12-04: both editions add private work bookmarks with tags, notes and optional offline copies; metadata travels in library backups. Reading-position bookmarks remain separate. Local-picture import accepts device-supported formats, including WebP, with a square crop preview. Appearance adds high contrast, reduced page-turn motion, and image brightness, contrast and color separation controls. Desktop AO3 tools are grouped, hover underlines follow text, and closed menus no longer retain pointer highlights. Checkbox spacing and action icons are updated.
+
+70 focused Android checks pass across comments, requests, local pictures, library/backup behavior, formatting, storage and UI consistency. They include WebP decoding, crop Cancel/Save, and retaining local notes when an optional download fails. Android lint has no errors, 49 warnings and two hints. All 25 native-tool test results and nine focused desktop functional scenarios pass. The final formatted-reader rendering check verifies the image color transformation, preserved work styles/tables, chapter navigation, font changes and the corrected 24-pixel top margin.
+
+Native comments explicitly request expanded threads; fixtures cover the previously hidden empty placeholder. AO3 returned HTTP 429 on the live comment request, so live retrieval remains unverified. No production account submissions were made.
+
+The signed APK and app bundle use version code 49 and the existing release signing identity. APK alignment, bundled privacy text and exclusion of test framework classes verify. Final desktop and Android binaries contain the corrected image-filter layout. The desktop installation in ~/Applications/ao3-client matches the build and passes isolated startup from /tmp. No app data was cleared. The phone was disconnected, so this version has not been installed or accepted on the physical device. This remains a prerelease.
+
 ## 3.2.0-rc.33
 
 2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Both editions support account-scoped, device-only profile pictures. Mobile fixes cover system-navigation insets, pagination alignment, labeled toggles, Account Back navigation, group headings, disabled choices, dialog spacing, menu text scaling and card decorations. Removing an imported font or local reading bookmark requires confirmation. Redundant interface notes were removed.
