@@ -14,11 +14,11 @@ import androidx.compose.ui.unit.dp
     val keyboard=LocalSoftwareKeyboardController.current
     when(field.type) {
         "text","area"->SkinOutlinedTextField(values.firstOrNull().orEmpty(),{update(listOf(it))},Modifier.fillMaxWidth().heightIn(max=if(field.type=="area")360.dp else androidx.compose.ui.unit.Dp.Unspecified),enabled=enabled,label={Text(field.label)},singleLine=field.type=="text",minLines=if(field.type=="area")4 else 1)
-        "check"->{val on=field.choices.firstOrNull()?.value.orEmpty();Row{Checkbox(on in values,{update(listOf(if(it)on else field.offValue))},enabled=enabled);Text(field.label,Modifier.weight(1f).padding(top=12.dp))}}
+        "check"->{val on=field.choices.firstOrNull()?.value.orEmpty();LabeledCheckbox(field.label,on in values,{update(listOf(if(it)on else field.offValue))},enabled=enabled)}
         else->{
             var expanded by remember(source,field.name){mutableStateOf(false)}
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                MenuRow(title=if(field.type=="multi" && field.name.contains("[archive_warning_ids]"))"Archive warnings" else field.label,supportingText=field.choices.filter{it.value in values}.joinToString{it.label},onClick={if(enabled)expanded=!expanded},trailing={Text(if(expanded)"−" else "+")})
+                MenuRow(title=field.label,enabled=enabled,supportingText=field.choices.filter{it.value in values}.joinToString{it.label},onClick={if(enabled)expanded=!expanded},trailing={Text(if(expanded)"−" else "+")})
                 if(expanded) {
                     fun choose(option:Choice){update(if(field.type=="multi")if(option.value in values)values-option.value else values+option.value else listOf(option.value));if(field.type!="multi"){expanded=false;keyboard?.hide()}}
                     if(field.choices.size>12) {

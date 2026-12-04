@@ -105,6 +105,14 @@ internal object NativeTools {
             if(user.isEmpty() && method=="post" && hidden["_method"]?.singleOrNull().orEmpty().isNotEmpty())continue
             if(user.isEmpty() && method=="post" && guestComment(source,action) && (identity!=null || controls.none{it.attr("name")=="comment[name]"} || controls.none{it.attr("name")=="comment[email]"}))continue
             fun label(el:Element)=form.select("label[for]").firstOrNull{it.controlsTrusted() && el.id().isNotEmpty() && it.attr("for")==el.id()}?.text()?.takeIf{it.isNotBlank()} ?: el.attr("aria-label").ifBlank{el.attr("name").split('[',']').filter{it.isNotEmpty() && !it.all(Char::isDigit)}.lastOrNull().orEmpty().replace('_',' ').replaceFirstChar{it.uppercase()}}
+            fun groupLabel(el:Element,name:String,fallback:String):String {
+                fun clean(node:Element):String {val copy=node.clone();copy.select("a").filter{it.text().trim()=="?" || it.hasClass("help")}.forEach{it.remove()};return copy.text().trim().removeSuffix(":").trim()}
+                val dd=el.parents().firstOrNull{it.tagName()=="dd"}
+                dd?.previousElementSibling()?.takeIf{it.tagName()=="dt"}?.let{val title=clean(it);if(title.isNotBlank())return title}
+                val fieldset=el.parents().firstOrNull{it.tagName()=="fieldset"}
+                if(fieldset!=null && fieldset.select("input[name],select[name],textarea[name]").filter{it.attr("type")!="hidden"}.all{it.attr("name")==name})fieldset.children().firstOrNull{it.tagName()=="legend"}?.let{val title=clean(it);if(title.isNotBlank())return title}
+                return when {name.startsWith("work[") && name.contains("warning")->"Archive warnings";name.startsWith("work[") && name.contains("category")->"Categories";else->fallback.substringBefore(':')}
+            }
             val fields=controls.filter{it.attr("name").contains("password",true) || it.attr("name").endsWith("[_destroy]") || !it.hasAttr("readonly") && (it.tagName()!="input" || it.attr("type").lowercase() !in setOf("hidden","submit","button","reset","image"))}.groupBy{it.attr("name")}.mapNotNull{(name,list)->
                 val el=list.first();val type=el.attr("type").lowercase();val nameLabel=label(el)
                 when {
@@ -112,7 +120,7 @@ internal object NativeTools {
                     name.endsWith("[_destroy]")->AccountField(name,"Remove item","check",listOf(el.`val`().ifBlank{"0"}),listOf(Choice("Remove item","1")),el.`val`().ifBlank{"0"})
                     el.tagName()=="select"->{val choices=el.select("option").filter{!it.hasAttr("disabled") && it.parents().none{p->p.tagName()=="optgroup" && p.hasAttr("disabled")}}.map{Choice(it.text(),if(it.hasAttr("value"))it.attr("value") else it.text())}.distinctBy{it.value};val selected=el.select("option[selected]").map{if(it.hasAttr("value"))it.attr("value") else it.text()}.filter{v->choices.any{it.value==v}};val multi=el.hasAttr("multiple");AccountField(name,nameLabel,if(multi)"multi" else "choice",if(multi)selected else selected.takeLast(1).ifEmpty{choices.take(1).map{it.value}},choices)}
                     el.tagName()=="textarea"->AccountField(name,nameLabel,"area",listOf(el.`val`()))
-                    type in setOf("checkbox","radio")-> {val choices=list.map{Choice(label(it),it.attr("value").ifEmpty{"1"})}.distinctBy{it.value};val off=hidden[name]?.lastOrNull() ?: "0";val check=type=="checkbox" && choices.size==1 && !name.endsWith("[]");val selected=list.filter{it.hasAttr("checked")}.map{it.attr("value").ifEmpty{"1"}};AccountField(name,if(choices.size>1)nameLabel.substringBefore(':') else nameLabel,if(check)"check" else if(type=="radio")"choice" else "multi",if(check && selected.isEmpty())listOf(off) else selected,choices,off)}
+                    type in setOf("checkbox","radio")-> {val choices=list.map{Choice(label(it),it.attr("value").ifEmpty{"1"})}.distinctBy{it.value};val off=hidden[name]?.lastOrNull() ?: "0";val check=type=="checkbox" && choices.size==1 && !name.endsWith("[]");val selected=list.filter{it.hasAttr("checked")}.map{it.attr("value").ifEmpty{"1"}};AccountField(name,if(choices.size>1)groupLabel(el,name,nameLabel) else nameLabel,if(check)"check" else if(type=="radio")"choice" else "multi",if(check && selected.isEmpty())listOf(off) else selected,choices,off)}
                     type=="file"->AccountField(name,nameLabel,"file",emptyList())
                     type=="password"->AccountField(name,nameLabel,"password",listOf(""))
                     type in setOf("","text","url","email","number","date","datetime-local","time","tel","search","datetime","color","range","month","week")->AccountField(name,nameLabel,"text",listOf(el.`val`()))

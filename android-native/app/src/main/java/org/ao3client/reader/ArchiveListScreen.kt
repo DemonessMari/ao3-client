@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
             if(visible.isEmpty() && page.entries.isNotEmpty())item{Text("No matching entries on this page.")}
             items(visible,key={it.id}){entry->
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(vm.archiveKind=="inbox" && entry.selection.isNotEmpty())Row {Checkbox(entry.id in selected,{checked->selected=if(checked)selected+entry.id else selected-entry.id});Text("Select comment",Modifier.padding(top=12.dp))}
+                    if(vm.archiveKind=="inbox" && entry.selection.isNotEmpty())LabeledCheckbox("Select comment",entry.id in selected,{checked->selected=if(checked)selected+entry.id else selected-entry.id})
                     Text(entry.title,style=MaterialTheme.typography.titleMedium)
                     if(entry.unread)Text("Unread",style=MaterialTheme.typography.labelMedium)
                     if(entry.body.isNotBlank() && entry.body!=entry.title)SelectionContainer{Text(entry.body)}
@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
                     HorizontalDivider()
                 }
             }
-            item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){SkinTextButton(onClick={vm.showArchiveList(vm.archiveKind,vm.archiveId,page.page-1)},enabled=page.page>1 && !vm.loading){Text("Previous")};Text("${page.page} / ${page.pages}");SkinTextButton(onClick={vm.showArchiveList(vm.archiveKind,vm.archiveId,page.page+1)},enabled=page.page<page.pages && !vm.loading){Text("Next")}}}
+            item {PageNavigation(page.page,page.pages,!vm.loading,{vm.showArchiveList(vm.archiveKind,vm.archiveId,page.page-1)},{vm.showArchiveList(vm.archiveKind,vm.archiveId,page.page+1)})}
         }
     }
     if(clearHistory)AlertDialog(onDismissRequest={clearHistory=false},title={Text("Clear AO3 history?")},text={Text("Permanently erase your AO3 reading history and Marked for Later list?")},confirmButton={SkinTextButton(onClick={clearHistory=false;vm.actOnArchiveEntry(ArchiveEntry("","",""),"Clear history")}){Text("Clear history")}},dismissButton={SkinTextButton(onClick={clearHistory=false}){Text("Cancel")}})

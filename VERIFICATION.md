@@ -2,7 +2,11 @@
 
 ## 3.2.0-rc.33
 
-2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Familiar reader, account, help and storage actions gain labeled, skin-colored icons without adding an icon library. Verification is in progress. The separate physical-phone menu audit records remaining layout issues; this release does not claim to resolve that backlog.
+2026-12-04: action icons distinguish subscription directions and local/AO3 bookmarks. Report abuse has a warning icon. Reader, account, help and storage actions use labeled, skin-colored icons without adding an icon library.
+
+The phone menu audit also identified navigation-bar overlap, inconsistent pagination, unlabeled switches, misleading selector headings, dense dialogs and card decorations intersecting text. The pending changes add an optional, account-scoped local profile picture on both editions and address these, add Account Back navigation, honor menu text scaling, clean search-count wording, and confirm font and local reading-bookmark removal.
+
+All seven local desktop suites pass after these changes. Mobile regression verification is in progress. RC33 has not been installed or published. The physical phone is disconnected; remaining device checks and acceptance are pending.
 
 ## 3.2.0-rc.32
 

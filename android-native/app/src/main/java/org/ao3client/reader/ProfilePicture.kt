@@ -32,6 +32,8 @@ internal fun decodeAvatarBitmap(bytes:ByteArray):Bitmap? {
     key(username,url,vm.username){ProfilePictureContent(vm,username,url,alt,size)}
 }
 @Composable private fun ProfilePictureContent(vm:ClientState,username:String,url:String?,alt:String,size:Dp) {
+    val local=remember(username,vm.username,vm.localPictureRevision){if(vm.username.equals(username,true))vm.localProfilePictures.load(username) else null}
+    if(local!=null){AvatarImage(local,username,"Local profile picture for $username",size);return}
     val cacheKey=AvatarKey(vm.username,username,url,vm.avatarRevision)
     val bitmap by produceState(vm.avatarCache.peek(cacheKey),cacheKey){
         val loaded=withContext(Dispatchers.IO){vm.avatarCache.load(cacheKey){vm.profilePictureBytes(username,url)?.let{decodeAvatarBitmap(it) ?: error("Invalid profile picture")}}}

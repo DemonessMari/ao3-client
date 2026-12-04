@@ -33,6 +33,11 @@ class ArchiveTest {
         assertEquals("Title & Story", result.works[0].title); assertEquals("Writer", result.works[0].author)
         assertTrue(result.works[0].summary.contains("Nested summary")); assertEquals(8, result.pages)
     }
+    @Test fun listingCountsExcludeHelpLinksAndUseReadableWording(){
+        val html="""<h3 class="heading">1,441,900 Found <a class="help" href="/help/search">?</a></h3><ol class="work index group"></ol>"""
+        assertEquals("1,441,900 works found",ArchiveParser.listing(html,1).total)
+        assertEquals("2 works found",ArchiveParser.listing(html.replace("1,441,900 Found","2 Works Found"),1).total)
+    }
     @Test fun singleAndMultipleChaptersExcludeNotes() {
         val single = """<div id="chapters"><div class="preface"><div class="userstuff">Do not include summary</div></div><h3 class="landmark">Work Text:</h3><div class="userstuff"><p>Hello &amp; 世界</p><h3>Story heading</h3><p>Second paragraph.</p></div><div class="afterword"><div class="userstuff">Do not include notes</div></div></div>"""
         val result = ArchiveParser.chapters(single)

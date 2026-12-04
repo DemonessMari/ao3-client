@@ -1,3 +1,4 @@
+#include "localprofilepicture.h"
 #include "readinglibrary.h"
 #include "localdrafts.h"
 #include "requestcooldown.h"
@@ -14,6 +15,10 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void localProfilePicturesPersistSeparatelyAndRejectBadImports(){
+  QStandardPaths::setTestModeEnabled(true);QTemporaryDir dir;const auto owner="picture-test-"+QUuid::createUuid().toString();QImage source(400,200,QImage::Format_ARGB32);source.fill(Qt::green);const auto input=dir.filePath("image.png");QVERIFY(source.save(input));
+  QVERIFY(LocalProfilePicture::save(owner,input));QCOMPARE(LocalProfilePicture::load(owner).size(),QSize(256,128));QVERIFY(LocalProfilePicture::load(owner+"other").isNull());QVERIFY(!LocalProfilePicture::save(owner,dir.filePath("missing.png")));QVERIFY(!LocalProfilePicture::load(owner).isNull());QVERIFY(LocalProfilePicture::remove(owner));QVERIFY(LocalProfilePicture::load(owner).isNull());
+ }
  void offlineUpdatesKeepFavoritesAndRecordTheirSaveMetadata(){
   QTemporaryDir directory;QVERIFY(directory.isValid());ReadingLibrary library(directory.path());Work work;work.id="123";work.title="Saved work";QVERIFY(library.saveOffline(work,{{"One","Original"}}));QVERIFY(library.favorite(work.id,true));WorkChapter chapter{"One","Updated"};chapter.html="<p>Updated</p><img src='data:image/png;base64,abc'>";QVERIFY(library.saveOffline(work,{chapter,{"Two","New chapter"}}));const auto entry=library.entries().first().toObject();QVERIFY(entry.value("favorite").toBool());QVERIFY(entry.value("includesImages").toBool());QVERIFY(!entry.value("savedAt").toString().isEmpty());QVERIFY(entry.value("savedBytes").toDouble()>0);QCOMPARE(library.load(work.id).size(),2);
  }

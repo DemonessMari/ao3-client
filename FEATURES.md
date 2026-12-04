@@ -25,7 +25,7 @@ Original formatting keeps external content off by default. Enabling it permits p
 
 Verification still required: authenticated account writes and role-specific website workflows; phone rendering, accessibility, rotation/Back/file pickers and long reading sessions. Automated fixture tests and builds do not establish full website parity or device acceptance.
 
-Read-aloud uses installed eSpeak NG on desktop and system voices advertised as offline on Android; it stops when leaving the reader or changing chapters. Android pauses when backgrounded and on audio-focus loss. Book-mode tap zones can assign previous/next/controls/no action to left, center and right, with adjustable zone widths. Android volume keys can be assigned previous page, next page or system volume separately. Profile-picture display and server-provided pseud image upload controls are native.
+Read-aloud uses installed eSpeak NG on desktop and system voices advertised as offline on Android; it stops when leaving the reader or changing chapters. Android pauses when backgrounded and on audio-focus loss. Book-mode tap zones can assign previous/next/controls/no action to left, center and right, with adjustable zone widths. Android volume keys can be assigned previous page, next page or system volume separately. Profile-picture display and server-provided pseud image upload controls are native. Both editions also support a device-only profile picture override for each account, with an option to return to the AO3 picture.
 
 Chapter count is separate from the One Shot tag: the native chapter filter uses AO3's expected chapter count, while author-applied tags can be included/excluded through the tag fields. The app cannot infer whether a story is self-contained.
 

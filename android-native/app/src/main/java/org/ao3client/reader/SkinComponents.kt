@@ -13,6 +13,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +59,24 @@ internal fun Map<String,Any>.color(key:String,fallback:Color)=(get(key) as? Stri
 @Composable internal fun SkinCard(onClick:()->Unit,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
     val rule=skinRule("cards")
     SkinRole("cards"){Card(onClick=onClick,modifier=modifier,shape=skinShape("cards"),border=skinBorder("cards"),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface)){
-        Box{SkinImageCanvas("cards",Modifier.matchParentSize(),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface);Column(Modifier.padding(rule.number("padding",16.0).dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val overlays=LocalAppSkin.current?.layers.orEmpty().filter{it.target=="cards" && it.placement=="overlay"}
+            val side=when{overlays.isEmpty()->"none";overlays.all{it.anchor.contains("right")}->"right";overlays.all{it.anchor.contains("left")}->"left";else->"footer"}
+            val padding=rule.number("padding",16.0).dp
+            val artWidth=minOf(maxWidth*.25f,(overlays.maxOfOrNull{it.width} ?: 0).coerceAtMost(128).dp)
+            val artHeight=(overlays.maxOfOrNull{it.height} ?: 0).coerceAtMost(96).dp
+            Box(Modifier.fillMaxWidth()) {
+                SkinImageCanvas("cards",Modifier.matchParentSize(),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface,placement="background")
+                Column(Modifier.absolutePadding(left=if(side=="left")artWidth+8.dp else 0.dp,right=if(side=="right")artWidth+8.dp else 0.dp).padding(padding).heightIn(min=if(side=="left" || side=="right")artHeight else 0.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    content()
+                    if(side=="footer")Spacer(Modifier.height(artHeight+8.dp))
+                }
+                if(side!="none")Box(Modifier.matchParentSize().padding(padding)) {
+                    val art=if(side=="footer")Modifier.fillMaxWidth().height(artHeight).align(Alignment.BottomCenter) else Modifier.fillMaxHeight().width(artWidth).align(if(side=="left")AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+                    SkinImageCanvas("cards",art.testTag("cardDecoration"),background=MaterialTheme.colorScheme.surface,foreground=MaterialTheme.colorScheme.onSurface,placement="overlay",fitted=true)
+                }
+            }
+        }
     }}
 }
 @Composable private fun skinInputColors():TextFieldColors {

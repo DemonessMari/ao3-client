@@ -84,7 +84,7 @@ fun AppSkin.colorScheme():ColorScheme {
             Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,style=MaterialTheme.typography.titleSmall);Text(if(inherited)"Theme default · $formatted" else formatted,style=MaterialTheme.typography.bodySmall)}
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Text("Inherit",style=MaterialTheme.typography.labelMedium);Switch(checked=inherited,onCheckedChange={change(key,if(it)null else if(key=="textScale")fallback.toDouble() else fallback.toInt())})}
+                    LabeledSwitch("Inherit",inherited,{change(key,if(it)null else if(key=="textScale")fallback.toDouble() else fallback.toInt())},compact=true,textStyle=MaterialTheme.typography.labelMedium,accessibleLabel="Use theme default for ${title.lowercase()}")
                 }
                 if(!inherited){val range=when(key){"textScale"->.85f..1.5f;"borderWidth"->0f..3f;else->0f..24f};Slider(value=value,onValueChange={change(key,if(key=="textScale")it.toDouble() else it.toInt())},valueRange=range,steps=when(key){"textScale"->12;"borderWidth"->2;else->23})}
                 HorizontalDivider()

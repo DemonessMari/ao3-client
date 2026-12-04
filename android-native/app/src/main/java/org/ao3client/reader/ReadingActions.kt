@@ -4,6 +4,9 @@ import org.jsoup.Jsoup
 import java.net.URI
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 
 data class ReadingAction(val action:String,val fields:Map<String,String>)
 object ReadingActions {
@@ -25,8 +28,8 @@ fun WorkAccountButton(vm:ClientState,id:String,menu:Boolean=false) {
     var choosing by remember(id) { mutableStateOf(false) }
     if(vm.username!=null){if(menu)MenuRow("AO3 account",onClick={choosing=true},enabled=id !in vm.accountPending) else SkinOutlinedButton(onClick={choosing=true},enabled=id !in vm.accountPending){Text("AO3 account")}}
     if(choosing)AlertDialog(onDismissRequest={choosing=false},title={Text("AO3 account")},text={
-        androidx.compose.foundation.layout.Column {
-            MenuRow("AO3 bookmark",onClick={choosing=false;vm.editArchiveBookmark(id)})
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().heightIn(max=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp*.6f).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            MenuRow("Add or edit AO3 bookmark",onClick={choosing=false;vm.editArchiveBookmark(id)})
             MenuRow("Mark for later",onClick={choosing=false;vm.setMarkedForLater(id,true)})
             MenuRow("Mark as read",onClick={choosing=false;vm.setMarkedForLater(id,false)})
             MenuRow("Subscribe to work",onClick={choosing=false;vm.setWorkSubscribed(id,true)})

@@ -73,11 +73,7 @@ fun CommentsScreen(vm:ClientState) {
                     androidx.compose.material3.HorizontalDivider()
                 }
             }
-            item { androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth(),horizontalArrangement=androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-                SkinTextButton(onClick={vm.showComments(vm.commentsWork,page.page-1)},enabled=page.page>1 && !vm.loading) { androidx.compose.material3.Text("Previous") }
-                androidx.compose.material3.Text("${page.page} / ${page.pages}")
-                SkinTextButton(onClick={vm.showComments(vm.commentsWork,page.page+1)},enabled=page.page<page.pages && !vm.loading) { androidx.compose.material3.Text("Next") }
-            } }
+            item {PageNavigation(page.page,page.pages,!vm.loading,{vm.showComments(vm.commentsWork,page.page-1)},{vm.showComments(vm.commentsWork,page.page+1)})}
         }
     }
     confirmation?.let{(id,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text("$action comment?")},text={Text(if(action=="Delete")"Permanently delete this comment?" else "Mark this comment as spam?")},confirmButton={SkinTextButton(onClick={confirmation=null;vm.manageComment(id,action)}){Text(action)}},dismissButton={SkinTextButton(onClick={confirmation=null}){Text("Cancel")}})}

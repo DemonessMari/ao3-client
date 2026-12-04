@@ -65,6 +65,20 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             if(fields.isNotEmpty()){toolDraft=toolDraft+(form.key to fields);toolUncertain=toolUncertain || saved.uncertain;notice=if(saved.uncertain)"Recovered editor. A previous submission may have completed; check AO3 before submitting again." else "Recovered local draft. Review it before submitting."}
         }
     }
+    internal val localProfilePictures=LocalProfilePictures(File(getApplication<android.app.Application>().filesDir,"local-profile-pictures"))
+    internal var localPictureRevision by mutableIntStateOf(0);private set
+    internal var localPictureImporting by mutableStateOf(false);private set
+    fun importLocalProfilePicture(resolver:ContentResolver,uri:Uri) {
+        val owner=username ?: return
+        if(localPictureImporting)return
+        localPictureImporting=true
+        viewModelScope.launch {
+            try{withContext(Dispatchers.IO){val bytes=resolver.openInputStream(uri)?.use{input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(output.size()<=2*1024*1024){val n=input.read(buffer,0,minOf(buffer.size,2*1024*1024+1-output.size()));if(n<0)break;if(n==0)continue;output.write(buffer,0,n)};output.toByteArray()} ?: error("Could not open this picture.");localProfilePictures.save(owner,bytes)};localPictureRevision++;notice="Local profile picture saved."}
+            catch(e:Exception){if(e is kotlinx.coroutines.CancellationException)throw e;error=e.message ?: "Could not save this picture."}
+            finally{localPictureImporting=false}
+        }
+    }
+    fun removeLocalProfilePicture(){val owner=username ?: return;localProfilePictures.remove(owner);localPictureRevision++;notice="Using your AO3 picture."}
     internal val avatarCache=AvatarCache<android.graphics.Bitmap>({it.byteCount})
     internal var avatarRevision by mutableIntStateOf(0);private set
     internal var toolPage by mutableStateOf<ToolPage?>(null);private set

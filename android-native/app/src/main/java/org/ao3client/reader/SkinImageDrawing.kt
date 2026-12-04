@@ -33,9 +33,9 @@ internal fun safeSkinOpacity(background:String,text:String,requested:Double):Dou
     if(safe(ceiling))return ceiling
     var low=0.0;var high=ceiling;repeat(18){val mid=(low+high)/2;if(safe(mid))low=mid else high=mid};return floor(low*255)/255
 }
-@Composable internal fun SkinImageCanvas(target:String,modifier:Modifier=Modifier,banner:Boolean=false,background:Color=androidx.compose.material3.MaterialTheme.colorScheme.background,foreground:Color=androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
+@Composable internal fun SkinImageCanvas(target:String,modifier:Modifier=Modifier,banner:Boolean=false,background:Color=androidx.compose.material3.MaterialTheme.colorScheme.background,foreground:Color=androidx.compose.material3.MaterialTheme.colorScheme.onBackground,placement:String?=null,fitted:Boolean=false) {
     val skin=LocalAppSkin.current ?: return
-    val layers=skin.layers.filter{it.target==target && (it.placement=="banner")==banner}.sortedBy{if(it.placement=="overlay")1 else 0}
+    val layers=skin.layers.filter{it.target==target && (it.placement=="banner")==banner && (placement==null || it.placement==placement)}.sortedBy{if(it.placement=="overlay")1 else 0}
     if(layers.isEmpty())return
     val images by produceState<Map<String,Bitmap?>>(emptyMap(),skin.images){value=withContext(Dispatchers.IO){skin.images.mapValues{decodedSkinBitmap(it.value)}}}
     fun hex(color:Color)="#%02x%02x%02x".format((color.red*255).roundToInt(),(color.green*255).roundToInt(),(color.blue*255).roundToInt())
@@ -45,12 +45,13 @@ internal fun safeSkinOpacity(background:String,text:String,requested:Double):Dou
         val limit=floor(budget/layers.size*255)/255
         layers.map{if(banner)it.opacity else min(it.opacity,limit)}
     }
-    Canvas(modifier){clipRect {layers.forEachIndexed{index,layer->images[layer.image]?.let{bitmap->drawSkinLayer(bitmap,layer,alphas[index],banner)}}}}
+    Canvas(modifier){clipRect {layers.forEachIndexed{index,layer->images[layer.image]?.let{bitmap->drawSkinLayer(bitmap,layer,alphas[index],banner,fitted)}}}}
 }
-private fun DrawScope.drawSkinLayer(bitmap:Bitmap,layer:SkinLayer,opacity:Double,banner:Boolean) {
+private fun DrawScope.drawSkinLayer(bitmap:Bitmap,layer:SkinLayer,opacity:Double,banner:Boolean,fitted:Boolean) {
     if(size.width<=0 || size.height<=0)return
     val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=(opacity*255).roundToInt().coerceIn(0,255)}
     var w=layer.width.dp.toPx();var h=layer.height.dp.toPx();val dx=layer.offsetX.dp.toPx();val dy=layer.offsetY.dp.toPx()
+    if(fitted && layer.fit!="tile"){val scale=min(1f,min(size.width/w,size.height/h));w*=scale;h*=scale}
     fun paintAt(rect:RectF){var destination=rect;var source=RectF(0f,0f,bitmap.width.toFloat(),bitmap.height.toFloat())
         if(layer.fit=="cover"){val factor=max(rect.width()/bitmap.width,rect.height()/bitmap.height);source=RectF((bitmap.width-rect.width()/factor)/2,(bitmap.height-rect.height()/factor)/2,(bitmap.width+rect.width()/factor)/2,(bitmap.height+rect.height()/factor)/2)}
         else if(layer.fit=="contain"){val factor=min(rect.width()/bitmap.width,rect.height()/bitmap.height);val ww=bitmap.width*factor;val hh=bitmap.height*factor;destination=RectF(rect.centerX()-ww/2,rect.centerY()-hh/2,rect.centerX()+ww/2,rect.centerY()+hh/2)}
@@ -65,5 +66,5 @@ private fun DrawScope.drawSkinLayer(bitmap:Bitmap,layer:SkinLayer,opacity:Double
     }
     var x=if(layer.anchor.contains("right"))size.width-w else if(layer.anchor=="center")(size.width-w)/2 else 0f
     var y=if(layer.anchor.contains("bottom"))size.height-h else if(layer.anchor=="center")(size.height-h)/2 else 0f
-    x+=dx;y+=dy;paintAt(RectF(x,y,x+w,y+h))
+    x+=dx;y+=dy;if(fitted){x=x.coerceIn(0f,(size.width-w).coerceAtLeast(0f));y=y.coerceIn(0f,(size.height-h).coerceAtLeast(0f))};paintAt(RectF(x,y,x+w,y+h))
 }

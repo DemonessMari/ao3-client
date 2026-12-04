@@ -72,7 +72,12 @@ object ArchiveParser {
         }.distinctBy { it.id }
         val pages = doc.select(".pagination a").mapNotNull { Regex("(?:[?&])page=(\\d+)").find(it.attr("href"))?.groupValues?.get(1)?.toIntOrNull() }.plus(page).maxOrNull() ?: 1
         if (works.isEmpty() && doc.select("ol.work, ol.bookmark").isEmpty() && !doc.text().contains("No results found", true) && !doc.text().contains("0 Works", true)) error("AO3 did not return a work listing. Try again later.")
-        return Listing(works, page, pages, doc.select("h3.heading").firstOrNull { it.text().contains("Found", true) || it.text().contains("Works", true) }?.text().orEmpty())
+        val heading=doc.select("h3.heading").firstOrNull { it.text().contains("Found",true) || it.text().contains("Works",true) }?.clone()
+        heading?.select("a")?.filter{it.text().trim()=="?" || it.hasClass("help")}?.forEach{it.remove()}
+        val raw=heading?.text().orEmpty()
+        val found=Regex("^([0-9][0-9, .\\u00a0]*)\\s+(?:Works?\\s+)?Found\\b",RegexOption.IGNORE_CASE).find(raw)
+        val total=if(found!=null)"${found.groupValues[1].trim()} works found" else raw
+        return Listing(works,page,pages,total)
     }
     fun profile(html: String, username: String): AuthorProfile {
         val root = Jsoup.parse(html).selectFirst("div.user.profile") ?: error("AO3 did not return this user's public profile.")

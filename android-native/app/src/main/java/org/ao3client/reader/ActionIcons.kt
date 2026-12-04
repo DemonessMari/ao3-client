@@ -38,7 +38,7 @@ internal object ActionIcons {
         value=="subscribe" || value.startsWith("subscribe ") || value in listOf("subscriptions","my subscriptions")->subscribe
         value=="report abuse"->Icons.Outlined.Warning
         value=="delete" || value.startsWith("delete ") || value in listOf("discard local drafts","remove all offline copies","remove download")->Icons.Outlined.Delete
-        value in listOf("ao3 bookmark","my ao3 bookmarks","manage ao3 bookmarks","new external bookmark","new series bookmark")->archiveBookmark
+        value in listOf("ao3 bookmark","add or edit ao3 bookmark","my ao3 bookmarks","manage ao3 bookmarks","new external bookmark","new series bookmark")->archiveBookmark
         value=="add bookmark" || value=="bookmarks" || value.startsWith("bookmarks ·")->bookmark
         value.startsWith("download") || value.startsWith("save offline") || value=="save full fic as text"->download
         value in listOf("save current copy offline","update offline copy","start from the beginning","clear profile picture cache")->Icons.Outlined.Refresh

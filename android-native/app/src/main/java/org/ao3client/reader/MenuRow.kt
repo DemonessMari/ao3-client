@@ -14,13 +14,15 @@ import androidx.compose.ui.unit.dp
     enabled: Boolean = true,
     trailing: @Composable (() -> Unit)? = null
 ) {
+    val scale=skinRule("buttons").number("textScale",1.0).toFloat()
+    fun scaled(style:androidx.compose.ui.text.TextStyle)=style.copy(fontSize=style.fontSize*scale,lineHeight=style.lineHeight*scale)
     SkinOutlinedButton(onClick=onClick,enabled=enabled,
         modifier=Modifier.fillMaxWidth().padding(vertical=2.dp).heightIn(min=56.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(title,style=MaterialTheme.typography.bodyLarge)
-                supportingText?.takeIf{it.isNotBlank()}?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
+                Text(title,style=scaled(LocalSkinTypography.current.bodyLarge))
+                supportingText?.takeIf{it.isNotBlank()}?.let{Text(it,style=scaled(LocalSkinTypography.current.bodyMedium))}
             }
             if(trailing!=null)trailing()
             else ActionIcons.forLabel(title)?.let{Icon(it,null,Modifier.size(24.dp))}

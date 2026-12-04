@@ -65,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
     var chaptersMenu by remember { mutableStateOf(false) }
     var bookmarksMenu by remember { mutableStateOf(false) }
     var bookmarkDialog by remember { mutableStateOf(false) }
+    var removeReadingBookmark by remember { mutableStateOf<ReadingBookmark?>(null) }
     var bookmarkName by remember { mutableStateOf("") }
     val text = vm.translation ?: vm.chapters[vm.chapter].text
     val rich = remember(text,currentChapter.styles,vm.translation,fic.id) { if(vm.translation==null) currentChapter.styledText(fic.id) else AnnotatedString(text) }
@@ -176,9 +177,9 @@ import androidx.lifecycle.LifecycleEventObserver
                 Text("Auto-scroll speed · ${vm.autoScrollSpeed}")
                 Slider(value=vm.autoScrollSpeed.toFloat(),onValueChange={vm.autoScrollSpeed(it.toInt())},valueRange=10f..120f)
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Volume buttons turn pages",Modifier.weight(1f));Switch(vm.volumeNavigation,{vm.volumeNavigation(it)})}
+            LabeledSwitch("Volume buttons turn pages",vm.volumeNavigation,vm::volumeNavigation)
             if(vm.volumeNavigation)VolumeControls(vm)
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Keep screen on",Modifier.weight(1f));Switch(vm.keepScreenOn,{vm.keepScreenOn(it)})}
+            LabeledSwitch("Keep screen on",vm.keepScreenOn,vm::keepScreenOn)
 
             if(currentChapter.html.isNotBlank())MenuRow("Original formatting",supportingText="Tables, poetry, images and work skin",onClick={tools=false;vm.formattedReading=true})
             MenuRow("Save offline with images",onClick={tools=false;vm.saveOffline(true)})
@@ -198,8 +199,8 @@ import androidx.lifecycle.LifecycleEventObserver
             MenuRow(if(vm.translating) "Cancel translation" else "Translate chapter to ${vm.preferences.language}",onClick={if(vm.translating || vm.storage.getBoolean("translationConsented",false)){vm.translate();tools=false}else translationConsent=true})
             if(vm.translation != null) MenuRow("Show original", onClick = { vm.original(); tools = false })
             MenuRow("Text only", supportingText="Hide all controls. Tap the center or press Back to restore them.", onClick={ tools=false; vm.textOnly=true })
-            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) { Text("Book mode",Modifier.weight(1f)); Switch(checked=vm.bookMode,onCheckedChange={vm.readingMode(book=it)}) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) { Text("Animate page turns",Modifier.weight(1f)); Switch(checked=vm.pageAnimation,onCheckedChange={vm.readingMode(animation=it)}) }
+            LabeledSwitch("Book mode",vm.bookMode,{vm.readingMode(book=it)})
+            LabeledSwitch("Animate page turns",vm.pageAnimation,{vm.readingMode(animation=it)})
             MenuRow("Fullscreen reading", onClick = { tools = false; vm.fullScreen = true })
             MenuRow("Reading and translation settings", onClick = { tools = false; vm.navigate("settings") })
             MenuRow("Save full fic as text", onClick = { tools = false; save.launch(fic.title.replace(Regex("[/\\:*?\"<>|]"), "_") + ".txt") })
@@ -247,6 +248,7 @@ import androidx.lifecycle.LifecycleEventObserver
     if(bookmarkDialog) AlertDialog(onDismissRequest = { bookmarkDialog = false }, title = { Text("Add bookmark") }, text = {
         SkinOutlinedTextField(bookmarkName, { bookmarkName = it }, label = { Text("Bookmark name") }, singleLine = true)
     }, confirmButton = { SkinTextButton(onClick = { vm.addBookmark(bookmarkName); bookmarkDialog = false }, enabled = bookmarkName.isNotBlank()) { Text("Save bookmark") } }, dismissButton = { SkinTextButton(onClick = { bookmarkDialog = false }) { Text("Cancel") } })
+    removeReadingBookmark?.let{bookmark->AlertDialog(onDismissRequest={removeReadingBookmark=null},title={Text("Delete reading bookmark?")},text={Text("Delete “${bookmark.title}”?",Modifier.heightIn(max=240.dp).verticalScroll(rememberScrollState()))},confirmButton={SkinTextButton(onClick={removeReadingBookmark=null;vm.removeBookmark(bookmark)}){Text("Delete")}},dismissButton={SkinTextButton(onClick={removeReadingBookmark=null}){Text("Cancel")}})}
     if(bookmarksMenu) ModalBottomSheet(onDismissRequest = { bookmarksMenu = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
         LazyColumn(contentPadding = PaddingValues(16.dp)) {
             item { Text("Bookmarks", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp)) }
@@ -254,7 +256,7 @@ import androidx.lifecycle.LifecycleEventObserver
             items(vm.bookmarks, key = { it.id }) { bookmark ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { MenuRow(bookmark.title, supportingText = "Chapter ${bookmark.chapter + 1}", onClick = { vm.jumpBookmark(bookmark); bookmarksMenu = false }) }
-                    SkinTextButton(onClick = { vm.removeBookmark(bookmark) }) { Text("Delete") }
+                    SkinTextButton(onClick = { removeReadingBookmark=bookmark }) { ActionLabel("Delete") }
                 }
             }
         }

@@ -105,22 +105,9 @@ class MainActivity : ComponentActivity() {
     SkinImageCanvas("window",Modifier.matchParentSize())
     Scaffold(containerColor=Color.Transparent,contentColor=MaterialTheme.colorScheme.onBackground,
         topBar = { ClientTopBar(vm) },
-        bottomBar = { Column {
-            RequestStatus(vm.loading,vm::cancelLoad,if(vm.screen in listOf("home", "search", "library", "settings"))Modifier else Modifier.navigationBarsPadding())
-            if (vm.screen in listOf("home", "search", "library", "settings")) BoxWithConstraints {
-            val density=androidx.compose.ui.platform.LocalDensity.current
-            val lines=if(density.fontScale>=1.5f)2 else 1
-            val labelHeight=with(density){(MaterialTheme.typography.labelMedium.lineHeight*lines).toDp()}
-            val labelWidth=(maxWidth/4).coerceAtLeast(32.dp)
-            val navLabel:@Composable (String)->Unit={value->Text(value,Modifier.requiredWidth(labelWidth).heightIn(min=labelHeight),maxLines=lines,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
-            NavigationBar(modifier=Modifier.heightIn(min=maxOf(80.dp,48.dp+labelHeight))) {
-            NavigationBarItem(selected = vm.screen == "home", onClick = { vm.navigate("home") }, icon = { Icon(Icons.Default.Home, null) }, label = { navLabel("Home") })
-            NavigationBarItem(selected = vm.screen == "search" && !vm.ownWorks, onClick = { vm.ownWorks = false; vm.navigate("search") }, icon = { Icon(Icons.Default.Search, null) }, label = { navLabel("Search") })
-            NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { navLabel("Library") })
-            NavigationBarItem(selected = vm.screen == "settings", onClick = { vm.navigate("settings") }, icon = { Icon(Icons.Default.Settings, null) }, label = { navLabel("Settings") })
-        } } } }
+        bottomBar = { ClientBottomArea(vm) }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             vm.error?.let { ErrorCard(it) { vm.error = null } }
             when(vm.screen) {
                 "home" -> HomeScreen(vm)
@@ -139,11 +126,29 @@ class MainActivity : ComponentActivity() {
                 "skins" -> SkinControls(vm)
                 "settings" -> SettingsScreen(vm)
                 "login" -> LoginScreen(vm)
-                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfilePicture(vm,vm.username.orEmpty()); Text(vm.username.orEmpty(), style = MaterialTheme.typography.headlineSmall); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); HorizontalDivider(); NativeAccountLinks(vm); HorizontalDivider(); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession){Text("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout) { Text("Sign out") } }
+                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfilePicture(vm,vm.username.orEmpty()); Text(vm.username.orEmpty(), style = MaterialTheme.typography.headlineSmall); LocalProfilePictureControls(vm); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); HorizontalDivider(); NativeAccountLinks(vm); HorizontalDivider(); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession){Text("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout) { Text("Sign out") } }
             }
         }
     }
 }
+}
+@Composable internal fun ClientBottomArea(vm:ClientState,navigationInsets:WindowInsets=WindowInsets.navigationBars) {
+    val mainScreen=vm.screen in listOf("home","search","library","settings")
+    Column(if(mainScreen)Modifier else Modifier.windowInsetsPadding(navigationInsets)) {
+            RequestStatus(vm.loading,vm::cancelLoad)
+            if (vm.screen in listOf("home", "search", "library", "settings")) BoxWithConstraints {
+            val density=androidx.compose.ui.platform.LocalDensity.current
+            val lines=if(density.fontScale>=1.5f)2 else 1
+            val labelHeight=with(density){(MaterialTheme.typography.labelMedium.lineHeight*lines).toDp()}
+            val labelWidth=(maxWidth/4).coerceAtLeast(32.dp)
+            val navLabel:@Composable (String)->Unit={value->Text(value,Modifier.requiredWidth(labelWidth).heightIn(min=labelHeight),maxLines=lines,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+            NavigationBar(modifier=Modifier.heightIn(min=maxOf(80.dp,48.dp+labelHeight))) {
+            NavigationBarItem(selected = vm.screen == "home", onClick = { vm.navigate("home") }, icon = { Icon(Icons.Default.Home, null) }, label = { navLabel("Home") })
+            NavigationBarItem(selected = vm.screen == "search" && !vm.ownWorks, onClick = { vm.ownWorks = false; vm.navigate("search") }, icon = { Icon(Icons.Default.Search, null) }, label = { navLabel("Search") })
+            NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { navLabel("Library") })
+            NavigationBarItem(selected = vm.screen == "settings", onClick = { vm.navigate("settings") }, icon = { Icon(Icons.Default.Settings, null) }, label = { navLabel("Settings") })
+        } }
+    }
 }
 @Composable internal fun RequestStatus(loading:Boolean,onCancel:()->Unit,modifier:Modifier=Modifier) {
     var visible by remember { mutableStateOf(false) }
@@ -157,11 +162,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable private fun ClientTopBar(vm: ClientState) {
-    val showBack=vm.screen in listOf("nativeTools","accountForm","skins","archiveBookmark","comments","filters","details","login","profile","series","archiveList","help") || vm.screen=="settings" && vm.settingsReturn=="reader"
+    val showBack=vm.screen in listOf("nativeTools","accountForm","skins","archiveBookmark","comments","filters","details","login","profile","series","archiveList","help","account") || vm.screen=="settings" && vm.settingsReturn=="reader"
     val navigation: @Composable () -> Unit = {
         if(showBack)IconButton(onClick={if(vm.screen=="nativeTools")vm.toolsBack() else vm.navigate(when(vm.screen) {
             "nativeTools" -> vm.toolReturn; "accountForm" -> vm.accountFormReturn; "skins" -> vm.skinReturn; "settings" -> vm.settingsReturn; "archiveBookmark" -> vm.bookmarkReturn
-            "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "profile" -> vm.profileReturn; "login" -> "home"; "help" -> "home"; "details" -> vm.detailsReturn; else -> "search"
+            "archiveList" -> vm.archiveReturn; "series" -> vm.seriesReturn; "comments" -> vm.commentsReturn; "profile" -> vm.profileReturn; "login" -> "home"; "help" -> "home"; "account" -> "home"; "details" -> vm.detailsReturn; else -> "search"
         })}) {Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
     }
     val account: @Composable () -> Unit = {
@@ -188,7 +193,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     SkinHeader {
-    if(vm.screen in listOf("home","search","library","settings","account")) {
+    if(vm.screen in listOf("home","search","library","settings")) {
         Surface(color=Color.Transparent) {
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).heightIn(min=64.dp).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 navigation()
@@ -198,7 +203,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     } else TopAppBar(title={Text(when(vm.screen) {
-        "help" -> "AO3 help"; "nativeTools" -> vm.toolPage?.title ?: "AO3 tools"; "accountForm" -> vm.accountForm?.title ?: "AO3 account"; "skins" -> "App skin"; "archiveBookmark" -> "AO3 bookmark"; "comments" -> "Comments"; "filters" -> "Search filters"
+        "account" -> "Account"; "help" -> "AO3 help"; "nativeTools" -> vm.toolPage?.title ?: "AO3 tools"; "accountForm" -> vm.accountForm?.title ?: "AO3 account"; "skins" -> "App skin"; "archiveBookmark" -> "AO3 bookmark"; "comments" -> "Comments"; "filters" -> "Search filters"
         "archiveList" -> vm.archiveList?.title.orEmpty(); "series" -> "Series"; "details" -> "About this fic"; "login" -> "Sign in"; "profile" -> vm.profileUser; else -> "Archive of Our Own"
     },maxLines=1,overflow=TextOverflow.Ellipsis)},navigationIcon=navigation,actions={account()},colors=TopAppBarDefaults.topAppBarColors(containerColor=Color.Transparent,scrolledContainerColor=Color.Transparent))
     }
@@ -270,11 +275,7 @@ class MainActivity : ComponentActivity() {
             }
             items(result.unavailable) { info -> Text(info,Modifier.padding(vertical=12.dp)) }
             if(result.pages > 1) item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    SkinOutlinedButton(onClick = { vm.search(result.page - 1, false) }, enabled = result.page > 1 && !vm.loading) { Text("Previous") }
-                    Text("${result.page} / ${result.pages}")
-                    SkinOutlinedButton(onClick = { vm.search(result.page + 1, false) }, enabled = result.page < result.pages && !vm.loading) { Text("Next") }
-                }
+                PageNavigation(result.page,result.pages,!vm.loading,{vm.search(result.page-1,false)},{vm.search(result.page+1,false)})
             }
 
         }
@@ -387,10 +388,7 @@ class MainActivity : ComponentActivity() {
     Text("Reading appearance", style = MaterialTheme.typography.titleLarge)
     Text("Changes save automatically.", style = MaterialTheme.typography.bodySmall)
     SkinOutlinedButton(onClick=vm::showSkins){Text("App skin" + (vm.appSkin?.let { " · "+it.name } ?: ""))}
-    if(vm.appSkin!=null) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Use app skin colors for reading",Modifier.weight(1f))
-        Switch(checked=prefs.useAppSkinColors,onCheckedChange={vm.appearance(useAppSkinColors=it)})
-    }
+    if(vm.appSkin!=null)LabeledSwitch("Use app skin colors for reading",prefs.useAppSkinColors,{vm.appearance(useAppSkinColors=it)})
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("system" to "System", "light" to "Light", "sepia" to "Sepia", "dark" to "Dark").forEach { (value, title) ->
             FilterChip(selected = (vm.appSkin == null || !prefs.useAppSkinColors) && prefs.theme == value, onClick = { vm.appearance(theme = value,useAppSkinColors=false) }, label = { Text(title) })
@@ -425,6 +423,7 @@ class MainActivity : ComponentActivity() {
     var service by rememberSaveable { mutableStateOf(vm.preferences.service) }
     var apiKey by rememberSaveable { mutableStateOf(vm.preferences.apiKey) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        LocalProfilePictureControls(vm)
         ReadingAppearanceControls(vm)
         HorizontalDivider()
         LibraryBackupControls(vm)
@@ -436,7 +435,7 @@ class MainActivity : ComponentActivity() {
             Text("Default language code", style = MaterialTheme.typography.labelLarge)
             SkinOutlinedTextField(language, { language = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Default language code" }, supportingText = { Text("For example: en, et, es, fr, de, ja") }, singleLine = true)
         }
-        Row(Modifier.fillMaxWidth().clickable { filter = !filter }, verticalAlignment = Alignment.CenterVertically) { Checkbox(filter, { filter = it }); Text("Use this language for new searches", Modifier.weight(1f)) }
+        LabeledCheckbox("Use this language for new searches",filter,{filter=it})
         HorizontalDivider(); Text("Translation service", style = MaterialTheme.typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("LibreTranslate URL", style = MaterialTheme.typography.labelLarge)
@@ -458,7 +457,7 @@ class MainActivity : ComponentActivity() {
     val restore=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { confirm=it }
     Text("Library backup",style=MaterialTheme.typography.titleLarge)
     Text("Backups contain reading data, not credentials. Files are not encrypted.",style=MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) { Checkbox(includeDownloads,{includeDownloads=it}); Text("Include downloaded chapter text",Modifier.weight(1f)) }
+    LabeledCheckbox("Include downloaded chapter text",includeDownloads,{includeDownloads=it})
     Text("Maximum size: 100 MB.",style=MaterialTheme.typography.bodySmall)
     SkinOutlinedButton(onClick={export.launch("ao3-library-backup.json")},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Export library backup") }
     SkinOutlinedButton(onClick={restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()) { Text("Import library backup") }
@@ -526,11 +525,7 @@ class MainActivity : ComponentActivity() {
                 items(result?.works.orEmpty(), key = { it.id }) { fic -> SkinCard(onClick = { vm.showDetails(fic) }, modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(fic.title, style = MaterialTheme.typography.titleLarge); Text("by ${fic.author}"); if(fic.summary.isNotBlank()) Text(fic.summary, maxLines = 4, overflow = TextOverflow.Ellipsis); Text(fic.stats, style = MaterialTheme.typography.bodySmall) }
                 } }
-                if(result != null && result.pages > 1) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SkinTextButton(onClick = { vm.profileWorks(vm.profileTab == "bookmarks", result.page - 1) }, enabled = result.page > 1 && !vm.loading) { Text("Previous") }
-                    Text("${result.page} / ${result.pages}")
-                    SkinTextButton(onClick = { vm.profileWorks(vm.profileTab == "bookmarks", result.page + 1) }, enabled = result.page < result.pages && !vm.loading) { Text("Next") }
-                } }
+                if(result != null && result.pages > 1) item { PageNavigation(result.page,result.pages,!vm.loading,{vm.profileWorks(vm.profileTab=="bookmarks",result.page-1)},{vm.profileWorks(vm.profileTab=="bookmarks",result.page+1)}) }
             }
         }
     }

@@ -24,6 +24,11 @@ class NativeToolsTest {
         val html=fixture("news-comment");val page=NativeTools.parse(html,"/admin_posts/42","");assertEquals(1,page.forms.size);val form=page.forms.single();val sent=NativeTools.prepare(form,NativeTools.parse(html.replace("comment-token","fresh-comment-token"),page.source,""),mapOf("comment[name]" to listOf("Guest"),"comment[email]" to listOf("guest@example.org"),"comment[comment_content]" to listOf("Local fixture only")),form.submits.first());assertTrue("comment[commentable_type]" to "AdminPost" in sent)
         val signedIn=html.replace("href=\"/users/login\"","href=\"/users/Writer\">Writer</a><a href=\"/users/logout\"");assertTrue(NativeTools.parse(signedIn,page.source,"").forms.isEmpty())
     }
+    @Test fun groupedCheckboxesUseTheirGroupHeadingAndKeepAllChoicesUnselected(){
+        val html="""<nav id="greeting"><a href="/users/Writer">Writer</a><a href="/users/logout">Out</a></nav><div id="main"><form action="/works" method="post"><input type="hidden" name="authenticity_token" value="test"><dl><dt>Categories <a class="help">?</a></dt><dd><label for="cat0">F/F</label><input id="cat0" name="work[category_ids][]" type="checkbox" value="1"><label for="cat1">F/M</label><input id="cat1" name="work[category_ids][]" type="checkbox" value="2"></dd></dl><fieldset><legend>Archive warnings</legend><label for="warn0">Choose not to warn</label><input id="warn0" name="work[warning_ids][]" type="checkbox" value="14"><label for="warn1">Graphic violence</label><input id="warn1" name="work[warning_ids][]" type="checkbox" value="17"></fieldset><input type="submit" value="Preview"></form></div>"""
+        val fields=NativeTools.parse(html,"/works/new","Writer").forms.single().fields
+        assertEquals(listOf("Categories","Archive warnings"),fields.map{it.label});assertTrue(fields.all{it.values.isEmpty()});assertEquals(listOf("1","2"),fields[0].choices.map{it.value})
+    }
     @Test fun workPostingUsesTheChosenButtonAndNeverParsesStoryForms() {
         val html=fixture("work");val page=NativeTools.parse(html,"/works/new","Writer");assertEquals(1,page.forms.size)
         val form=page.forms.single();assertEquals(3,form.submits.size);assertEquals(5,form.fields.size)

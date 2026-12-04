@@ -1,3 +1,4 @@
+#include "localprofilepicture.h"
 #include "storagedialog.h"
 #include "localdrafts.h"
 #include "actionicon.h"
@@ -188,7 +189,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_detailWidget, &WorkDetailWidget::profileRequested, this, &MainWindow::showProfile);
     auto accountAction=[this](const QString &id) {
         if(!m_loginManager->isLoggedIn()) {statusBar()->showMessage("Sign in to use AO3 account actions");return;}
-        const QStringList choices{"AO3 bookmark","Mark for later","Mark as read","Subscribe to work","Unsubscribe from work"};
+        const QStringList choices{"Add or edit AO3 bookmark","Mark for later","Mark as read","Subscribe to work","Unsubscribe from work"};
         QInputDialog dialog(this);dialog.setWindowTitle("AO3 account");dialog.setLabelText("Action");dialog.setComboBoxItems(choices);dialog.setComboBoxEditable(false);dialog.ensurePolished();
         if(auto *combo=dialog.findChild<QComboBox *>()){combo->ensurePolished();const QStringList icons{"bookmark-online","clock","check","subscribe","unsubscribe"};for(int i=0;i<icons.size();++i)combo->setItemIcon(i,actionIcon(icons[i],combo->palette()));}
         if(dialog.exec()!=QDialog::Accepted)return;const auto choice=dialog.textValue();
@@ -210,7 +211,7 @@ MainWindow::MainWindow(QWidget *parent)
         if(m_loginManager->isLoggedIn() && profile.username==m_loginManager->username() && profile.username!=m_profileUsername && profile.error.isEmpty() && !profile.avatarUrl.isEmpty())m_client->fetchProfileAvatar(profile.username,QUrl(profile.avatarUrl));
     });
     connect(m_client,&AO3Client::profileAvatarFetched,this,[this](const QString &username,const QImage &image){
-        if(m_loginManager->isLoggedIn() && username==m_loginManager->username() && !image.isNull()){m_loginButton->setText({});m_loginButton->setProperty("accountImage",image);m_loginButton->update();}
+        if(m_loginManager->isLoggedIn() && username==m_loginManager->username() && !image.isNull() && LocalProfilePicture::load(username).isNull()){m_loginButton->setText({});m_loginButton->setProperty("accountImage",image);m_loginButton->update();}
     });
     connect(m_client, &AO3Client::authorProfileFetched, this, [this](const AuthorProfile &profile) {
         if(profile.username != m_profileUsername) return;
@@ -218,7 +219,7 @@ MainWindow::MainWindow(QWidget *parent)
         if(profile.error.isEmpty() && !profile.avatarUrl.isEmpty())m_client->fetchProfileAvatar(profile.username,QUrl(profile.avatarUrl));
         m_profileText->setPlainText(profile.error.isEmpty() ? profile.username + "\n\n" + profile.title + "\n\n" + profile.details + "\n\n" + (profile.biography.isEmpty() ? "No public biography provided." : profile.biography) : profile.error);
     });
-    connect(m_client,&AO3Client::profileAvatarFetched,this,[this](const QString &username,const QImage &image){if(username==m_profileUsername && !image.isNull()){m_profileAvatar->setText({});m_profileAvatar->setPixmap(QPixmap::fromImage(image).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));}});
+    connect(m_client,&AO3Client::profileAvatarFetched,this,[this](const QString &username,const QImage &image){if(username==m_profileUsername && !image.isNull()){const auto local=username==m_loginManager->username()?LocalProfilePicture::load(username):QImage();const auto shown=local.isNull()?image:local;m_profileAvatar->setText({});m_profileAvatar->setPixmap(QPixmap::fromImage(shown).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));}});
     connect(m_client, &AO3Client::authorWorksFetched, this, [this](const QString &username, bool bookmarks, const SearchResult &result) {
         if(username == m_listingAuthor && bookmarks == m_listingBookmarks) onSearchCompleted(result);
     });
@@ -922,8 +923,11 @@ void MainWindow::onLoginClicked()
     if(m_loginManager->isLoggedIn()) {
         QMenu menu(this);menu.addSection(m_loginManager->username());
         auto *profile=menu.addAction("My profile");auto *works=menu.addAction("My works");auto *later=menu.addAction("Marked for Later");auto *history=menu.addAction("AO3 reading history");auto *bookmarks=menu.addAction("My AO3 bookmarks");auto *subscriptions=menu.addAction("Subscriptions");auto *inbox=menu.addAction("Inbox");auto *preferences=menu.addAction("AO3 preferences");auto *editProfile=menu.addAction("Edit profile");auto *pseuds=menu.addAction("Pseuds");auto *blocked=menu.addAction("Blocked users");auto *muted=menu.addAction("Muted users");auto *verify=menu.addAction("Check native sign-in");menu.addSeparator();auto *logout=menu.addAction("Sign out");
+        menu.addSeparator();auto *localPicture=menu.addAction("Choose local profile picture");auto *ao3Picture=menu.addAction("Use AO3 picture");ao3Picture->setEnabled(!LocalProfilePicture::load(m_loginManager->username()).isNull());
         auto *selected=menu.exec(m_loginButton->mapToGlobal(QPoint(0,m_loginButton->height())));
-        if(selected==profile)showProfile("/users/"+m_loginManager->username());
+        if(selected==localPicture){const auto source=QFileDialog::getOpenFileName(this,"Choose local profile picture",QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),"Images (*.png *.jpg *.jpeg *.gif)");if(!source.isEmpty()){if(LocalProfilePicture::save(m_loginManager->username(),source)){m_accountPictureUser.clear();setLoggedInState(true);if(m_profileUsername==m_loginManager->username())m_profileAvatar->setPixmap(QPixmap::fromImage(LocalProfilePicture::load(m_profileUsername)).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));statusBar()->showMessage("Local profile picture saved. Your AO3 picture is unchanged.");}else onError("Choose a PNG, JPEG or GIF up to 2 MB and 4 megapixels.");}}
+        else if(selected==ao3Picture){if(LocalProfilePicture::remove(m_loginManager->username())){m_accountPictureUser.clear();setLoggedInState(true);if(m_profileUsername==m_loginManager->username()){m_profileAvatar->clear();m_profileAvatar->setText(m_profileUsername.left(1).toUpper());m_client->fetchAuthorProfile(m_profileUsername);}}else onError("Could not remove the local picture.");}
+        else if(selected==profile)showProfile("/users/"+m_loginManager->username());
         else if(selected==bookmarks)showArchiveList("bookmarks");else if(selected==subscriptions)showArchiveList("subscriptions");else if(selected==inbox)showArchiveList("inbox");else if(selected==later)showAccountReadings(true);else if(selected==history)showArchiveList("history");else if(selected==works)showUserWorks();else if(selected==preferences)showAccountEditor("preferences");else if(selected==editProfile)showAccountEditor("profile");else if(selected==pseuds)showArchiveList("pseuds");else if(selected==blocked)showArchiveList("blocked");else if(selected==muted)showArchiveList("muted");else if(selected==verify){statusBar()->showMessage("Checking native sign-in...");m_client->checkSession();}else if(selected==logout)onLogout();
         return;
     }
@@ -1075,6 +1079,7 @@ void MainWindow::setLoggedInState(bool loggedIn)
         m_loginButton->setAccessibleName("Account: "+name);
         m_loginButton->setProperty("accountAvatar",true);const int avatarSide=qRound(44*resolvedAppSkin(false).uiScale);m_loginButton->setFixedSize(avatarSide,avatarSide);
         if(m_accountPictureUser!=name){m_loginButton->setIcon({});m_loginButton->setProperty("accountImage",QVariant());m_loginButton->setText(name.left(1).toUpper());m_accountPictureUser=name;m_client->fetchAuthorProfile(name);}
+        const auto localPicture=LocalProfilePicture::load(name);if(!localPicture.isNull()){m_loginButton->setText({});m_loginButton->setProperty("accountImage",localPicture);m_loginButton->update();}
         m_loginButton->setToolTip(name);
         m_loginButton->setEnabled(true);
         m_userGreeting->setText(QString());
@@ -1290,7 +1295,7 @@ void MainWindow::showProfile(const QString &authorUrl)
     if(path.size() < 2 || path[0] != "users") { onError("This work has no public author profile."); return; }
     if(m_contentStack->currentWidget()!=m_profilePage)m_profileReturn=m_contentStack->currentIndex();
     m_profileUsername = path[1];for(auto *button:m_profilePage->findChildren<QPushButton *>()){if(button->property("accountSelfOnly").toBool())button->setVisible(m_loginManager->isLoggedIn() && m_profileUsername==m_loginManager->username());if(button->property("accountOtherOnly").toBool())button->setVisible(m_loginManager->isLoggedIn() && m_profileUsername!=m_loginManager->username());}
-const auto savedAvatar=m_client->cachedProfileAvatar(m_profileUsername);m_profileAvatar->clear();if(savedAvatar.isNull())m_profileAvatar->setText(m_profileUsername.left(1).toUpper());else m_profileAvatar->setPixmap(QPixmap::fromImage(savedAvatar).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));m_profileAvatar->setAccessibleName("Profile picture for "+m_profileUsername); m_profileText->setPlainText("Loading profile..."); m_contentStack->setCurrentWidget(m_profilePage); m_client->fetchAuthorProfile(m_profileUsername);m_profileSubscription->hide();m_client->entitySubscription("User",m_profileUsername);
+const auto localAvatar=m_profileUsername==m_loginManager->username()?LocalProfilePicture::load(m_profileUsername):QImage();const auto savedAvatar=localAvatar.isNull()?m_client->cachedProfileAvatar(m_profileUsername):localAvatar;m_profileAvatar->clear();if(savedAvatar.isNull())m_profileAvatar->setText(m_profileUsername.left(1).toUpper());else m_profileAvatar->setPixmap(QPixmap::fromImage(savedAvatar).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));m_profileAvatar->setAccessibleName("Profile picture for "+m_profileUsername); m_profileText->setPlainText("Loading profile..."); m_contentStack->setCurrentWidget(m_profilePage); m_client->fetchAuthorProfile(m_profileUsername);m_profileSubscription->hide();m_client->entitySubscription("User",m_profileUsername);
 }
 void MainWindow::showAuthorListing(bool bookmarks)
 {
@@ -1340,7 +1345,8 @@ void MainWindow::renderNativeTools()
         auto *group=new QGroupBox(form.title,m_toolsWidget);auto *layout=new QVBoxLayout(group);auto *body=new QWidget(group);auto *fields=new QVBoxLayout(body);fields->setContentsMargins(0,0,0,0);layout->addWidget(body);
         group->setCheckable(m_tools.forms.size()>1);group->setChecked(m_tools.forms.size()==1 || m_toolExpanded.contains(form.key));body->setVisible(m_tools.forms.size()==1 || group->isChecked());connect(group,&QGroupBox::toggled,this,[this,key=form.key,body](bool checked){body->setVisible(checked);if(checked)m_toolExpanded.insert(key);else m_toolExpanded.remove(key);});
         for(const auto &field:form.fields) {
-            auto *label=new QLabel(field.type=="multi" && field.name.contains("[archive_warning_ids]")?QString("Archive warnings"):field.label,body);label->setTextFormat(Qt::PlainText);label->setWordWrap(true);fields->addWidget(label);const auto values=m_toolDraft.value(form.key).value(field.name,field.values);const auto key=form.key;
+            const bool workGroup=field.type=="multi" && field.name.startsWith("work[");const auto fieldLabel=workGroup && field.name.contains("warning")?QString("Archive warnings"):workGroup && field.name.contains("category")?QString("Categories"):field.label;
+            auto *label=new QLabel(fieldLabel,body);label->setTextFormat(Qt::PlainText);label->setWordWrap(true);fields->addWidget(label);const auto values=m_toolDraft.value(form.key).value(field.name,field.values);const auto key=form.key;
             if(field.type=="text" || field.type=="password") {QString suggestion;if(field.name.contains("fandom",Qt::CaseInsensitive))suggestion="fandom";else if(field.name.contains("character",Qt::CaseInsensitive))suggestion="character";else if(field.name.contains("relationship",Qt::CaseInsensitive))suggestion="relationship";else if(field.name.contains("freeform",Qt::CaseInsensitive) || field.name.endsWith("[tag_string]"))suggestion="tag";
                 QLineEdit *input;
                 if(field.type=="password" || suggestion.isEmpty())input=new QLineEdit(body);

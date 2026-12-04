@@ -24,19 +24,18 @@ import androidx.compose.ui.unit.dp
     val context=LocalContext.current
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null)vm.importFont(context.contentResolver,uri) }
     var expanded by remember { mutableStateOf(false) }
+    var removeId by remember { mutableStateOf<String?>(null) }
     if(vm.importedFonts.isNotEmpty())Box {
         SkinOutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()) { Text(vm.importedFonts.firstOrNull { it.id==vm.preferences.fontFamily }?.name ?: "Imported fonts",maxLines=2,overflow=TextOverflow.Ellipsis) }
         DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {vm.importedFonts.forEach { font -> DropdownMenuItem(text={Text(font.name,maxLines=2,overflow=TextOverflow.Ellipsis)},onClick={expanded=false;vm.appearance(family=font.id)}) }}
     }
-    if(ReaderFontStore.validId(vm.preferences.fontFamily))Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-        Checkbox(checked=vm.preferences.useImportedFontInInterface,onCheckedChange=vm::interfaceFont)
-        Text("Use imported font in interface",Modifier.weight(1f))
-    }
+    if(ReaderFontStore.validId(vm.preferences.fontFamily))LabeledCheckbox("Use imported font in interface",vm.preferences.useImportedFontInInterface,vm::interfaceFont)
     vm.fontError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         SkinOutlinedButton(onClick={picker.launch(arrayOf("*/*"))},enabled=!vm.fontImporting) {Text(if(vm.fontImporting)"Importing…" else "Import font")}
-        if(ReaderFontStore.validId(vm.preferences.fontFamily))SkinTextButton(onClick={vm.removeFont(vm.preferences.fontFamily)},enabled=!vm.fontImporting) {Text("Remove font")}
+        if(ReaderFontStore.validId(vm.preferences.fontFamily))SkinTextButton(onClick={removeId=vm.preferences.fontFamily},enabled=!vm.fontImporting) {Text("Remove font")}
     }
+    removeId?.let{id->AlertDialog(onDismissRequest={removeId=null},title={Text("Remove font?")},text={Text("Remove “${vm.importedFonts.firstOrNull{it.id==id}?.name ?: "Imported font"}” from the app?")},confirmButton={SkinTextButton(onClick={removeId=null;vm.removeFont(id)}){Text("Remove")}},dismissButton={SkinTextButton(onClick={removeId=null}){Text("Cancel")}})}
 }
 
 @Composable internal fun authoringTypeface(vm:ClientState):Typeface {
