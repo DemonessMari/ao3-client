@@ -1,5 +1,15 @@
 # Verification
 
+## 3.2.0-rc.36
+
+2026-12-05: opening a recent read from Home now preserves Home as the reader's return destination. It previously returned to Library, which caused the apparent alternate Home layout. The simulated Home screenshots match before reading, after returning from the reader and after returning from Search. Card headers use the full card width, keeping the favorite at the top-right independently of left/right/footer artwork. Artwork-corner checks also verify favorite toggling does not open the work.
+
+Profile pictures in website links, Library filters, image vision and alignment controls have icons. Distinct glyphs cover history/later, filtering/adjustment, assignments/claims, invitations/inbox, co-creators/profile, work/position bookmarks, reading appearance/settings and light/dark presets. Desktop combo icons follow palette changes.
+
+Skin contrast calculations use a bounded shared cache. Skin drawing only resolves images used by each canvas, displays existing cached images immediately, and avoids background decoding work when all required images are cached. Physical-phone frame times remain unmeasured.
+
+Focused Android tests cover navigation, themed card corners, icon meaning and existing skin contrast rules. Simulated visual tests advance animations explicitly. All 27 native-tool test results pass. Android lint has no errors. Both GitHub verification jobs pass for implementation commit 1672f57 (run 47421230038). Signed Android artifacts retain the existing release identity with version code 51; alignment, privacy/notices assets and exclusion of test frameworks verify. The desktop installation in ~/Applications/ao3-client matches the tested build and passes isolated startup from /tmp. No app data was cleared. The phone was disconnected, so physical-device acceptance remains pending. This remains a prerelease.
+
 ## 3.2.0-rc.35
 
 2026-12-04: account actions, website links, server forms, navigation, clipboard and utility commands have action icons. Typographic size controls retain their letter labels. Mobile library favorites sit beside each work title; desktop favorites have a separate selected-title row. Favorite toggling keeps its local state and does not open the work.
