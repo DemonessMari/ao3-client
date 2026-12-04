@@ -39,6 +39,10 @@ class LocalProfilePictureTest {
    compose.runOnUiThread{vm.importLocalProfilePicture(app.contentResolver,android.net.Uri.fromFile(input))};compose.waitUntil(10000){org.robolectric.shadows.ShadowLooper.idleMainLooper();!vm.localPictureImporting};assertNull(vm.error);assertNotNull(vm.localPictureDraft);compose.onNodeWithText("Save").performClick();compose.waitForIdle();assertNull(vm.localPictureDraft);val saved=vm.localProfilePictures.load("CropWriter")!!;assertEquals(saved.width,saved.height)
   }finally{compose.runOnUiThread{controller.pause().stop().destroy()};vm.viewModelScope.cancel();input.delete();vm.localProfilePictures.remove("CropWriter")}
  }
+ @Test fun localBookmarkNotesSurviveAFailedOfflineDownload(){
+  val vm=ClientState(RuntimeEnvironment.getApplication(),false,{Archive(it,connectionFactory={throw java.io.IOException("Offline")})});val fic=Fic("987000034","Local work","Writer")
+  try{compose.runOnUiThread{vm.saveLocalWorkBookmark(fic,"Keep these notes","comfort",true)};compose.waitUntil(10000){org.robolectric.shadows.ShadowLooper.idleMainLooper();!vm.loading};assertNotNull(vm.error);val entry=vm.libraryEntries.single{it.fic.id==fic.id};assertTrue(entry.bookmarked);assertEquals("Keep these notes",entry.localNotes);assertEquals("comfort",entry.localTags);assertFalse(entry.offline)}finally{vm.viewModelScope.cancel()}
+ }
  @Test fun ownPictureWorksOfflineWithoutRequestsAndDoesNotReplaceOtherProfiles(){
   val app=RuntimeEnvironment.getApplication();val vm=ClientState(app,false,{Archive(it,connectionFactory={error("Local picture must not request AO3")})});vm.username="Writer";vm.localProfilePictures.save("Writer",bytes())
   val controller=Robolectric.buildActivity(ComponentActivity::class.java)

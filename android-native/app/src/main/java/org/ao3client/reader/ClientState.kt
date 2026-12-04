@@ -687,9 +687,9 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun clearAvatarCache(){avatarCache.clear();avatarRevision++;notice="Profile picture cache cleared"}
     fun removeOffline(ficId: String) { try { library.removeOffline(ficId); refreshLibrary() } catch(e: Exception) { error = e.message } }
     fun saveLocalWorkBookmark(fic:Fic,notes:String,tags:String,download:Boolean)=load {
-        withContext(Dispatchers.IO+ArchiveRequestContext()) {
-            if(download && library.load(fic.id)==null){val content=if(selected?.id==fic.id && chapters.isNotEmpty())chapters else archive.read(fic.id).first;library.saveOffline(fic,content)}
-            library.localBookmark(fic,true,notes.trim(),tags.trim())
+        withContext(Dispatchers.IO){library.localBookmark(fic,true,notes.trim(),tags.trim())};refreshLibrary()
+        if(download)withContext(Dispatchers.IO+ArchiveRequestContext()) {
+            if(library.load(fic.id)==null){val content=if(selected?.id==fic.id && chapters.isNotEmpty())chapters else archive.read(fic.id).first;library.saveOffline(fic,content)}
         };refreshLibrary();notice="Local bookmark saved."
     }
     fun removeLocalWorkBookmark(fic:Fic){try{library.localBookmark(fic,false);refreshLibrary()}catch(e:Exception){error=e.message}}
