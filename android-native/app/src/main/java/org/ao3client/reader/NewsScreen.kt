@@ -4,6 +4,8 @@ package org.ao3client.reader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,10 +14,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun NewsScreen(vm:ClientState){
- var following by remember{mutableStateOf(false)};var feedUrl by remember{mutableStateOf("")}
+ var following by rememberSaveable{mutableStateOf(false)};var feedUrl by remember{mutableStateOf("")}
  LaunchedEffect(vm.username){vm.loadNews(path=vm.newsPage?.source ?: "/admin_posts")}
  val page=vm.newsPage;val articles=remember(page){newsArticles(page?.contentHtml.orEmpty())};val pages=remember(page){page?.let(::newsPageLinks)};val blocks=remember(page){page?.let{pageBlocks(it.contentHtml,it.source)}.orEmpty()}
- LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
+ val listState=rememberLazyListState();var displayedPage by rememberSaveable{mutableStateOf(page?.source)}
+ LaunchedEffect(page?.source){if(displayedPage!=page?.source){listState.scrollToItem(0);displayedPage=page?.source}}
+ LazyColumn(Modifier.fillMaxSize(),state=listState,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
   item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("News",style=MaterialTheme.typography.headlineSmall);SkinTextButton(onClick={vm.loadNews(true,page?.source ?: "/admin_posts")},enabled=!vm.loading){ActionLabel("Refresh")}}}
   item{FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(!following,{following=false},label={Text("AO3 news")},leadingIcon={Icon(ActionIcons.news,null)});FilterChip(following,{following=true},label={Text("Following")},leadingIcon={Icon(ActionIcons.feed,null)})}}
   if(following){

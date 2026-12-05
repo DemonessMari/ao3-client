@@ -1,5 +1,15 @@
 # Verification
 
+## 3.3.1
+
+2026-12-05: this UI patch separates news into dated, bounded article previews and page controls; full posts open individually. It increases button/menu/list spacing, adds the missing Settings cogwheel, removes the mail setup explanation and shortens repeated save status text. News grouping follows the official AO3 `admin_posts` article markup.
+
+All 27 affected Android content/layout checks passed, including six phone layouts covering narrow screens, large text, landscape and the illustrated skin. Eight final content/navigation checks passed after the list-position correction, including returning to the top on Next. All eight desktop suites passed; the native content/tool suite passed 33 checks. Captured phone and desktop news layouts were reviewed. Release lint reports zero errors, 65 warnings and three hints. Android version code is 55, retaining the existing signing identity.
+
+GitHub verification for implementation commit `6353aa4` is recorded at https://github.com/DemonessMari/ao3-client/actions/runs/47523749356 . The final Android list-position correction was checked locally with the eight focused tests. Package signatures, checksums and desktop installation are verified before publication.
+
+No background notification service, inbox count badge or recommendation/social service was added. External donations retain the browser handoff; no payment was submitted or verified end to end. Existing live-workflow coverage limits still apply.
+
 ## 3.3.0
 
 2026-12-05: this release adds local Writing workspaces, structured native article/profile content and images, a News destination, saved public AO3 tag feeds and an inbox menu with standard IMAP, isolated webmail and an external mail-app action. Recovered posting text requires confirmation before replacement. Image access remains separate from permission for remote styles, fonts and media; native images honor vision adjustments.
