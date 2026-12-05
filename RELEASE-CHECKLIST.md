@@ -11,4 +11,4 @@
 - Test restart recovery, airplane-mode reading, bookmarks and backup migration.
 - Read a large work for an extended session; check memory, battery and responsiveness.
 
-Keep the release marked prerelease until device checks pass.
+Record completed checks and remaining coverage limits in VERIFICATION.md before publishing.

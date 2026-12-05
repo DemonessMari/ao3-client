@@ -23,7 +23,7 @@ Native tools render AO3’s server-provided forms with native controls, includin
 
 Original formatting keeps external content off by default. Enabling it permits public HTTPS images, styles, fonts, audio and video without AO3 session cookies. Embedded players open separately with JavaScript enabled and no app bridge. Provider playback, regional restrictions and sign-in requirements depend on the host. Older saved copies need downloading again to gain preserved media markup. Simplified scrolling/book mode retains text, notes and basic inline formatting.
 
-Verification still required: authenticated account writes and role-specific website workflows; phone rendering, accessibility, rotation/Back/file pickers and long reading sessions. Automated fixture tests and builds do not establish full website parity or device acceptance.
+Coverage limits: automated checks and the documented device checks do not establish every authenticated write, role-specific website workflow or hours-long reading behavior. See VERIFICATION.md for the current release evidence.
 
 Read-aloud uses installed eSpeak NG on desktop and system voices advertised as offline on Android; it stops when leaving the reader or changing chapters. Android pauses when backgrounded and on audio-focus loss. Book-mode tap zones can assign previous/next/controls/no action to left, center and right, with adjustable zone widths. Android volume keys can be assigned previous page, next page or system volume separately. Profile-picture display and server-provided pseud image upload controls are native. Both editions also support a device-only profile picture override for each account, with an option to return to the AO3 picture.
 

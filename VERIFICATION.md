@@ -1,5 +1,15 @@
 # Verification
 
+## 3.2.0
+
+2026-12-05: final menu review adds a framed reading preview, missing filter/reader/browser icons, distinct account and publishing actions, correct export and destructive-action symbols, expansion chevrons, consistent bookmark checkbox gaps and desktop font-removal confirmation. Equivalent destinations retain shared icons. Work subscription commands recheck AO3 before submitting. The desktop packager replaces an existing output link instead of writing through it; a regression check preserved the existing downloaded archive and produced a regular output file.
+
+The full Android suite passed 251 tests with two opt-in live tests skipped. After the final icon correction, all 18 focused icon/UI checks passed. Release lint has zero errors (51 warnings and two hints, primarily dependency/API recommendations). All seven local desktop suites passed. Both GitHub verification jobs passed for implementation commit bc06bc2, run 47464655514.
+
+The release-signed Android APK upgraded the connected phone from rc.36/code 51 to 3.2.0/code 52 without uninstalling. A live check confirmed the retained native session, two distinct 20-result searches, readable chapter text, download-format retrieval and five comments. Isolated offline-backup recovery preserved chapter text, a favorite, bookmark and reading position. Temporary test data and the separate checker were removed. The desktop live account check decoded and rendered the AO3 profile picture without account writes. Physical-phone screenshots confirm the preview frame and revised account controls. The desktop installation in ~/Applications/ao3-client matches the final build and passes an isolated startup check; existing app data is retained.
+
+Coverage limits: these checks do not prove every role-specific AO3 write, third-party translation availability, or hours-long battery behavior. Website verification and unsupported site interactions remain website workflows. No public comments, kudos or subscription changes were submitted for this release.
+
 ## 3.2.0-rc.36
 
 2026-12-05: opening a recent read from Home now preserves Home as the reader's return destination. It previously returned to Library, which caused the apparent alternate Home layout. The simulated Home screenshots match before reading, after returning from the reader and after returning from Search. Card headers use the full card width, keeping the favorite at the top-right independently of left/right/footer artwork. Artwork-corner checks also verify favorite toggling does not open the work.

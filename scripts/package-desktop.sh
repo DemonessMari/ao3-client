@@ -27,5 +27,7 @@ chmod +x "$stage/ao3-client-$version/install.sh"
   printf 'System libraries are dynamically linked, not bundled.\n'
 } > "$stage/ao3-client-$version/BUILD-INFO.txt"
 mkdir -p "$project_dir/dist"
-tar -C "$stage" -czf "$project_dir/dist/ao3-client-desktop-$version-linux-$(uname -m).tar.gz" "ao3-client-$version"
+archive_name="ao3-client-desktop-$version-linux-$(uname -m).tar.gz"
+tar -C "$stage" -czf "$stage/$archive_name" "ao3-client-$version"
+mv -fT -- "$stage/$archive_name" "$project_dir/dist/$archive_name"
 printf 'Linux archive created. Requires matching system Qt 6 libraries; see README.\n'
