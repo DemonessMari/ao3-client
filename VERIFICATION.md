@@ -1,5 +1,15 @@
 # Verification
 
+## 3.3.0
+
+2026-12-05: this release adds local Writing workspaces, structured native article/profile content and images, a News destination, saved public AO3 tag feeds and an inbox menu with standard IMAP, isolated webmail and an external mail-app action. Recovered posting text requires confirmation before replacement. Image access remains separate from permission for remote styles, fonts and media; native images honor vision adjustments.
+
+The full Android run completed with 267 passed and two skipped. Fourteen final focused checks passed after the recovery protection and mail changes, covering MIME parsing, feed validation, image pixels/vision modes, native page structure, local writing recovery and the new screens. The existing phone-layout matrix produced 138 screenshots; the new Writing, News, Following and Mail layouts were also captured and reviewed. Release lint has zero errors; its remaining warnings include dependency/version suggestions, KTX suggestions and the intentional JavaScript-enabled isolated webmail view. Android version code is 54, and the APK retains the previous signing identity.
+
+All eight desktop suites passed, including functional navigation/layout, recovered-draft protection, image rendering/adjustments, mail parsing, installer/launcher behavior and isolated web views. The native content/tool suite passed 32 checks. Writing, News and Mail desktop layouts were captured and reviewed. Packages are checked for versions, signatures, checksums and desktop startup before publication.
+
+A live public news request returned HTTP 429; no retry was made. Live mail authentication was not tested with personal credentials. The native mail viewer uses password/app-password IMAP over verified TLS on port 993; OAuth-only accounts and incompatible local bridges require webmail or an external client. Provider authentication is not universal. The phone APK is supplied for manual installation. Existing limits for live account writes, role-specific website workflows, translation availability and long-session battery behavior remain.
+
 ## 3.2.1
 
 2026-12-05: this patch changes interface symbols and expanders only. Sepia, notes, original formatting, previews, Library, work management and sign-ups have distinct icons. Theme selectors display their icons; Library uses the same symbol on Home and in navigation. Settings reset and translation restoration use restore symbols, while file exports use download. Account and server-form expanders use chevrons.
