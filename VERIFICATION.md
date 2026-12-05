@@ -1,3 +1,13 @@
+# 3.4.0 verification
+
+- 72 Android release checks passed, including local-image rendering/recovery/export, posting protection, inbox counts/duplicates/account separation/scheduling/throttling, logout cleanup and six phone-layout configurations.
+- All eight final desktop test suites passed (40.30 seconds); native tools include 35 passing checks.
+- Reviewed compact settings and large-text account screenshots. Layout fixtures cover compact, standard, landscape, large-text and illustrated-skin layouts.
+- Earlier CI exposed three plain-JVM logout failures from unavailable Android notification services. Cleanup now tolerates absent services; the affected ClientState tests are included in the passing release run. The corrected CI run is 47531547692; its final status is recorded with release evidence.
+- Release signatures, hashes, desktop installation and published assets are checked during packaging.
+- Android installation remains manual. This pass did not prove physical-device background timing, live notification delivery, an OTW payment or every AO3 account write. Notifications use fixture-verified server headings; Android scheduling may be delayed.
+- Local image imports make bounded still-image copies, are preserved in local drafts/HTML exports and are not uploaded. AO3 posting requires hosted HTTPS URLs. Remote editor images remain placeholders. Recommendations and new social features remain deferred.
+
 # Verification
 
 ## 3.3.1
