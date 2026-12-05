@@ -82,7 +82,8 @@ internal object ActionIcons {
         value=="system"->Icons.Outlined.Settings
         value=="sepia"->tint
         value=="author notes"->notes
-        value in listOf("original formatting","original formatting and work skin","show original")->formatting
+        value=="show original"->undo
+        value in listOf("original formatting","original formatting and work skin")->formatting
         value in listOf("preview","view formatted preview")->preview
         value=="library"->books
         value=="manage works"->manage

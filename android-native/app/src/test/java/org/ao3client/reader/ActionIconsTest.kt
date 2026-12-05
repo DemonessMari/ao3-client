@@ -5,7 +5,7 @@ import org.junit.Test
 class ActionIconsTest {
  @Test fun smallReleasePolishDistinguishesViewingManagingAndRestoring(){
   for((a,b) in listOf("Sepia" to "My works","Author notes" to "My works","Original formatting" to "Author notes","View formatted preview" to "Original formatting","Library" to "Collections","Manage works" to "Assignments","Challenge sign-ups" to "Edit profile","Reset image adjustments" to "Refresh"))assertNotSame("$a / $b",ActionIcons.forLabel(a),ActionIcons.forLabel(b))
-  assertSame(ActionIcons.download,ActionIcons.forLabel("Save export"))
+  assertSame(ActionIcons.download,ActionIcons.forLabel("Save export"));assertSame(ActionIcons.undo,ActionIcons.forLabel("Show original"))
  }
 
  @Test fun reviewedCommandsKeepDistinctMeanings(){

@@ -18,7 +18,7 @@ class NativeToolsTest : public QObject {
 private slots:
  void viewingManagingAndRestoringHaveDistinctSymbols(){
   for(const auto &pair:QList<QPair<QString,QString>>{{"Sepia","My works"},{"Author notes","My works"},{"Original formatting","Author notes"},{"View formatted preview","Original formatting"},{"Library","Collections"},{"Manage works","Assignments"},{"Challenge sign-ups","Edit profile"},{"Reset image adjustments","Refresh"}}){QVERIFY(commandIcon(pair.first)!=commandIcon(pair.second));QVERIFY(actionIcon(commandIcon(pair.first)).pixmap(32,32).toImage()!=actionIcon(commandIcon(pair.second)).pixmap(32,32).toImage());}
-  QCOMPARE(commandIcon("Save export"),QString("download"));
+  QCOMPARE(commandIcon("Save export"),QString("download"));QCOMPARE(commandIcon("Show original"),QString("undo"));
  }
 
  void destructiveCommandsKeepTheirOperation(){

@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
             NavigationBar(modifier=Modifier.heightIn(min=maxOf(80.dp,48.dp+labelHeight))) {
             NavigationBarItem(selected = vm.screen == "home", onClick = { vm.navigate("home") }, icon = { Icon(Icons.Default.Home, null) }, label = { navLabel("Home") })
             NavigationBarItem(selected = vm.screen == "search" && !vm.ownWorks, onClick = { vm.ownWorks = false; vm.navigate("search") }, icon = { Icon(Icons.Default.Search, null) }, label = { navLabel("Search") })
-            NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { navLabel("Library") })
+            NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(ActionIcons.books, null) }, label = { navLabel("Library") })
             NavigationBarItem(selected = vm.screen == "settings", onClick = { vm.navigate("settings") }, icon = { Icon(Icons.Default.Settings, null) }, label = { navLabel("Settings") })
         } }
     }

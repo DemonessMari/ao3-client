@@ -9,7 +9,8 @@ inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
  if(t=="edit profile" || t=="edit")return "edit";
  if(t=="sepia")return "tint";if(t=="author notes")return "notes";
- if(t=="original formatting" || t=="original formatting and work skin" || t=="show original")return "formatting";
+ if(t=="show original")return "undo";
+ if(t=="original formatting" || t=="original formatting and work skin")return "formatting";
  if(t=="preview" || t=="view formatted preview")return "preview";
  if(t=="library")return "books";if(t=="manage works")return "manage";
  if(t=="challenge sign-ups")return "signup";
