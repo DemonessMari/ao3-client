@@ -62,6 +62,12 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         else if(kind=="key"){p->drawEllipse(QRectF(2,3,10,10));p->drawLine(10,12,20,22);p->drawLine(20,22,23,19);p->drawLine(17,19,20,16);}
         else if(kind=="tag"){QPolygonF tag;tag<<QPointF(2,3)<<QPointF(11,3)<<QPointF(22,14)<<QPointF(13,23)<<QPointF(2,12);p->drawPolygon(tag);p->drawPoint(6,7);}
         else if(kind=="upload"){p->drawLine(12,17,12,3);p->drawLine(6,9,12,3);p->drawLine(12,3,18,9);p->drawLine(3,17,3,22);p->drawLine(3,22,21,22);p->drawLine(21,22,21,17);}
+        else if(kind=="identity"){p->drawRoundedRect(QRectF(2,5,20,15),1,1);p->drawEllipse(QPointF(8,10),2,2);p->drawArc(QRectF(5,14,6,6),0,180*16);p->drawLine(15,10,19,10);p->drawLine(15,15,19,15);}
+        else if(kind=="blocked"){p->drawEllipse(QRectF(2,2,20,20));p->drawLine(5,5,19,19);}
+        else if(kind=="muted"){QPolygonF speaker;speaker<<QPointF(3,9)<<QPointF(7,9)<<QPointF(12,4)<<QPointF(12,20)<<QPointF(7,15)<<QPointF(3,15);p->drawPolygon(speaker);p->drawLine(17,9,23,15);p->drawLine(23,9,17,15);}
+        else if(kind=="publish"){QPolygonF plane;plane<<QPointF(3,3)<<QPointF(21,12)<<QPointF(3,21)<<QPointF(7,12);p->drawPolygon(plane);p->drawLine(7,12,21,12);}
+        else if(kind=="undo"){p->drawArc(QRectF(4,4,16,16),-70*16,270*16);p->drawLine(3,3,3,10);p->drawLine(3,10,10,10);}
+        else if(kind=="edit"){QPolygonF pencil;pencil<<QPointF(3,16)<<QPointF(16,3)<<QPointF(21,8)<<QPointF(8,21)<<QPointF(3,21);p->drawPolygon(pencil);p->drawLine(13,6,18,11);}
         else if(kind=="info"){p->drawEllipse(QRectF(2,2,20,20));p->drawPoint(12,7);p->drawLine(12,11,12,18);}
         p->restore();
     }

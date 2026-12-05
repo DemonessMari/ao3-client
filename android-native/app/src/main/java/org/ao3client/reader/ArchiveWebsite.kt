@@ -75,8 +75,8 @@ fun ArchiveWebsiteScreen(vm:ClientState) {
             Box {
                 IconButton(onClick={menu=true}) {Icon(Icons.Default.MoreVert,"More options")}
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                    DropdownMenuItem(text={Text("AO3 home")},onClick={menu=false;view?.loadUrl(Archive.BASE+"/")})
-                    DropdownMenuItem(text={Text("Use website sign-in in reader")},enabled=!vm.websiteImporting,onClick={
+                    DropdownMenuItem(text={ActionLabel("AO3 home")},onClick={menu=false;view?.loadUrl(Archive.BASE+"/")})
+                    DropdownMenuItem(text={ActionLabel("Use website sign-in in reader")},enabled=!vm.websiteImporting,onClick={
                         menu=false
                         if(view!=null && archiveWebsiteUrl(view.url.orEmpty()))view.evaluateJavascript(identityScript) {result->
                             if(state.view!==view || vm.screen!="website")return@evaluateJavascript
@@ -85,8 +85,8 @@ fun ArchiveWebsiteScreen(vm:ClientState) {
                             else vm.useWebsiteSession(CookieManager.getInstance().getCookie(Archive.BASE+"/").orEmpty(),view.settings.userAgentString,user)
                         }
                     })
-                    DropdownMenuItem(text={Text("Clear website sign-in")},onClick={menu=false;clear=true})
-                    DropdownMenuItem(text={Text("Open in browser")},onClick={menu=false;outside(address)})
+                    DropdownMenuItem(text={ActionLabel("Clear website sign-in")},onClick={menu=false;clear=true})
+                    DropdownMenuItem(text={ActionLabel("Open in browser")},onClick={menu=false;outside(address)})
                 }
             }
         }

@@ -66,7 +66,37 @@ internal object ActionIcons {
     val textSettings=outline("Reading appearance"){moveTo(3f,4f);lineTo(15f,4f);moveTo(9f,4f);lineTo(9f,21f);moveTo(5f,21f);lineTo(13f,21f);moveTo(17f,9f);lineTo(23f,9f);moveTo(20f,6f);lineTo(20f,12f);moveTo(17f,18f);lineTo(23f,18f);moveTo(19f,15f);lineTo(19f,21f)}
     private fun alignment(name:String,mode:String)=outline(name){for(i in 0..3){val short=i%2==1 && mode!="justify";val start=if(!short || mode=="left")3f else if(mode=="right")9f else 6f;moveTo(start,4f+i*5);lineTo(start+if(short)12f else 18f,4f+i*5)}}
     val alignLeft=alignment("Align left","left");val alignCenter=alignment("Align center","center");val alignRight=alignment("Align right","right");val alignJustify=alignment("Justify","justify")
+    val identity=outline("Identity"){moveTo(2f,5f);lineTo(22f,5f);lineTo(22f,20f);lineTo(2f,20f);close();moveTo(10f,10f);arcTo(2f,2f,0f,true,true,6f,10f);arcTo(2f,2f,0f,true,true,10f,10f);moveTo(5f,17f);curveTo(5f,13f,11f,13f,11f,17f);moveTo(15f,10f);lineTo(19f,10f);moveTo(15f,15f);lineTo(19f,15f)}
+    val blocked=outline("Blocked users"){moveTo(22f,12f);arcTo(10f,10f,0f,true,true,2f,12f);arcTo(10f,10f,0f,true,true,22f,12f);moveTo(5f,5f);lineTo(19f,19f)}
+    val muted=outline("Muted users"){moveTo(3f,9f);lineTo(7f,9f);lineTo(12f,4f);lineTo(12f,20f);lineTo(7f,15f);lineTo(3f,15f);close();moveTo(17f,9f);lineTo(23f,15f);moveTo(23f,9f);lineTo(17f,15f)}
+    val publish=outline("Publish work"){moveTo(3f,3f);lineTo(21f,12f);lineTo(3f,21f);lineTo(7f,12f);close();moveTo(7f,12f);lineTo(21f,12f)}
+    val draft=outline("Draft"){moveTo(4f,3f);lineTo(15f,3f);lineTo(15f,8f);moveTo(4f,3f);lineTo(4f,21f);lineTo(11f,21f);moveTo(10f,17f);lineTo(19f,8f);lineTo(23f,12f);lineTo(14f,21f);lineTo(10f,21f);close()}
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value.startsWith("save offline") -> download
+        value=="save current copy offline" || value=="update offline copy"->Icons.Outlined.Refresh
+        value=="account overview" || value=="pseuds" || value=="profile pictures and pseuds"->identity
+        value=="blocked users"->blocked
+        value=="muted users"->muted
+        value=="change username"->Icons.Outlined.Edit
+        value=="choose local picture"->picture
+        value=="use ao3 picture"->undo
+        value=="post a work"->publish
+        value=="drafts"->draft
+        value=="manage works"->checklist
+        value=="collections" || value=="my collections"->folder
+        value=="ao3 preferences" || value=="preferences"->adjust
+        value=="clear profile picture cache"->Icons.Outlined.Delete
+        value.startsWith("export") || value=="save full fic as text"->download
+        value=="import skin"->upload
+        value=="start from the beginning"->undo
+        value=="previous page" || value.endsWith(" · previous page")->Icons.AutoMirrored.Outlined.KeyboardArrowLeft
+        value=="next page" || value.endsWith(" · next page")->Icons.AutoMirrored.Outlined.KeyboardArrowRight
+        value=="show/hide controls" || value.endsWith(" · show/hide controls")->eye
+        value=="no action" || value.endsWith(" · no action")->stop
+        value=="system volume" || value.endsWith(" · system volume")->speech
+        value=="ao3 home"->Icons.Outlined.Home
+        value=="clear website sign-in"->Icons.AutoMirrored.Outlined.ExitToApp
+        value=="use website sign-in in reader"->key
         value=="profile pictures"->picture
         value=="image vision mode"->eye
         value=="filters" || value=="hide search options" || value=="edit search"->filter

@@ -17,7 +17,7 @@ internal fun tapZoneAction(fraction:Float,left:Int,center:Int,right:Int,edge:Int
         var expanded by remember {mutableStateOf(false)}
         val choices=listOf(-1 to "Previous page",0 to "No action",1 to "Next page",2 to "Show/hide controls")
         Box {SkinOutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){ActionLabel("$region · ${choices.first{it.first==value}.second}")}
-            DropdownMenu(expanded,{expanded=false}){choices.forEach{(action,title)->DropdownMenuItem(text={Text(title)},onClick={vm.tapZone(region,action);expanded=false})}}}
+            DropdownMenu(expanded,{expanded=false}){choices.forEach{(action,title)->DropdownMenuItem(text={ActionLabel(title)},onClick={vm.tapZone(region,action);expanded=false})}}}
     }
     Text("Each edge zone · ${vm.tapEdge}%")
     Slider(vm.tapEdge.toFloat(),{vm.tapEdge(it.toInt())},valueRange=20f..40f)
@@ -29,6 +29,6 @@ internal fun tapZoneAction(fraction:Float,left:Int,center:Int,right:Int,edge:Int
         val value=if(down)vm.volumeDown else vm.volumeUp
         val choices=listOf(-1 to "Previous page",1 to "Next page",0 to "System volume")
         Box {SkinOutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth()){ActionLabel("$label · ${choices.first{it.first==value}.second}")}
-            DropdownMenu(expanded,{expanded=false}){choices.forEach{(action,title)->DropdownMenuItem(text={Text(title)},onClick={vm.volumeAction(down,action);expanded=false})}}}
+            DropdownMenu(expanded,{expanded=false}){choices.forEach{(action,title)->DropdownMenuItem(text={ActionLabel(title)},onClick={vm.volumeAction(down,action);expanded=false})}}}
     }
 }

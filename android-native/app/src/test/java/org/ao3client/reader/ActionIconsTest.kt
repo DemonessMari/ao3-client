@@ -3,6 +3,12 @@ package org.ao3client.reader
 import org.junit.Assert.*
 import org.junit.Test
 class ActionIconsTest {
+ @Test fun reviewedCommandsKeepDistinctMeanings(){
+  for((a,b) in listOf("Choose local picture" to "Use AO3 picture","Post a work" to "Drafts","Drafts" to "Manage works","Blocked users" to "Muted users","Export library backup" to "Share","Clear profile picture cache" to "Refresh","Collections" to "Series"))assertNotSame("$a / $b",ActionIcons.forLabel(a),ActionIcons.forLabel(b))
+  assertSame(ActionIcons.download,ActionIcons.forLabel("Export skin"))
+  for(label in listOf("Left · Previous page","Center · Show/hide controls","Right · Next page","Volume up · System volume","AO3 home","Clear website sign-in","Use website sign-in in reader"))assertNotNull(label,ActionIcons.forLabel(label))
+ }
+
  @Test fun inverseSubscriptionActionsAndBookmarkKindsHaveDistinctIcons(){
   assertSame(ActionIcons.subscribe,ActionIcons.forLabel("Subscribe to work"));assertSame(ActionIcons.subscribe,ActionIcons.forLabel("Subscribe to author"));assertSame(ActionIcons.unsubscribe,ActionIcons.forLabel("Unsubscribe from work"));assertNotSame(ActionIcons.subscribe,ActionIcons.unsubscribe)
   assertSame(ActionIcons.archiveBookmark,ActionIcons.forLabel("AO3 bookmark"));assertSame(ActionIcons.bookmark,ActionIcons.forLabel("Add bookmark"));assertNotSame(ActionIcons.archiveBookmark,ActionIcons.bookmark)

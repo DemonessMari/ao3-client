@@ -16,6 +16,11 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void destructiveCommandsKeepTheirOperation(){
+  for(const QString &label:QStringList{"Delete bookmark","Delete AO3 bookmark","Remove skin","Clear profile picture cache"})QCOMPARE(commandIcon(label),QString("delete"));
+  for(const QString &label:QStringList{"Export skin","Export local drafts","Save full fic as text"})QCOMPARE(commandIcon(label),QString("download"));
+ }
+
  void distinctControlIconsAndComboPaletteFollowTheirMeaning(){
   for(const auto &pair:QList<QPair<QString,QString>>{{"Image vision mode","Image adjustments"},{"Filters","Image adjustments"},{"Reading history","Mark for later"},{"Assignments","Claims"},{"Invitations","Inbox"}}){QVERIFY(commandIcon(pair.first)!=commandIcon(pair.second));QVERIFY(actionIcon(commandIcon(pair.first)).pixmap(32,32).toImage()!=actionIcon(commandIcon(pair.second)).pixmap(32,32).toImage());}
   QComboBox combo;combo.addItem("Left");setActionIcon(&combo,0,"align-left");const auto before=combo.itemIcon(0).pixmap(24,24).toImage();auto palette=combo.palette();palette.setColor(QPalette::ButtonText,Qt::red);combo.setPalette(palette);QVERIFY(before!=combo.itemIcon(0).pixmap(24,24).toImage());

@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable internal fun ActionLabel(title:String,fallback:androidx.compose.ui.graphics.vector.ImageVector?=null,maxLines:Int=Int.MAX_VALUE) {
+@Composable internal fun ActionLabel(title:String,fallback:androidx.compose.ui.graphics.vector.ImageVector?=null,maxLines:Int=Int.MAX_VALUE,icon:androidx.compose.ui.graphics.vector.ImageVector?=ActionIcons.forLabel(title) ?: fallback) {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        (ActionIcons.forLabel(title) ?: fallback)?.let{Icon(it,null,Modifier.size(20.dp))}
+        icon?.let{Icon(it,null,Modifier.size(20.dp))}
         Text(title,maxLines=maxLines,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

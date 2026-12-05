@@ -261,7 +261,7 @@ class MainActivity : ComponentActivity() {
             }}
             item {Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("Search",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                FilterChip(selected=vm.filters.isNotEmpty(),onClick={keyboard?.hide();vm.navigate("filters")},label={Text("Filters${if(vm.filters.isEmpty()) "" else " · ${vm.filters.size}"}")})
+                FilterChip(leadingIcon={Icon(ActionIcons.filter,null,Modifier.size(18.dp))},selected=vm.filters.isNotEmpty(),onClick={keyboard?.hide();vm.navigate("filters")},label={Text("Filters${if(vm.filters.isEmpty()) "" else " · ${vm.filters.size}"}")})
             }}
         } else item {Text(vm.accountListTitle,style=MaterialTheme.typography.headlineSmall)}
         if(result==null)item{Text(if(vm.ownWorks)if(vm.loading)"Loading account list…" else "Account list unavailable." else "Enter a search.",Modifier.padding(24.dp))}
@@ -315,7 +315,7 @@ class MainActivity : ComponentActivity() {
                 title = field.label,
                 supportingText = if(values.isEmpty()) "Any" else field.choices.filter { it.value in values }.joinToString { it.label },
                 onClick = { expanded = !expanded },
-                trailing = { Text(if(expanded) "−" else "+", style = MaterialTheme.typography.headlineSmall) }
+                trailing = { Icon(if(expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,if(expanded) "Collapse" else "Expand") }
             )
             if(expanded) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -419,7 +419,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     val previewColors=readerColors(vm)
-    Text("Sample text.\n\nSecond paragraph.",modifier=Modifier.fillMaxWidth().background(previewColors.background).padding(horizontal=prefs.margin.dp,vertical=12.dp),color=previewColors.onBackground,textAlign=readingAlignment(prefs.alignment),
+    Text("Sample text.\n\nSecond paragraph.",modifier=Modifier.fillMaxWidth().border(1.dp,MaterialTheme.colorScheme.outline,RoundedCornerShape(8.dp)).background(previewColors.background,RoundedCornerShape(8.dp)).padding(horizontal=prefs.margin.dp,vertical=12.dp),color=previewColors.onBackground,textAlign=readingAlignment(prefs.alignment),
         fontFamily = readerFontFamily(vm),
         fontSize = prefs.fontSize.sp, lineHeight = (prefs.fontSize * prefs.lineSpacing).sp)
     AccessibilityControls(vm)

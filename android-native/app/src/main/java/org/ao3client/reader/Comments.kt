@@ -43,7 +43,7 @@ fun CommentsScreen(vm:ClientState) {
         contentPadding=androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
     ) {
-        item { SkinOutlinedButton(onClick={vm.showComments(vm.commentsWork,page?.page ?: 1)},enabled=!vm.loading) { androidx.compose.material3.Text("Refresh") } }
+        item { SkinOutlinedButton(onClick={vm.showComments(vm.commentsWork,page?.page ?: 1)},enabled=!vm.loading) { ActionLabel("Refresh") } }
         item { SkinOutlinedButton(onClick={vm.composeComment()},enabled=!vm.loading && !vm.commentSending && !vm.commentUncertain) { ActionLabel("Add comment") } }
         vm.commentForm?.let { form -> item {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {

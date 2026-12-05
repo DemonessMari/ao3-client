@@ -7,6 +7,19 @@
 #include <QPointer>
 inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
+ if(t.contains("delete") || t.startsWith("remove") || t.startsWith("discard") || t=="clear profile picture cache")return "delete";
+ if(t.startsWith("save offline"))return "download";
+ if(t=="save current copy offline" || t=="update offline copy")return "refresh";
+ if(t.startsWith("export") || t=="save full fic as text")return "download";
+ if(t=="import skin")return "upload";
+ if(t=="use ao3 picture" || t=="start from the beginning")return "undo";
+ if(t=="ao3 preferences" || t=="preferences")return "settings";
+ if(t=="manage works")return "checklist";
+ if(t=="post a work")return "publish";
+ if(t=="drafts" || t=="change username")return "edit";
+ if(t=="blocked users")return "blocked";if(t=="muted users")return "muted";
+ if(t=="account overview" || t=="pseuds" || t=="profile pictures and pseuds")return "identity";
+
  if(t=="light")return "sun";if(t=="dark")return "moon";if(t=="sepia")return "document";if(t=="reading appearance")return "text-settings";if(t=="image adjustments")return "settings";
  if(t=="image vision mode")return "eye";if(t=="filters" || t=="edit search")return "funnel";
  if(t=="reading history" || t=="ao3 reading history" || t=="history" || t=="recent")return "history";

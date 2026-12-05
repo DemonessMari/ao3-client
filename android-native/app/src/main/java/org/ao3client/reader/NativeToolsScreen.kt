@@ -57,8 +57,8 @@ import kotlinx.coroutines.Dispatchers
                         HorizontalDivider()
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){form.submits.forEachIndexed{index,button->
                             val submit={if(form.method=="get")vm.submitTool(form,button) else confirmation=form to button}
-                            if(index==0)SkinButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},ActionIcons.document)}
-                            else SkinOutlinedButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},ActionIcons.document)}
+                            if(index==0)SkinButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},icon=if(button.label.equals("Post",true))ActionIcons.publish else ActionIcons.forLabel(button.label) ?: ActionIcons.document)}
+                            else SkinOutlinedButton(onClick=submit,enabled=!vm.toolSending && !vm.toolUncertain){ActionLabel(button.label.ifBlank{"Submit"},icon=if(button.label.equals("Post",true))ActionIcons.publish else ActionIcons.forLabel(button.label) ?: ActionIcons.document)}
                         }}
                     }
                 }
