@@ -16,9 +16,12 @@ internal class AuthorAlignment(val value:String):AlignmentSpan.Standard(when(val
 internal class AuthorDirection(val rtl:Boolean):ParagraphStyle
 internal class AuthorBidiMarker
 internal class AuthorImage(val url:String,val alt:String,val width:String="",val height:String=""):ReplacementSpan() {
+    private val bitmap by lazy {LocalDraftImages.decode(url)}
+    private val density get()=android.content.res.Resources.getSystem().displayMetrics.density
+    private fun size():Pair<Int,Int>?=bitmap?.let{b->val w=(width.toIntOrNull() ?: b.width)*density;val h=height.toIntOrNull()?.times(density) ?: (w*b.height/b.width);val scale=minOf(1f,260*density/w,360*density/h);(w*scale).toInt().coerceAtLeast(1) to (h*scale).toInt().coerceAtLeast(1)}
     private fun label()=if(alt.isBlank())"[Image]" else "[Image: ${alt.take(60)}]"
-    override fun getSize(p:Paint,text:CharSequence,start:Int,end:Int,fm:Paint.FontMetricsInt?)=p.measureText(label()).toInt().coerceIn(40,400)
-    override fun draw(c:Canvas,text:CharSequence,start:Int,end:Int,x:Float,top:Int,y:Int,bottom:Int,p:Paint){c.save();c.clipRect(x,top.toFloat(),x+getSize(p,text,start,end,null),bottom.toFloat());c.drawText(label(),x,y.toFloat(),p);c.restore()}
+    override fun getSize(p:Paint,text:CharSequence,start:Int,end:Int,fm:Paint.FontMetricsInt?):Int {val s=size();if(s!=null){fm?.apply{ascent=-s.second;descent=0;top=ascent;bottom=0};return s.first};return p.measureText(label()).toInt().coerceIn(40,400)}
+    override fun draw(c:Canvas,text:CharSequence,start:Int,end:Int,x:Float,top:Int,y:Int,bottom:Int,p:Paint){val s=size();val b=bitmap;if(s!=null && b!=null){c.drawBitmap(b,null,android.graphics.RectF(x,(y-s.second).toFloat(),x+s.first,y.toFloat()),p);return};c.save();c.clipRect(x,top.toFloat(),x+getSize(p,text,start,end,null),bottom.toFloat());c.drawText(label(),x,y.toFloat(),p);c.restore()}
 }
 internal class AuthorRule:ReplacementSpan() {
     override fun getSize(p:Paint,text:CharSequence,start:Int,end:Int,fm:Paint.FontMetricsInt?)=120
@@ -35,7 +38,7 @@ internal class AuthorList(val ordered:Boolean,val depth:Int=1,val group:Int=0):L
 internal object AuthoringText {
     private val listGroup=java.util.concurrent.atomic.AtomicInteger(1)
     fun field(name:String)=listOf("[content]","[summary]","[notes]","[endnotes]").any{name.endsWith(it)}
-    fun imageUrl(value:String)=value.length<=8192 && runCatching{val u=java.net.URI(value);u.scheme in setOf("http","https") && !u.host.isNullOrEmpty() && u.userInfo==null}.getOrDefault(false)
+    fun imageUrl(value:String)=LocalDraftImages.local(value) || value.length<=8192 && runCatching{val u=java.net.URI(value);u.scheme in setOf("http","https") && !u.host.isNullOrEmpty() && u.userInfo==null}.getOrDefault(false)
     fun supported(html:String):Boolean {
         val tags=setOf("p","br","div","span","b","strong","i","em","u","s","strike","del","sub","sup","blockquote","hr","img","h1","h2","h3","h4","h5","h6","ul","ol","li","a")
         val blocks=setOf("p","div","li","h1","h2","h3","h4","h5","h6")

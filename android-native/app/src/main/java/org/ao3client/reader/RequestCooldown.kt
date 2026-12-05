@@ -5,6 +5,8 @@ import java.time.format.DateTimeFormatter
 
 internal class RequestCooldown(private val now:()->Long={System.currentTimeMillis()}) {
     private var until=0L
+    @Synchronized fun deadline()=until
+    @Synchronized fun deferUntil(value:Long){until=maxOf(until,value)}
     @Synchronized fun check(){val remaining=until-now();check(remaining<=0){"AO3 rate limit: try again in ${(remaining+999)/1000} seconds."}}
     @Synchronized fun observe(status:Int,retryAfter:String?){
         if(status!=429)return

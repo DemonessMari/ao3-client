@@ -473,6 +473,7 @@ void ReaderWidget::showSettings()
     dialog.setMinimumSize(mobileUi() ? QSize(0, 0) : QSize(540, 380));
     dialog.resize(mobileUi() ? QSize(360, 640) : QSize(640, 430));
     auto *outer = new QVBoxLayout(&dialog);
+    auto *inboxAlerts=new QCheckBox("Inbox notifications",&dialog);inboxAlerts->setChecked(settings.value("inbox/notifications",false).toBool());inboxAlerts->setToolTip("Check every 30 minutes while the app is running");outer->addWidget(inboxAlerts);connect(inboxAlerts,&QCheckBox::toggled,&dialog,[](bool enabled){QSettings().setValue("inbox/notifications",enabled);});
     auto *storage=new QPushButton("Storage",&dialog);outer->addWidget(storage);connect(storage,&QPushButton::clicked,this,[this]{emit storageRequested();});
     QVBoxLayout *layout = outer;
     {

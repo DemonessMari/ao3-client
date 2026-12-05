@@ -30,6 +30,7 @@ public:
     explicit AO3Client(LoginManager *loginManager, QObject *parent = nullptr);
 
     QNetworkAccessManager *publicNetwork(QObject *parent){return new RateLimitedNetworkManager(m_networkCooldown,parent);}
+    void fetchInboxSummary();
     void search(const QString &query, int page = 1, const SearchFilters &filters = {});
     void fetchSearchOptions();
     void discardToolsRequest(){++m_toolsRevision;}
@@ -77,6 +78,7 @@ public:
     LoginManager *loginManager() const;
 
 signals:
+    void inboxSummaryFetched(const QString &user,const ArchivePage &page);
     void toolsPageFetched(const ToolPage &page);
     void accountFormFetched(const AccountForm &form);
     void accountFormSaved(const QString &source,const ArchiveFormResult &result);
@@ -142,6 +144,7 @@ private:
     quint64 m_commentFormGeneration = 0;
     quint64 m_profileGeneration = 0;
     quint64 m_authGeneration = 0;
+    bool m_inboxPending=false;
     quint64 m_listingGeneration = 0;
     QMap<QString,QString> m_kudosStatus;
     QSet<QString> m_workAccountPending;

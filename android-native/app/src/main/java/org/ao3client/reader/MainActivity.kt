@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
+        if(intent.getBooleanExtra("openInbox",false) && model.username!=null)model.showArchiveList("inbox")
         setContent {
             val colors = when(if(model.preferences.theme=="system") { if(isSystemInDarkTheme()) "dark" else "light" } else model.preferences.theme) {
                 "dark" -> darkColorScheme(primary = Color(0xFFFFB3B9), background = Color(0xFF191B1E), surface = Color(0xFF191B1E))
@@ -81,7 +82,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    override fun onStart(){super.onStart();InboxAlerts.foreground=true;InboxAlerts.schedule(this);model.startInboxChecks()}
+    override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("openInbox",false) && model.username!=null)model.showArchiveList("inbox")}
     override fun onStop() {
+        model.stopInboxChecks();InboxAlerts.foreground=false;InboxAlerts.schedule(this);
         model.flushDrafts();model.saveProgress(); super.onStop() }
 }
 
@@ -175,7 +179,7 @@ class MainActivity : ComponentActivity() {
         })}) {Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
     }
     val account: @Composable () -> Unit = {
-        if(vm.screen!="login"){val context=LocalContext.current;var inboxMenu by remember{mutableStateOf(false)};Box{IconButton(onClick={inboxMenu=true}){Icon(ActionIcons.inbox,"Inbox and mail")};DropdownMenu(inboxMenu,{inboxMenu=false}){if(vm.username!=null)ActionDropdownItem("AO3 inbox",onClick={inboxMenu=false;vm.showArchiveList("inbox")});ActionDropdownItem("Mail",onClick={inboxMenu=false;openMail(context)});ActionDropdownItem("Open mail app",onClick={inboxMenu=false;externalMail(context)})}}}
+        if(vm.screen!="login"){val context=LocalContext.current;var inboxMenu by remember{mutableStateOf(false)};Box{IconButton(onClick={inboxMenu=true}){BadgedBox(badge={vm.inboxUnread?.takeIf{it>0}?.let{Badge{Text(if(it>99)"99+" else "$it")}}}){Icon(ActionIcons.inbox,"Inbox and mail"+vm.inboxUnread?.let{" · $it unread"}.orEmpty())}};DropdownMenu(inboxMenu,{inboxMenu=false}){if(vm.username!=null)ActionDropdownItem("AO3 inbox",onClick={inboxMenu=false;vm.showArchiveList("inbox")});ActionDropdownItem("Mail",onClick={inboxMenu=false;openMail(context)});ActionDropdownItem("Open mail app",onClick={inboxMenu=false;externalMail(context)})}}}
         if(vm.screen !in listOf("login","settings")) {
             val user=vm.username
             if(user==null)SkinTextButton(onClick={vm.navigate("login")}) {ActionLabel("Sign in")}
@@ -247,10 +251,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable private fun HelpScreen(vm:ClientState) {
+    val context=LocalContext.current
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         items(listOf("Help and FAQs" to "/faq","News" to "/admin_posts","News feed" to "/admin_posts.rss","Known issues" to "/known_issues","Contact Support" to "/support","Report abuse" to "/abuse_reports/new","Terms of Service" to "/tos","Content policy" to "/content","AO3 privacy policy" to "/privacy")) { (title,path) ->
             MenuRow(title,onClick={vm.showTools(path)})
         }
+        item { MenuRow("Donate to OTW",icon=ActionIcons.forLabel("Favorites"),onClick={context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://donate.transformativeworks.org/")))}) }
     }
 }
 @Composable fun SearchScreen(vm: ClientState) {
@@ -436,12 +442,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun SettingsScreen(vm: ClientState) {
+    val context=LocalContext.current
+    val notificationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->vm.inboxAlerts(granted)}
     var language by rememberSaveable { mutableStateOf(vm.preferences.language) }
     var filter by rememberSaveable { mutableStateOf(vm.preferences.filterLanguage) }
     var service by rememberSaveable { mutableStateOf(vm.preferences.service) }
     var apiKey by rememberSaveable { mutableStateOf(vm.preferences.apiKey) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         LocalProfilePictureControls(vm)
+        LabeledSwitch("Inbox notifications",vm.inboxAlerts,{enabled->if(enabled && android.os.Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) else vm.inboxAlerts(enabled)})
+        if(vm.inboxAlerts)Text("Every 30 minutes",style=MaterialTheme.typography.bodySmall)
         ReadingAppearanceControls(vm)
         HorizontalDivider()
         LibraryBackupControls(vm)

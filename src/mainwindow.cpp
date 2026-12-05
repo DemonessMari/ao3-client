@@ -1,3 +1,5 @@
+#include "inboxstate.h"
+#include <QSystemTrayIcon>
 #include "newswidget.h"
 #include "mailwidget.h"
 #include "writingwidget.h"
@@ -65,6 +67,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_draftTimer=new QTimer(this);m_draftTimer->setSingleShot(true);m_draftTimer->setInterval(300);connect(m_draftTimer,&QTimer::timeout,this,[this]{saveLocalDrafts();});connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{saveLocalDrafts();});
     installCommandDecoration();
     setupUI();
+    auto *inboxTimer=new QTimer(this);inboxTimer->setInterval(InboxState::interval);connect(inboxTimer,&QTimer::timeout,this,&MainWindow::checkInbox);inboxTimer->start();
+    connect(m_client,&AO3Client::inboxSummaryFetched,this,[this](const QString &user,const ArchivePage &page){if(m_loginManager->isLoggedIn() && user==m_loginManager->username())updateInbox(page,true);});
+    QTimer::singleShot(0,this,&MainWindow::checkInbox);
+
     m_defaultLanguageApplied = true;
     if (QSettings().value(QStringLiteral("reader/filterLanguage"), false).toBool()) {
         auto filters = m_filterPanel->filters();
@@ -234,7 +240,7 @@ MainWindow::MainWindow(QWidget *parent)
         if(type=="Series" && m_listsKind=="series" && target==m_listsId){m_listsData.canSubscribe=available;m_listsData.subscribed=subscribed;if(m_contentStack->currentWidget()==m_listsPage)renderArchiveList(m_listsData);}
         if(!message.isEmpty())statusBar()->showMessage(message);
     });
-    connect(m_client,&AO3Client::archivePageFetched,this,[this](const QString &kind,const QString &id,const ArchivePage &page){if(kind==m_listsKind && id==m_listsId && m_contentStack->currentWidget()==m_listsPage){const auto canSubscribe=m_listsData.canSubscribe,subscribed=m_listsData.subscribed;m_listsSelected.clear();m_listsData=page;m_listsData.canSubscribe=canSubscribe;m_listsData.subscribed=subscribed;renderArchiveList(m_listsData);}});
+    connect(m_client,&AO3Client::archivePageFetched,this,[this](const QString &kind,const QString &id,const ArchivePage &page){if(kind=="inbox" && page.error.isEmpty())updateInbox(page,false);if(kind==m_listsKind && id==m_listsId && m_contentStack->currentWidget()==m_listsPage){const auto canSubscribe=m_listsData.canSubscribe,subscribed=m_listsData.subscribed;m_listsSelected.clear();m_listsData=page;m_listsData.canSubscribe=canSubscribe;m_listsData.subscribed=subscribed;renderArchiveList(m_listsData);}});
     connect(m_client,&AO3Client::archiveActionFinished,this,[this](const QString &message,bool uncertain){m_listsUncertain=uncertain;statusBar()->showMessage(message);if(m_listsPage && m_contentStack->currentWidget()==m_listsPage)renderArchiveList(m_listsData);});
     connect(m_client,&AO3Client::workDetailsFetched,this,[this](const Work &work){if(work.id==m_listsWorkTarget && (m_contentStack->currentWidget()==m_listsPage || m_contentStack->currentWidget()==m_toolsWidget)){m_listsWorkTarget.clear();m_pendingReadId.clear();m_detailsReturn=m_contentStack->currentIndex();m_detailWidget->showWork(work);m_contentStack->setCurrentIndex(2);}});
     connect(m_client,&AO3Client::accountReadingsFetched,this,[this](bool later,const SearchResult &result) {
@@ -425,7 +431,7 @@ void MainWindow::setupUI()
     navLayout->addWidget(m_navSearch);
     auto *writingTab=makeNavBtn("Writing");navLayout->addWidget(writingTab);connect(writingTab,&QPushButton::clicked,this,&MainWindow::showWriting);
     auto *newsTab=makeNavBtn("News");navLayout->addWidget(newsTab);connect(newsTab,&QPushButton::clicked,this,[this]{if(!m_newsWidget){m_newsWidget=new NewsWidget(m_client->publicNetwork(nullptr),m_contentStack);m_newsWidget->open=[this](const QString &target){const auto route=NativeTools::route(target,m_loginManager->username());if(!route.isEmpty()){if(QRegularExpression("^/(works/[0-9]+|users/.*|series/[0-9]+)$").match(route).hasMatch())openArchiveTarget(route);else showNativeTools(route);}};m_newsWidget->changed=[this]{m_dashboardView->refreshLibrary();};m_contentStack->addWidget(m_newsWidget);}m_contentStack->setCurrentWidget(m_newsWidget);});
-    auto *inboxButton=makeNavBtn("");setActionIcon(inboxButton,"inbox");inboxButton->setToolTip("Inbox");inboxButton->setAccessibleName("Inbox");inboxButton->setFixedWidth(40);navLayout->addWidget(inboxButton);connect(inboxButton,&QPushButton::clicked,this,[this,inboxButton]{QMenu menu(this);auto *inbox=menu.addAction("AO3 inbox");setActionIcon(inbox,"inbox",this);auto *mail=menu.addAction("Mail");setActionIcon(mail,"mail",this);const auto chosen=menu.exec(inboxButton->mapToGlobal(QPoint(0,inboxButton->height())));if(chosen==inbox){if(!m_loginManager->isLoggedIn()){showLoginView();return;}showArchiveList("inbox");}else if(chosen==mail){if(!m_mailWidget){m_mailWidget=new MailWidget(m_contentStack);m_contentStack->addWidget(m_mailWidget);}m_contentStack->setCurrentWidget(m_mailWidget);}});
+    auto *inboxButton=makeNavBtn("");m_inboxButton=inboxButton;setActionIcon(inboxButton,"inbox");inboxButton->setToolTip("Inbox");inboxButton->setAccessibleName("Inbox");inboxButton->setMinimumWidth(40);navLayout->addWidget(inboxButton);connect(inboxButton,&QPushButton::clicked,this,[this,inboxButton]{QMenu menu(this);auto *inbox=menu.addAction("AO3 inbox");setActionIcon(inbox,"inbox",this);auto *mail=menu.addAction("Mail");setActionIcon(mail,"mail",this);const auto chosen=menu.exec(inboxButton->mapToGlobal(QPoint(0,inboxButton->height())));if(chosen==inbox){if(!m_loginManager->isLoggedIn()){showLoginView();return;}showArchiveList("inbox");}else if(chosen==mail){if(!m_mailWidget){m_mailWidget=new MailWidget(m_contentStack);m_contentStack->addWidget(m_mailWidget);}m_contentStack->setCurrentWidget(m_mailWidget);}});
 
     navLayout->addWidget(m_navWorks);
     m_navWorks->hide();
@@ -470,6 +476,7 @@ void MainWindow::setupUI()
     tool(helpTools,"News feed","/admin_posts.rss");
     tool(helpTools,"Known issues","/known_issues");
     tool(helpTools,"Contact Support","/support");
+    helpTools->addAction("Donate to OTW",this,[]{QDesktopServices::openUrl(QUrl("https://donate.transformativeworks.org/"));});
     tool(helpTools,"Report abuse","/abuse_reports/new");
     tool(helpTools,"Terms of Service","/tos");
     tool(helpTools,"Content policy","/content");
@@ -1121,6 +1128,11 @@ void MainWindow::showLoginView()
 
 void MainWindow::setLoggedInState(bool loggedIn)
 {
+    const auto inboxCount=loggedIn?QSettings().value(InboxState::key(m_loginManager->username())+"/count",-1).toInt():-1;
+    if(m_inboxButton){m_inboxButton->setText(inboxCount>99?QString("99+"):inboxCount>0?QString::number(inboxCount):QString());m_inboxButton->setAccessibleName(inboxCount>0?QString("Inbox · %1 unread").arg(inboxCount):QString("Inbox"));}
+    if(!loggedIn && m_inboxTray)m_inboxTray->hide();
+    if(loggedIn)QTimer::singleShot(0,this,&MainWindow::checkInbox);
+
     const auto owner=loggedIn?m_loginManager->username():QString();if(!m_commentForm.action.isEmpty() && m_commentDraftOwner!=owner){saveLocalDrafts();m_commentEditor->hide();m_commentDraft->clear();m_commentForm={};m_commentSending=false;m_commentUncertain=false;m_commentsWork.clear();}
 
     if(!loggedIn || (!m_tools.user.isEmpty() && m_tools.user!=m_loginManager->username())){m_tools={};m_toolsHistory.clear();m_toolDraft.clear();m_toolUploads.clear();m_toolSending=false;m_toolRefreshAvatar=false;if(m_toolsWidget){renderNativeTools();if(m_contentStack->currentWidget()==m_toolsWidget)m_contentStack->setCurrentIndex(loggedIn?0:1);}}
@@ -1370,7 +1382,7 @@ void MainWindow::showAuthorListing(bool bookmarks)
 
 void MainWindow::showWriting(){
  if(!m_writingWidget){m_writingWidget=new WritingWidget(m_contentStack);m_contentStack->addWidget(m_writingWidget);m_writingWidget->serverDrafts=[this]{if(!m_loginManager->isLoggedIn()){showLoginView();return;}showNativeTools("/users/"+m_loginManager->username()+"/works/drafts");};
- m_writingWidget->prepare=[this](const QString &title,const QString &summary,const QString &body){if(!m_loginManager->isLoggedIn()){QMessageBox::information(this,"Sign in","Sign in before preparing a work for AO3.");return;}if(m_tools.source=="/works/new" && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads) && QMessageBox::question(this,"Replace posting draft?","Replace the unsent text in the posting form with this local draft?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+ m_writingWidget->prepare=[this](const QString &title,const QString &summary,const QString &body){if(LocalDraftImages::contains(body) || LocalDraftImages::contains(summary)){QMessageBox::information(this,"Local images",LocalDraftImages::postingMessage());return;}if(!m_loginManager->isLoggedIn()){QMessageBox::information(this,"Sign in","Sign in before preparing a work for AO3.");return;}if(m_tools.source=="/works/new" && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads) && QMessageBox::question(this,"Replace posting draft?","Replace the unsent text in the posting form with this local draft?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
  m_writingReplaceAllowed=m_tools.source=="/works/new" && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads);m_writingPostingOwner=m_loginManager->username();m_writingForPosting={{"title",{title}},{"summary",{summary}},{"content",{body}}};showNativeTools("/works/new");if(m_contentStack->currentWidget()!=m_toolsWidget || m_toolsPath!="/works/new")m_writingForPosting.clear();else if(m_tools.source=="/works/new"){applyWritingToTools();renderNativeTools();}};}
  if(m_writingWidget->setOwner(m_loginManager->isLoggedIn()?m_loginManager->username():QString())){if(m_contentStack->currentWidget()==m_reader)m_reader->saveProgress();m_contentStack->setCurrentWidget(m_writingWidget);}
 }
@@ -1723,4 +1735,17 @@ void MainWindow::editLocalBookmark(const Work &work) {
  QDialog dialog(this);dialog.setWindowTitle("Local bookmark");dialog.resize(500,400);QVBoxLayout layout(&dialog);QFormLayout form;layout.addLayout(&form);QLineEdit tags(entry.value("localTags").toString());tags.setMaxLength(2000);QTextEdit notes;notes.setAcceptRichText(false);notes.setPlainText(entry.value("localNotes").toString());form.addRow("Tags",&tags);form.addRow("Notes",&notes);QCheckBox offline("Download an offline copy");if(!entry.value("offline").toBool())layout.addWidget(&offline);
  if(entry.value("localBookmark").toBool()){auto *remove=new QPushButton("Remove local bookmark",&dialog);layout.addWidget(remove);connect(remove,&QPushButton::clicked,&dialog,[&]{if(QMessageBox::question(&dialog,"Remove local bookmark?","Remove local notes and tags? Offline text and reading positions are kept.")!=QMessageBox::Yes)return;if(!ReadingLibrary().localBookmark(work,false)){onError("Could not remove local bookmark");return;}dialog.reject();refreshLibrary();});}
  QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel);layout.addWidget(&buttons);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);connect(&buttons,&QDialogButtonBox::accepted,&dialog,[&]{if(!ReadingLibrary().localBookmark(work,true,notes.toPlainText().trimmed(),tags.text().trimmed())){onError("Could not save local bookmark. Notes are limited to 10,000 characters.");return;}dialog.accept();refreshLibrary();if(offline.isChecked()){m_localBookmarkDownloads[work.id]=work;statusBar()->showMessage("Downloading offline copy…");m_client->fetchWorkContent(work.id);}});dialog.exec();
+}
+
+void MainWindow::checkInbox(){
+ if(!m_loginManager->isLoggedIn())return;QSettings settings;const auto key=InboxState::key(m_loginManager->username())+"/checked";const auto now=QDateTime::currentMSecsSinceEpoch(),last=settings.value(key,0).toLongLong();if(now>=last && now-last<InboxState::interval)return;settings.setValue(key,now);m_client->fetchInboxSummary();
+}
+void MainWindow::updateInbox(const ArchivePage &page,bool alert){
+ if(!m_loginManager->isLoggedIn())return;const auto count=InboxState::count(page.title);if(!count)return;
+ QSettings settings;const auto key=InboxState::key(m_loginManager->username());const auto ids=InboxState::ids(page);const bool fresh=InboxState::fresh(settings.value(key+"/count",-1).toInt(),*count,settings.value(key+"/ids").toStringList(),ids);settings.setValue(key+"/count",*count);auto seen=settings.value(key+"/ids").toStringList();for(const auto &id:ids)if(!seen.contains(id))seen.append(id);while(seen.size()>1000)seen.removeFirst();settings.setValue(key+"/ids",seen);
+ if(m_inboxButton){m_inboxButton->setText(*count>99?QString("99+"):*count>0?QString::number(*count):QString());m_inboxButton->setAccessibleName(QString("Inbox · %1 unread").arg(*count));m_inboxButton->setToolTip(QString("Inbox · %1 unread").arg(*count));}
+ if(alert && fresh && settings.value("inbox/notifications",false).toBool() && QSystemTrayIcon::isSystemTrayAvailable()){
+  if(!m_inboxTray){m_inboxTray=new QSystemTrayIcon(windowIcon(),this);m_inboxTray->setToolTip("AO3 inbox");connect(m_inboxTray,&QSystemTrayIcon::messageClicked,this,[this]{showNormal();raise();activateWindow();if(m_loginManager->isLoggedIn())showArchiveList("inbox");});}
+  m_inboxTray->show();m_inboxTray->showMessage("AO3 inbox",QString("%1 unread %2").arg(*count).arg(*count==1?"message":"messages"),QSystemTrayIcon::Information);
+ }
 }

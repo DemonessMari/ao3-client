@@ -1,3 +1,4 @@
+class QSystemTrayIcon;
 class WritingWidget;
 class MailWidget;
 class NewsWidget;
@@ -58,6 +59,10 @@ private slots:
     void showLoginView();
 
 private:
+    void checkInbox();
+    void updateInbox(const ArchivePage &page,bool alert);
+    QPushButton *m_inboxButton=nullptr;
+    QSystemTrayIcon *m_inboxTray=nullptr;
     void editLocalBookmark(const Work &work);
     QMap<QString,Work> m_localBookmarkDownloads;
     QTimer *m_draftTimer=nullptr;

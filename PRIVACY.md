@@ -29,3 +29,9 @@ Read aloud sends chapter text to the installed eSpeak NG process on desktop or t
 The optional mail inbox connects directly to the configured IMAP server using verified TLS on port 993. It opens the selected folder read-only and retrieves messages without marking them read. Host, username and folder are saved locally; the password stays in memory for the session and is excluded from backups. Up to 50 message headers and the opened message are held in memory. Native message images require explicit permission per message. Webmail uses separate browser storage from AO3, including cookies and local website data; the chosen provider receives normal web requests. The client does not import Thunderbird data or scan mail in the background. Opening the installed mail app hands control to that application.
 
 Saved public AO3 tag-feed addresses and up to 200 update summaries are stored locally outside library backups. They are fetched only when Check updates is selected, at most once per minute. Updates can appear on Home from the local cache. No recommendation or messaging service is used.
+
+## Inbox alerts and local draft images
+
+The app checks the signed-in AO3 inbox at most once every 30 minutes. Optional Android background checks require notification permission on supported versions; desktop checks stop when the app exits. Notifications show only an unread count. Cached counts and bounded hashed message identifiers are separated by account. Disabling alerts cancels scheduled Android checks and existing notifications. AO3 rate limits and connection failures leave the last confirmed count intact.
+
+Images chosen for local writing are copied into the draft and HTML exports, with bounded dimensions and size. They are not uploaded or hosted by the client. Posting to AO3 requires replacing these local images with hosted HTTPS URLs.

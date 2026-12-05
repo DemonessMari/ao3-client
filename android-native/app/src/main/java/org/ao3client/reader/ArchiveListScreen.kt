@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package org.ao3client.reader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,8 +42,8 @@ import androidx.compose.ui.unit.dp
             if(vm.archiveKind in listOf("blocked","muted"))item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){SkinOutlinedTextField(accountTarget,{accountTarget=it},label={Text("AO3 username")},singleLine=true,modifier=Modifier.fillMaxWidth());SkinOutlinedButton(onClick={vm.showAccountEditor(if(vm.archiveKind=="blocked")"block" else "mute",accountTarget.trim())}){ActionLabel(if(vm.archiveKind=="blocked")"Block user" else "Mute user")}}}
             if(vm.archiveKind=="history")item{SkinOutlinedButton(onClick={clearHistory=true},enabled=page.entries.isNotEmpty() && !vm.loading && !vm.archiveUncertain){ActionLabel("Clear entire AO3 history")}}
             if(vm.archiveKind=="inbox")item {
-                Column {
-                    Row {SkinTextButton(onClick={selected=visible.filter{it.selection.isNotEmpty()}.map{it.id}.toSet()}){ActionLabel("Select visible")};SkinTextButton(onClick={selected=emptySet()}){ActionLabel("Clear selection")}}
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {SkinTextButton(onClick={selected=visible.filter{it.selection.isNotEmpty()}.map{it.id}.toSet()}){ActionLabel("Select visible")};SkinTextButton(onClick={selected=emptySet()}){ActionLabel("Clear selection")}}
                     Text("${selected.size} selected")
                     listOf("Mark read","Mark unread","Delete from inbox").forEach {label->
                         val eligible=page.entries.filter{it.id in selected && label in it.actions}.map{it.id}.toSet()

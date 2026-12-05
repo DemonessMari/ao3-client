@@ -1,3 +1,4 @@
+#include "inboxstate.h"
 #include "newsarticles.h"
 #include "followingfeeds.h"
 #include "mailwidget.h"
@@ -20,6 +21,13 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void localDraftImagesSurviveEditingExportAndRecovery(){
+  QTemporaryDir directory;const auto path=directory.filePath("image.png");QImage sample(40,20,QImage::Format_ARGB32);sample.fill(Qt::red);QVERIFY(sample.save(path));QString error;const auto url=LocalDraftImages::import(path,error);QVERIFY2(!url.isEmpty(),qPrintable(error));QCOMPARE(LocalDraftImages::decode(url).pixelColor(0,0),QColor(Qt::red));
+  const auto html="<p>Before</p><p><img src=\""+url+"\" alt=\"Art\" width=\"40\"></p><p>After</p>";QVERIFY(Authoring::supported(html));QVERIFY(LocalDraftImages::contains(html));AuthoringEditor editor(html,"writing");const auto decoded=editor.visual->document()->resource(QTextDocument::ImageResource,QUrl(url)).value<QImage>();QCOMPARE(decoded.pixelColor(0,0),QColor(Qt::red));const auto value=Authoring::html(editor.visual->document());QVERIFY(value.contains(url));QVERIFY(value.contains("Art"));QVERIFY(value.contains("Before"));QVERIFY(value.contains("After"));QVERIFY(!LocalDraftImages::local("data:image/svg+xml;base64,YQ=="));QVERIFY(LocalDraftImages::decode("data:image/png;base64,YQ==").isNull());
+ }
+ void inboxCountUsesServerTotalAndDetectsNewIds(){
+  QCOMPARE(InboxState::count("My Inbox (1,200 comments, 1,004 unread)").value(),1004);QVERIFY(!InboxState::count("Inbox"));QVERIFY(!InboxState::fresh(-1,4,{}, {"a"}));QVERIFY(InboxState::fresh(4,4,{"a"},{"b"}));QVERIFY(!InboxState::fresh(4,3,{"a","b"},{"a"}));QVERIFY(!InboxState::fresh(4,0,{},{}));
+ }
  void initTestCase(){QCoreApplication::setOrganizationName("AO3ClientTests");QCoreApplication::setApplicationName("ao3-native-tools-"+QUuid::createUuid().toString(QUuid::WithoutBraces));QStandardPaths::setTestModeEnabled(true);}
  void nativeContentPreservesArticleStructureAndBoundsImages(){
   const auto page=NativeTools::parse("<div id='main'><h2 class='heading'>News</h2><h2>Story</h2><p>Intro</p><img src='https://example.com/art.png'></div>","/admin_posts",{});

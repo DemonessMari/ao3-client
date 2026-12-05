@@ -21,6 +21,16 @@ data class Preferences(val language: String = "en", val filterLanguage: Boolean 
 class ClientState @JvmOverloads constructor(app: Application, checkSession: Boolean = true, archiveFactory:(android.content.SharedPreferences)->Archive={Archive(it)}) : AndroidViewModel(app) {
     val storage = app.getSharedPreferences("native-reader", Context.MODE_PRIVATE)
     private val archive = archiveFactory(storage)
+    internal var inboxAlerts by mutableStateOf(storage.getBoolean("inboxAlerts",false));private set
+    private var inboxRevision by mutableStateOf(0)
+    private val inboxListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key?.startsWith("inbox-")==true)inboxRevision++}
+    init {storage.registerOnSharedPreferenceChangeListener(inboxListener)}
+    internal val inboxUnread:Int? get(){inboxRevision;return InboxAlerts.count(storage,username)}
+    internal fun inboxAlerts(enabled:Boolean){inboxAlerts=enabled;storage.edit().putBoolean("inboxAlerts",enabled).apply();if(!enabled)InboxAlerts.clear(getApplication());InboxAlerts.schedule(getApplication())}
+    private var inboxPoll:Job?=null
+    internal fun startInboxChecks(){inboxPoll?.cancel();inboxPoll=viewModelScope.launch{while(isActive){checkInbox();delay(InboxAlerts.interval)}}}
+    internal fun stopInboxChecks(){inboxPoll?.cancel();inboxPoll=null}
+    internal suspend fun checkInbox(){val user=username ?: return;try{InboxAlerts.check(getApplication(),storage,archive,user)}catch(e:CancellationException){throw e}catch(_:Exception){}}
     private val localDrafts=LocalDrafts(File(app.filesDir,"drafts"))
     private val pendingDrafts=mutableMapOf<String,LocalDraft>()
     private val draftJobs=mutableMapOf<String,Job>()
@@ -57,7 +67,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun closeWriting(){if(!flushDrafts())return;writingId=null;refreshWriting()}
     internal fun removeWriting(draft:LocalDraft){if(draft.owner!=username.orEmpty())return;discardDraft(draft.owner,draft.target);refreshWriting();if("writing|"+writingId==draft.target)writingId=null}
     var writingReplacePrompt by mutableStateOf(false)
-    fun prepareWriting(replace:Boolean=false){if(username==null){error="Sign in before preparing a work for AO3.";return};if(writingId==null || writingOwner!=username.orEmpty() || !flushDrafts())return;if(!replace && toolPage?.source=="/works/new" && NativeTools.dirty(toolPage,toolDraft,toolUploads)){writingReplacePrompt=true;return};writingReplacePrompt=false;writingReplaceAllowed=replace;writingForPosting=writingSnapshot();showTools("/works/new");if(screen!="nativeTools")writingForPosting=null else toolPage?.takeIf{it.source=="/works/new"}?.let(::applyWritingToForm)}
+    fun prepareWriting(replace:Boolean=false){if(LocalDraftImages.contains(writingBody) || LocalDraftImages.contains(writingSummary)){error=LocalDraftImages.postingMessage;return};if(username==null){error="Sign in before preparing a work for AO3.";return};if(writingId==null || writingOwner!=username.orEmpty() || !flushDrafts())return;if(!replace && toolPage?.source=="/works/new" && NativeTools.dirty(toolPage,toolDraft,toolUploads)){writingReplacePrompt=true;return};writingReplacePrompt=false;writingReplaceAllowed=replace;writingForPosting=writingSnapshot();showTools("/works/new");if(screen!="nativeTools")writingForPosting=null else toolPage?.takeIf{it.source=="/works/new"}?.let(::applyWritingToForm)}
     private fun applyWritingToForm(page:ToolPage){val draft=writingForPosting ?: return;if(page.source.substringBefore('?')!="/works/new")return;if(draft.owner!=username.orEmpty()){cancelWritingPreparation();return};if(!writingReplaceAllowed && NativeTools.dirty(page,toolDraft,toolUploads)){writingReplacePrompt=true;return};writingForPosting=null;writingReplaceAllowed=false;val form=page.forms.firstOrNull{f->f.fields.any{it.name.startsWith("work[") && it.name.endsWith("[title]")}} ?: return
         for(field in form.fields){val value=when{field.name=="work[title]"->draft.fields["work[title]"];field.name=="work[summary]"->draft.fields["work[summary]"];field.name.endsWith("[content]") && (field.name.startsWith("work[") || field.name.startsWith("chapter["))->draft.fields["work[content]"];else->null};if(value!=null)editToolField(form.key,field.name,value)};notice="Draft ready for review"
     }
@@ -623,19 +633,19 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             val values=discoveryApplied[mode].orEmpty()
             load {archiveList=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.discovery(mode,values,page)}};return
         }
-        load {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePage(kind,user,id,page)};if(kind in listOf("series","media","fandoms") || username==user)archiveList=result}
+        load {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePage(kind,user,id,page)};if(kind in listOf("series","media","fandoms") || username==user){archiveList=result;if(kind=="inbox")InboxAlerts.record(getApplication(),storage,user,result,false)}}
         if(kind=="series")subscriptionState("Series",id)
     }
     internal fun actOnInboxSelection(ids:Set<String>,label:String) {
         if(loading || archiveUncertain || archiveKind!="inbox")return
         val user=username ?: return;val page=archiveList?.page ?: return
-        load {try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archiveInboxBatch(user,page,ids,label)};if(username==user){archiveList=result;notice="Changes confirmed by AO3."}}catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}}
+        load {try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archiveInboxBatch(user,page,ids,label)};if(username==user){archiveList=result;InboxAlerts.record(getApplication(),storage,user,result,false);notice="Changes confirmed by AO3."}}catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}}
     }
     internal fun actOnArchiveEntry(entry:ArchiveEntry,label:String) {
         if(loading || archiveUncertain)return
         val user=username ?: return;val kind=archiveKind;val id=archiveId;val page=archiveList?.page ?: return
         load {
-            try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePageAction(kind,user,id,page,entry.id,label)};if(username==user){archiveList=result;notice="Change confirmed by AO3."}}
+            try {val result=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.archivePageAction(kind,user,id,page,entry.id,label)};if(username==user){archiveList=result;if(kind=="inbox")InboxAlerts.record(getApplication(),storage,user,result,false);notice="Change confirmed by AO3."}}
             catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}
         }
     }
@@ -785,11 +795,11 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         ++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision
         sessionJob?.cancel()
         val editor=toolPage;val editorHistory=toolHistory;val editorDraft=toolDraft;val editorUploads=toolUploads;val uncertain=toolUncertain
-        val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.login(name.trim(), password) };clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed
+        val confirmed=withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.login(name.trim(), password) };clearAccountEditor();accountListing=null;archiveList=null;entitySubscriptions.clear();ownWorks=false;username=confirmed;if(InboxAlerts.foreground)startInboxChecks()
         val writing=editor!=null && editor.user==confirmed && editor.forms.any{form->form.fields.any{field->field.name.startsWith("work[") || field.name.startsWith("chapter[") || field.name.startsWith("collection[") || field.name.startsWith("series[")}} && (editor.inProgress || editorDraft.isNotEmpty() || editorUploads.isNotEmpty() || editorHistory.any{it.page.user==confirmed && (it.page.inProgress || it.draft.isNotEmpty() || it.uploads.isNotEmpty())})
         if(writing){toolHistory=editorHistory.filter{it.page.user==confirmed};toolPage=editor;toolPath=editor!!.source;toolDraft=editorDraft.mapValues{(_,fields)->fields.filterKeys{!it.contains("password",true)}};toolUploads=editorUploads;toolUncertain=uncertain;screen="nativeTools";notice="Signed in. Your unsaved editor was kept."}else screen = "home"
     }
-    fun logout() { cancelWritingPreparation();clearAccountEditor(); entitySubscriptions.clear();entitySubscriptionPending.clear();++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision;sessionJob?.cancel(); loadJob?.cancel(); archive.logout(); username = null; commentsPage=null; commentsWork="";commentForm=null;commentDraft="";commentEmail="";++commentFormRevision; searchListing = null; accountListing = null; archiveList=null;selected = null; chapters = emptyList(); ownWorks = false; navigate("home") }
+    fun logout() { InboxAlerts.clear(getApplication()); cancelWritingPreparation();clearAccountEditor(); entitySubscriptions.clear();entitySubscriptionPending.clear();++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision;sessionJob?.cancel(); loadJob?.cancel(); archive.logout(); username = null; commentsPage=null; commentsWork="";commentForm=null;commentDraft="";commentEmail="";++commentFormRevision; searchListing = null; accountListing = null; archiveList=null;selected = null; chapters = emptyList(); ownWorks = false; navigate("home") }
     suspend fun suggestions(type: String, term: String) = withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.suggest(type, term) }
     fun savePreferences(value: Preferences) {
         val code = value.language.trim().lowercase()
@@ -854,6 +864,6 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "Translation failed" } finally { if(generation==translationGeneration) { translating = false; translationProgress = "" } }
         }
     }
-    override fun onCleared() {archive.cancelRequests();super.onCleared()}
+    override fun onCleared() {storage.unregisterOnSharedPreferenceChangeListener(inboxListener);archive.cancelRequests();super.onCleared()}
 
 }

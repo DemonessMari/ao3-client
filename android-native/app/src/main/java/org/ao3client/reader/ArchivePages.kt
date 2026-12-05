@@ -21,7 +21,7 @@ internal fun parseArchivePage(html:String,kind:String,user:String,id:String,page
     val marker=when(kind){"series"->"series-show";"bookmarks"->"bookmarks-index";"subscriptions"->"subscriptions-index";"inbox"->"inbox-show";"history"->"readings-index";"media"->"media-index";"fandoms"->"fandoms-index";"pseuds"->"pseuds-index";"blocked","muted"->"";else->error("Unknown AO3 list.")}
     val main=doc.select(if(marker.isEmpty())"#main" else "#main.$marker").firstOrNull{it.trusted()} ?: error("AO3 did not return this list. Open it on AO3 to check availability.")
     if(kind=="history")require(doc.select(".error").none{it.trusted()}){"AO3 reported an error while updating reading history."}
-    val title=main.selectFirst("h2.heading")?.text().orEmpty().ifBlank{kind.replaceFirstChar{it.uppercase()}}
+    val title=main.select("h2.heading").firstOrNull{it.trusted()}?.text().orEmpty().ifBlank{kind.replaceFirstChar{it.uppercase()}}
     if(kind in listOf("blocked","muted"))require(main.select("form[method=get]").any{it.trusted() && ao3Path(it.attr("action"))=="/users/$user/$kind/users/confirm_${if(kind=="blocked")"block" else "mute"}"}){"AO3 did not return this account list."}
     val entries=when(kind){
         "media"->main.select("h3.heading a[href]").filter{it.trusted() && ao3Path(it.attr("href"))?.matches(Regex("/media/[^/]+/fandoms"))==true}.map{ArchiveEntry(it.attr("href"),it.text(),"",ao3Path(it.attr("href")).orEmpty())}

@@ -199,7 +199,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
             if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
             require(url.protocol == "https" && url.host == "archiveofourown.org" && url.port in listOf(-1,443) && url.userInfo==null) { "Unexpected redirect from AO3" }
             networkSlots.acquire()
-            val connection=try {ArchiveRequestContext.check();requestCooldown.check();connectionFactory(url)}catch(e:Exception){networkSlots.release();throw e}
+            val connection=try {ArchiveRequestContext.check();requestCooldown.deferUntil(prefs.getLong("networkCooldownUntil",0));requestCooldown.check();connectionFactory(url)}catch(e:Exception){networkSlots.release();throw e}
             try {
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
@@ -223,6 +223,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
                 }
                 val status = connection.responseCode
                 requestCooldown.observe(status,connection.getHeaderField("Retry-After"))
+                if(status==429)prefs.edit().putLong("networkCooldownUntil",requestCooldown.deadline()).apply()
                 synchronized(cookieLock) {
                 if(generation != cookieGeneration) throw java.util.concurrent.CancellationException("Session changed")
                 cookieJar.put(url.toURI(), connection.headerFields.filterKeys { it != null })
@@ -270,6 +271,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         return NativeTools.parse(html,source,user)
     }
     internal fun submitTools(form:ToolForm,draft:Map<String,List<String>>,button:ToolSubmit,uploads:List<ToolUpload>,user:String):ToolPage {
+        require(draft.values.flatten().none{LocalDraftImages.contains(it)}){LocalDraftImages.postingMessage}
         require(form.method!="post" || user.isNotEmpty() || NativeTools.guestSubmission(form.source,form.action)){"Sign in before using this action."}
         val generation=cookieGeneration
         val fresh=if(form.method=="get")ToolPage(form.source,user,"","",emptyList(),emptyList(),listOf(form)) else toolsPage(form.source,user)
@@ -322,10 +324,10 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         require(updated?.subscribed==desired){"Could not confirm the subscription change. Check your subscriptions on AO3 before retrying."}
         return updated.subscribed
     }
-    internal fun archivePage(kind:String,user:String,id:String,page:Int):ArchivePage {
+    internal fun archivePage(kind:String,user:String,id:String,page:Int,persistCookies:Boolean=true):ArchivePage {
         require(page in 1..1000000)
         val route=archivePageRoute(kind,user,id)
-        return parseArchivePage(request("$route?page=$page"),kind,user,id,page)
+        return parseArchivePage(request("$route?page=$page",persist=persistCookies),kind,user,id,page)
     }
     internal fun archivePageAction(kind:String,user:String,id:String,page:Int,entryId:String,label:String):ArchivePage {
         require(kind in listOf("subscriptions","inbox","history") && page in 1..1000000)

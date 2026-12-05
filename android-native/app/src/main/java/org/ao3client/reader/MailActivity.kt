@@ -43,8 +43,8 @@ class MailActivity:ComponentActivity(){
     BackHandler{if(!webmail && inbox.body!=null)inbox.body=null else if(webmail && !editing && page?.canGoBack()==true)page?.goBack()else finish()}
     DisposableEffect(Unit){onDispose{page?.stopLoading();page?.destroy();page=null}}
     Surface(Modifier.fillMaxSize()) {Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()){
-     Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-      SkinTextButton(onClick={finish()}){ActionLabel("Close")};Text("Mail",Modifier.weight(1f).padding(top=10.dp),style=MaterialTheme.typography.titleMedium)
+     Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+      SkinTextButton(onClick={finish()}){ActionLabel("Close")};Text("Mail",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
       SkinTextButton(onClick={webmail=!webmail}){Text(if(webmail)"Inbox" else "Webmail")}
       Box{IconButton(onClick={menu=true}){Icon(androidx.compose.material.icons.Icons.Default.MoreVert,"Mail options")};DropdownMenu(menu,{menu=false}){if(webmail){ActionDropdownItem("Address",onClick={menu=false;editing=!editing});ActionDropdownItem("Clear sign-in",onClick={menu=false;clear=true})};ActionDropdownItem("Open mail app",onClick={menu=false;externalMail(this@MailActivity)})}}
      }

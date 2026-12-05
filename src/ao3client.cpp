@@ -1,3 +1,4 @@
+#include "localdraftimages.h"
 #include "discoverysearch.h"
 #include "profileavatar.h"
 #include <memory>
@@ -322,6 +323,7 @@ void AO3Client::submitTools(const ToolForm &form,const QMap<QString,QStringList>
 {
     const auto user=m_loginManager->isLoggedIn()?m_loginManager->username():QString();
     auto fail=[this,user,form](const QString &error){ToolPage page;page.source=form.source;page.user=user;page.error=error;emit toolsPageFetched(page);};
+    for(const auto &values:draft)for(const auto &value:values)if(LocalDraftImages::contains(value)){fail(LocalDraftImages::postingMessage());return;}
     if(m_toolsSending){fail("Another request is still being sent.");return;}
     if(NativeTools::route(form.source,user).isEmpty() || NativeTools::route(form.action,user).isEmpty() || (form.method=="post" && user.isEmpty() && !NativeTools::guestSubmission(form.source,form.action))){fail("Sign-in changed. Reload this page.");return;}
     qint64 size=0;for(const auto &upload:uploads){bool offered=false;for(const auto &field:form.fields)if(field.name==upload.name && field.type=="file")offered=true;QString error;NativeTools::upload(upload.name,upload.filename,upload.bytes,error);size+=upload.bytes.size();if(!offered || !error.isEmpty() || size>8*1024*1024){fail(error.isEmpty()?"An upload is no longer available.":error);return;}}
@@ -1237,4 +1239,11 @@ void AO3Client::loadProfileAvatar(const QString &username,const QUrl &url,quint6
         while(true){qint64 bytes=0;for(const auto &entry:m_avatarCache)bytes+=entry.image.sizeInBytes();if(m_avatarCache.size()<=16 && bytes<=2*1024*1024)break;auto oldest=m_avatarCache.begin();for(auto it=m_avatarCache.begin();it!=m_avatarCache.end();++it)if(it->accessed<oldest->accessed)oldest=it;m_avatarCache.erase(oldest);}
         emit profileAvatarFetched(username,saved.image);
     });
+}
+
+void AO3Client::fetchInboxSummary(){
+ if(m_inboxPending || !m_loginManager->isLoggedIn() || m_networkCooldown->remaining()>0)return;
+ const auto user=m_loginManager->username();const auto auth=m_authGeneration;const auto route=ArchivePages::route("inbox",user);if(route.isEmpty())return;m_inboxPending=true;
+ auto *reply=m_manager->get(makeRequest(QUrl("https://archiveofourown.org"+route)));
+ connect(reply,&QNetworkReply::finished,this,[this,reply,user,auth]{m_inboxPending=false;reply->deleteLater();if(auth!=m_authGeneration || !m_loginManager->isLoggedIn() || user!=m_loginManager->username() || ao3RequestFailed(reply))return;const auto page=ArchivePages::parse(QString::fromUtf8(reply->readAll()),"inbox",user,{},1);if(page.error.isEmpty())emit inboxSummaryFetched(user,page);});
 }
