@@ -2,6 +2,8 @@ package org.ao3client.reader
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,4 +44,8 @@ import androidx.compose.ui.unit.dp
     val icon=ActionIcons.forLabel(title)
     DropdownMenuItem(text={Text(title)},onClick=onClick,
         leadingIcon=icon?.let{image->{Icon(image,null)}})
+}
+
+@Composable internal fun ExpansionIcon(expanded:Boolean) {
+    Icon(if(expanded) androidx.compose.material.icons.Icons.Outlined.KeyboardArrowUp else androidx.compose.material.icons.Icons.Outlined.KeyboardArrowDown,if(expanded) "Collapse" else "Expand")
 }

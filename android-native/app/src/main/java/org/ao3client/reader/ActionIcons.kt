@@ -71,7 +71,24 @@ internal object ActionIcons {
     val muted=outline("Muted users"){moveTo(3f,9f);lineTo(7f,9f);lineTo(12f,4f);lineTo(12f,20f);lineTo(7f,15f);lineTo(3f,15f);close();moveTo(17f,9f);lineTo(23f,15f);moveTo(23f,9f);lineTo(17f,15f)}
     val publish=outline("Publish work"){moveTo(3f,3f);lineTo(21f,12f);lineTo(3f,21f);lineTo(7f,12f);close();moveTo(7f,12f);lineTo(21f,12f)}
     val draft=outline("Draft"){moveTo(4f,3f);lineTo(15f,3f);lineTo(15f,8f);moveTo(4f,3f);lineTo(4f,21f);lineTo(11f,21f);moveTo(10f,17f);lineTo(19f,8f);lineTo(23f,12f);lineTo(14f,21f);lineTo(10f,21f);close()}
+    val tint=outline("Sepia theme"){moveTo(12f,2f);curveTo(9f,7f,4f,11f,4f,15f);curveTo(4f,25f,20f,25f,20f,15f);curveTo(20f,11f,15f,7f,12f,2f);close();moveTo(8f,16f);curveTo(8f,19f,11f,20f,13f,19f)}
+    val notes=outline("Notes"){moveTo(3f,3f);lineTo(21f,3f);lineTo(21f,15f);lineTo(15f,21f);lineTo(3f,21f);close();moveTo(15f,21f);lineTo(15f,15f);lineTo(21f,15f);moveTo(7f,8f);lineTo(17f,8f);moveTo(7f,12f);lineTo(13f,12f)}
+    val formatting=outline("Original formatting"){moveTo(3f,2f);lineTo(21f,2f);lineTo(21f,22f);lineTo(3f,22f);close();moveTo(7f,6f);lineTo(17f,6f);moveTo(12f,6f);lineTo(12f,14f);moveTo(9f,14f);lineTo(15f,14f);moveTo(7f,18f);lineTo(17f,18f)}
+    val preview=outline("Preview"){moveTo(13f,21f);lineTo(3f,21f);lineTo(3f,2f);lineTo(18f,2f);lineTo(18f,8f);moveTo(20f,14f);arcTo(5f,5f,0f,true,true,10f,14f);arcTo(5f,5f,0f,true,true,20f,14f);moveTo(19f,18f);lineTo(23f,22f)}
+    val books=outline("Library"){moveTo(2f,3f);lineTo(7f,3f);lineTo(7f,21f);lineTo(2f,21f);close();moveTo(9f,3f);lineTo(14f,3f);lineTo(14f,21f);lineTo(9f,21f);close();moveTo(16f,4f);lineTo(20f,3f);lineTo(23f,20f);lineTo(19f,21f);close();moveTo(3f,7f);lineTo(6f,7f);moveTo(10f,7f);lineTo(13f,7f)}
+    val manage=outline("Manage works"){moveTo(14f,3f);curveTo(8f,1f,5f,7f,8f,11f);lineTo(2f,17f);curveTo(0f,20f,4f,24f,7f,21f);lineTo(13f,15f);curveTo(18f,18f,24f,13f,21f,8f);lineTo(17f,12f);lineTo(12f,7f);close()}
+    val signUp=outline("Sign up"){moveTo(12f,6f);arcTo(4f,4f,0f,true,true,4f,6f);arcTo(4f,4f,0f,true,true,12f,6f);moveTo(1f,22f);curveTo(1f,11f,15f,11f,15f,22f);moveTo(19f,10f);lineTo(19f,20f);moveTo(14f,15f);lineTo(23f,15f)}
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value=="system"->Icons.Outlined.Settings
+        value=="sepia"->tint
+        value=="author notes"->notes
+        value in listOf("original formatting","original formatting and work skin","show original")->formatting
+        value in listOf("preview","view formatted preview")->preview
+        value=="library"->books
+        value=="manage works"->manage
+        value=="challenge sign-ups"->signUp
+        value=="save export"->download
+        value.startsWith("reset") || value=="start over"->undo
         value.startsWith("save offline") -> download
         value=="save current copy offline" || value=="update offline copy"->Icons.Outlined.Refresh
         value=="account overview" || value=="pseuds" || value=="profile pictures and pseuds"->identity

@@ -66,6 +66,13 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         else if(kind=="blocked"){p->drawEllipse(QRectF(2,2,20,20));p->drawLine(5,5,19,19);}
         else if(kind=="muted"){QPolygonF speaker;speaker<<QPointF(3,9)<<QPointF(7,9)<<QPointF(12,4)<<QPointF(12,20)<<QPointF(7,15)<<QPointF(3,15);p->drawPolygon(speaker);p->drawLine(17,9,23,15);p->drawLine(23,9,17,15);}
         else if(kind=="publish"){QPolygonF plane;plane<<QPointF(3,3)<<QPointF(21,12)<<QPointF(3,21)<<QPointF(7,12);p->drawPolygon(plane);p->drawLine(7,12,21,12);}
+        else if(kind=="tint"){QPainterPath drop;drop.moveTo(12,2);drop.cubicTo(9,7,4,11,4,15);drop.cubicTo(4,25,20,25,20,15);drop.cubicTo(20,11,15,7,12,2);p->drawPath(drop);p->drawArc(QRectF(8,13,6,6),180*16,150*16);}
+        else if(kind=="notes"){QPolygonF note;note<<QPointF(3,3)<<QPointF(21,3)<<QPointF(21,15)<<QPointF(15,21)<<QPointF(3,21);p->drawPolygon(note);p->drawLine(15,21,15,15);p->drawLine(15,15,21,15);p->drawLine(7,8,17,8);p->drawLine(7,12,13,12);}
+        else if(kind=="formatting"){p->drawRect(3,2,18,20);p->drawLine(7,6,17,6);p->drawLine(12,6,12,14);p->drawLine(9,14,15,14);p->drawLine(7,18,17,18);}
+        else if(kind=="preview"){p->drawLine(13,21,3,21);p->drawLine(3,21,3,2);p->drawLine(3,2,18,2);p->drawLine(18,2,18,8);p->drawEllipse(QPointF(15,14),5,5);p->drawLine(19,18,23,22);}
+        else if(kind=="books"){p->drawRect(2,3,5,18);p->drawRect(9,3,5,18);QPolygonF book;book<<QPointF(16,4)<<QPointF(20,3)<<QPointF(23,20)<<QPointF(19,21);p->drawPolygon(book);p->drawLine(3,7,6,7);p->drawLine(10,7,13,7);}
+        else if(kind=="manage"){QPainterPath tool;tool.moveTo(14,3);tool.cubicTo(8,1,5,7,8,11);tool.lineTo(2,17);tool.cubicTo(0,20,4,24,7,21);tool.lineTo(13,15);tool.cubicTo(18,18,24,13,21,8);tool.lineTo(17,12);tool.lineTo(12,7);tool.closeSubpath();p->drawPath(tool);}
+        else if(kind=="signup"){p->drawEllipse(QPointF(8,6),4,4);p->drawArc(QRectF(1,14,14,16),0,180*16);p->drawLine(19,10,19,20);p->drawLine(14,15,23,15);}
         else if(kind=="undo"){p->drawArc(QRectF(4,4,16,16),-70*16,270*16);p->drawLine(3,3,3,10);p->drawLine(3,10,10,10);}
         else if(kind=="edit"){QPolygonF pencil;pencil<<QPointF(3,16)<<QPointF(16,3)<<QPointF(21,8)<<QPointF(8,21)<<QPointF(3,21);p->drawPolygon(pencil);p->drawLine(13,6,18,11);}
         else if(kind=="info"){p->drawEllipse(QRectF(2,2,20,20));p->drawPoint(12,7);p->drawLine(12,11,12,18);}

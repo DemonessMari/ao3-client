@@ -41,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
             if(vm.toolUncertain)item{Text("The previous request may have completed. Check AO3 before submitting again.");MenuRow("I checked AO3; allow another submission",onClick={vm.allowToolRetry()},enabled=!vm.loading)}
             items(page.forms,key={it.key}){form->
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    if(page.forms.size>1)MenuRow(title=form.title,onClick={expanded=if(expanded==form.key)"" else form.key},trailing={Text(if(expanded==form.key)"−" else "+")})
+                    if(page.forms.size>1)MenuRow(title=form.title,onClick={expanded=if(expanded==form.key)"" else form.key},trailing={ExpansionIcon(expanded==form.key)})
                     if(expanded==form.key) {
                         for(field in form.fields)key(field.name) {
                             val values=vm.toolDraft[form.key]?.get(field.name) ?: field.values

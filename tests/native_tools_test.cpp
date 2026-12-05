@@ -16,6 +16,11 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void viewingManagingAndRestoringHaveDistinctSymbols(){
+  for(const auto &pair:QList<QPair<QString,QString>>{{"Sepia","My works"},{"Author notes","My works"},{"Original formatting","Author notes"},{"View formatted preview","Original formatting"},{"Library","Collections"},{"Manage works","Assignments"},{"Challenge sign-ups","Edit profile"},{"Reset image adjustments","Refresh"}}){QVERIFY(commandIcon(pair.first)!=commandIcon(pair.second));QVERIFY(actionIcon(commandIcon(pair.first)).pixmap(32,32).toImage()!=actionIcon(commandIcon(pair.second)).pixmap(32,32).toImage());}
+  QCOMPARE(commandIcon("Save export"),QString("download"));
+ }
+
  void destructiveCommandsKeepTheirOperation(){
   for(const QString &label:QStringList{"Delete bookmark","Delete AO3 bookmark","Remove skin","Clear profile picture cache"})QCOMPARE(commandIcon(label),QString("delete"));
   for(const QString &label:QStringList{"Export skin","Export local drafts","Save full fic as text"})QCOMPARE(commandIcon(label),QString("download"));

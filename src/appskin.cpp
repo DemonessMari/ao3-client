@@ -1,4 +1,5 @@
 #include "appskin.h"
+#include "actionicon.h"
 #include "skinimagepaint.h"
 #include "skinimageeditor.h"
 #include "readerwidget.h"
@@ -279,7 +280,7 @@ void applyAppSkin() {
 void editAppSkin(QWidget *parent) {
     QDialog dialog(parent);dialog.setProperty("skinEditor",true);dialog.setWindowTitle("App skin");dialog.resize(600,qMin(820,qMax(560,dialog.screen()->availableGeometry().height()-40)));
     auto *layout=new QVBoxLayout(&dialog);
-    auto *presets=new QComboBox(&dialog);presets->addItems({"Custom","Light","Dark","Sepia","Neos Tumblr Blue","Neos Charcoal Rose","Neos Nebula"});layout->addWidget(presets);
+    auto *presets=new QComboBox(&dialog);presets->addItems({"Custom","Light","Dark","Sepia","Neos Tumblr Blue","Neos Charcoal Rose","Neos Nebula"});for(int i=1;i<presets->count();++i)setActionIcon(presets,i,i==1?"sun":i==2?"moon":i==3?"tint":"palette");layout->addWidget(presets);
     layout->addWidget(new QLabel("Neos adaptations · ZerafinaCSS · MIT",&dialog));
     auto *follow=new QCheckBox("Follow system theme",&dialog);follow->setObjectName("followSystemTheme");follow->setChecked(QSettings().value("appearance/followSystem",false).toBool());layout->addWidget(follow);
     auto *tabs=new QTabWidget(&dialog);layout->addWidget(tabs,1);

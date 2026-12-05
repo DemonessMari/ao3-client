@@ -497,7 +497,7 @@ void ReaderWidget::showSettings()
     url->setMinimumWidth(mobileUi() ? 0 : 280);
     auto *key = new QLineEdit(settings.value(QStringLiteral("translation/key")).toString(), &dialog); key->setEchoMode(QLineEdit::Password);
     auto *theme = new QComboBox(&dialog); theme->setObjectName("readingTheme");
-    theme->addItems({"Light", "Sepia", "Dark"}); theme->setCurrentIndex(qBound(0, settings.value("reader/theme", 0).toInt(), 2));
+    theme->addItems({"Light", "Sepia", "Dark"});setActionIcon(theme,0,"sun");setActionIcon(theme,1,"tint");setActionIcon(theme,2,"moon"); theme->setCurrentIndex(qBound(0, settings.value("reader/theme", 0).toInt(), 2));
     auto *family = new QComboBox(&dialog); family->setObjectName("readingFontFamily"); family->addItem("Serif", "serif"); family->addItem("Sans serif", "sans-serif"); for(const auto &font:readerFonts())family->addItem(font.name,font.id);family->setCurrentIndex(qMax(0,family->findData(settings.value("reader/fontFamily","serif"))));
     auto *fontActions=new QWidget(&dialog);auto *fontRow=new QHBoxLayout(fontActions);fontRow->setContentsMargins(0,0,0,0);auto *importFont=new QPushButton("Import font",fontActions);auto *removeFont=new QPushButton("Remove font",fontActions);fontRow->addWidget(importFont);fontRow->addWidget(removeFont);
     auto *interfaceFont=new QCheckBox("Use imported font in interface",&dialog);interfaceFont->setObjectName("readingInterfaceFont");interfaceFont->setChecked(settings.value("reader/useImportedFontInInterface",true).toBool());

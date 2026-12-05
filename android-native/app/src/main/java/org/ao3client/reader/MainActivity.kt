@@ -398,7 +398,7 @@ class MainActivity : ComponentActivity() {
     if(vm.appSkin!=null)LabeledSwitch("Use app skin colors for reading",prefs.useAppSkinColors,{vm.appearance(useAppSkinColors=it)})
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("system" to "System", "light" to "Light", "sepia" to "Sepia", "dark" to "Dark").forEach { (value, title) ->
-            FilterChip(selected = (vm.appSkin == null || !prefs.useAppSkinColors) && prefs.theme == value, onClick = { vm.appearance(theme = value,useAppSkinColors=false) }, label = { Text(title) })
+            FilterChip(leadingIcon={Icon(ActionIcons.forLabel(title)!!,null,Modifier.size(18.dp))},selected = (vm.appSkin == null || !prefs.useAppSkinColors) && prefs.theme == value, onClick = { vm.appearance(theme = value,useAppSkinColors=false) }, label = { Text(title) })
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

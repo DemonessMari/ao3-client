@@ -5,6 +5,8 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -41,6 +43,10 @@ class UiConsistencyTest {
  private fun screenshot(controller:ActivityController<out ComponentActivity>,name:String){
   val output=System.getenv("AO3_UI_EVIDENCE")?.let{File(it).apply{mkdirs()}} ?: return
   compose.runOnUiThread{val root=controller.get().window.decorView;val image=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888);root.draw(android.graphics.Canvas(image));File(output,name).outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+ }
+ @Test fun readingThemeChoicesRemainSelectableWithIcons(){
+  val vm=model();val controller=render{Column(Modifier.verticalScroll(rememberScrollState())){ReadingAppearanceControls(vm)}}
+  try{compose.onNodeWithText("Sepia").performClick();compose.runOnIdle{assertEquals("sepia",vm.preferences.theme);assertFalse(vm.preferences.useAppSkinColors)};screenshot(controller,"reading-theme-icons");compose.onNodeWithText("System").performClick();compose.runOnIdle{assertEquals("system",vm.preferences.theme)}}finally{close(controller,vm)}
  }
  @Test fun favoriteStaysAtTheCardCornerWithDifferentArtworkPositions(){
   compose.mainClock.autoAdvance=false

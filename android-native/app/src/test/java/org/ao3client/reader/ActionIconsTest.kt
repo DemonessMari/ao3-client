@@ -3,6 +3,11 @@ package org.ao3client.reader
 import org.junit.Assert.*
 import org.junit.Test
 class ActionIconsTest {
+ @Test fun smallReleasePolishDistinguishesViewingManagingAndRestoring(){
+  for((a,b) in listOf("Sepia" to "My works","Author notes" to "My works","Original formatting" to "Author notes","View formatted preview" to "Original formatting","Library" to "Collections","Manage works" to "Assignments","Challenge sign-ups" to "Edit profile","Reset image adjustments" to "Refresh"))assertNotSame("$a / $b",ActionIcons.forLabel(a),ActionIcons.forLabel(b))
+  assertSame(ActionIcons.download,ActionIcons.forLabel("Save export"))
+ }
+
  @Test fun reviewedCommandsKeepDistinctMeanings(){
   for((a,b) in listOf("Choose local picture" to "Use AO3 picture","Post a work" to "Drafts","Drafts" to "Manage works","Blocked users" to "Muted users","Export library backup" to "Share","Clear profile picture cache" to "Refresh","Collections" to "Series"))assertNotSame("$a / $b",ActionIcons.forLabel(a),ActionIcons.forLabel(b))
   assertSame(ActionIcons.download,ActionIcons.forLabel("Export skin"))
