@@ -37,7 +37,7 @@ Skins are settings, not arbitrary layout templates: they cannot move controls, l
 
 Version 3 adds a `components` object. The editor has separate controls for **Buttons**, **Inputs**, **Cards** and **Header**, with a preview before applying. Leave a value empty, or turn on **Inherit**, to use the main theme. Importing, exporting and resetting include these component rules. Version 1 and 2 files remain supported.
 
-Each component accepts optional `background`, `text` and `border` colors, `cornerRadius` (0–24), `padding` (0–24), `textScale` (0.85–1.5), and `borderWidth` (0–3). Sizes use native logical units, with platform accessibility scaling retained. Buttons keep their minimum touch target on Android. Input spacing reserves space around Android fields; desktop uses native control size and container margins. Menus retain their platform shape. Reader text size, margins and pagination remain separate reading settings.
+Each component accepts optional `background`, `text` and `border` colors, `cornerRadius` (0–24), `padding` (0–24), `textScale` (0.85–1.5), and `borderWidth` (0–3). Sizes use native logical units, with platform accessibility scaling retained. Buttons keep their minimum touch target on Android. Text buttons also keep at least 12 logical units of horizontal content inset and 8 vertically. Input spacing reserves space around Android fields; desktop uses native control size and container margins. Menus retain their platform shape. Reader text size, margins and pagination remain separate reading settings.
 
 Fic cards have a thin border by default. Set card `borderWidth` to `0` to remove it, or choose a border color and width.
 

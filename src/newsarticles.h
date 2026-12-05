@@ -20,5 +20,5 @@ inline QPair<QString,QString> newsPageLinks(const ToolPage &page){
 inline QString newsPreviewHtml(const ToolPage &page){
  const auto posts=newsArticles(page.contentHtml);if(posts.isEmpty())return page.contentHtml;QString html;
  for(const auto &post:posts){if(!html.isEmpty())html+="<hr>";html+="<h2><a href=\""+post.target.toHtmlEscaped()+"\">"+post.title.toHtmlEscaped()+"</a></h2>";if(!post.date.isEmpty())html+="<p><small>"+post.date.toHtmlEscaped()+"</small></p>";html+="<p>"+post.excerpt.toHtmlEscaped()+"</p>";}
- const auto links=newsPageLinks(page);if(!links.first.isEmpty() || !links.second.isEmpty()){html+="<hr><table width=\"100%\"><tr><td>";if(!links.first.isEmpty())html+="<a href=\""+links.first.toHtmlEscaped()+"\">Previous</a>";html+="</td><td align=\"right\">";if(!links.second.isEmpty())html+="<a href=\""+links.second.toHtmlEscaped()+"\">Next</a>";html+="</td></tr></table>";}return html;
+ const auto links=newsPageLinks(page);QStringList navigation;if(!links.first.isEmpty())navigation.append("<a href=\""+links.first.toHtmlEscaped()+"\">Previous</a>");if(!links.second.isEmpty())navigation.append("<a href=\""+links.second.toHtmlEscaped()+"\">Next</a>");if(!navigation.isEmpty())html+="<hr><p>"+navigation.join("&nbsp;&nbsp;&nbsp;&nbsp;")+"</p>";return html;
 }
