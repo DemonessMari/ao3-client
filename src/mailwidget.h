@@ -1,3 +1,4 @@
+#include "flowlayout.h"
 #pragma once
 #include "pagecontent.h"
 #include "actionicon.h"
@@ -47,11 +48,11 @@ class MailWidget:public QWidget{
  }
 public:
  explicit MailWidget(QWidget *parent=nullptr):QWidget(parent),process(this),timeout(this){
-  auto *layout=new QVBoxLayout(this);layout->setContentsMargins(16,16,16,16);layout->setSpacing(16);auto *bar=new QHBoxLayout;bar->setSpacing(12);layout->addLayout(bar);auto *title=new QLabel("Mail",this);bar->addWidget(title);bar->addStretch();
+  auto *layout=new QVBoxLayout(this);layout->setContentsMargins(16,16,16,16);layout->setSpacing(16);auto *barWidget=new QWidget(this);auto *bar=new FlowLayout(barWidget);bar->setContentsMargins(0,0,0,0);bar->setSpacing(12);layout->addWidget(barWidget);auto *title=new QLabel("Mail",this);bar->addWidget(title);
   auto *account=new QPushButton("Account",this);setActionIcon(account,"person");bar->addWidget(account);refresh=new QPushButton("Refresh",this);setActionIcon(refresh,"refresh");bar->addWidget(refresh);connect(refresh,&QPushButton::clicked,this,[this]{request();});
   auto *disconnect=new QPushButton("Disconnect",this);setActionIcon(disconnect,"logout");bar->addWidget(disconnect);connect(disconnect,&QPushButton::clicked,this,[this]{process.kill();timeout.stop();password->clear();currentHtml.clear();body->clear();list->clear();setup->show();status->clear();});
   auto *external=new QPushButton("Open mail app",this);setActionIcon(external,"link");bar->addWidget(external);connect(external,&QPushButton::clicked,this,[]{QDesktopServices::openUrl(QUrl("mailto:"));});
-  setup=new QWidget(this);auto *form=new QFormLayout(setup);form->setVerticalSpacing(12);form->setHorizontalSpacing(16);layout->addWidget(setup);QSettings settings;
+  setup=new QWidget(this);auto *form=new QFormLayout(setup);form->setRowWrapPolicy(QFormLayout::WrapLongRows);form->setVerticalSpacing(12);form->setHorizontalSpacing(16);layout->addWidget(setup);QSettings settings;
   host=new QLineEdit(settings.value("mail/host").toString(),setup);user=new QLineEdit(settings.value("mail/user").toString(),setup);password=new QLineEdit(setup);password->setEchoMode(QLineEdit::Password);folder=new QLineEdit(settings.value("mail/folder","INBOX").toString(),setup);
   form->addRow("IMAP host",host);form->addRow("Username",user);form->addRow("Password (not saved)",password);form->addRow("Folder",folder);
   connect(account,&QPushButton::clicked,this,[this]{setup->setVisible(!setup->isVisible());});status=new QLabel(this);status->setWordWrap(true);layout->addWidget(status);images=new QCheckBox("Load message images",this);images->hide();layout->addWidget(images);connect(images,&QCheckBox::toggled,this,[this]{displayBody();});
