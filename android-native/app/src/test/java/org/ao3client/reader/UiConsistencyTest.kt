@@ -45,8 +45,9 @@ class UiConsistencyTest {
   compose.runOnUiThread{val root=controller.get().window.decorView;val image=android.graphics.Bitmap.createBitmap(root.width,root.height,android.graphics.Bitmap.Config.ARGB_8888);root.draw(android.graphics.Canvas(image));File(output,name).outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
  }
  @Test fun readingThemeChoicesRemainSelectableWithIcons(){
+  compose.mainClock.autoAdvance=false
   val vm=model();val controller=render{Column(Modifier.verticalScroll(rememberScrollState())){ReadingAppearanceControls(vm)}}
-  try{compose.onNodeWithText("Sepia").performClick();compose.runOnIdle{assertEquals("sepia",vm.preferences.theme);assertFalse(vm.preferences.useAppSkinColors)};screenshot(controller,"reading-theme-icons");compose.onNodeWithText("System").performClick();compose.runOnIdle{assertEquals("system",vm.preferences.theme)}}finally{close(controller,vm)}
+  try{compose.mainClock.advanceTimeBy(500);compose.onNodeWithText("Sepia").performClick();compose.mainClock.advanceTimeBy(500);compose.runOnIdle{assertEquals("sepia",vm.preferences.theme);assertFalse(vm.preferences.useAppSkinColors)};screenshot(controller,"reading-theme-icons.png");compose.onNodeWithText("System").performClick();compose.mainClock.advanceTimeBy(500);compose.runOnIdle{assertEquals("system",vm.preferences.theme)}}finally{close(controller,vm)}
  }
  @Test fun favoriteStaysAtTheCardCornerWithDifferentArtworkPositions(){
   compose.mainClock.autoAdvance=false
