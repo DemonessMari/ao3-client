@@ -1,5 +1,13 @@
 # Verification
 
+## 3.2.1
+
+2026-12-05: this patch changes interface symbols and expanders only. Sepia, notes, original formatting, previews, Library, work management and sign-ups have distinct icons. Theme selectors display their icons; Library uses the same symbol on Home and in navigation. Settings reset and translation restoration use restore symbols, while file exports use download. Account and server-form expanders use chevrons.
+
+All 21 affected Android checks passed, including theme selection and searchable account choices. Visual checks advance theme animations explicitly. The final translation-icon adjustment passed seven focused icon checks. Release lint has zero errors, 51 warnings and two hints. All 29 desktop native-tool checks passed, and the 3.2.1 application starts in an isolated profile. GitHub run 47468918500 passed both jobs for commit 6bf4df7; the subsequent icon-only context/navigation adjustments were checked locally. Android version code is 53, retaining the existing signing identity.
+
+Account, storage and reader behavior are unchanged. The production-workflow coverage limits recorded for 3.2.0 still apply.
+
 ## 3.2.0
 
 2026-12-05: final menu review adds a framed reading preview, missing filter/reader/browser icons, distinct account and publishing actions, correct export and destructive-action symbols, expansion chevrons, consistent bookmark checkbox gaps and desktop font-removal confirmation. Equivalent destinations retain shared icons. Work subscription commands recheck AO3 before submitting. The desktop packager replaces an existing output link instead of writing through it; a regression check preserved the existing downloaded archive and produced a regular output file.
