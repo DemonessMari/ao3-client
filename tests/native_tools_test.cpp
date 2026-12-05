@@ -1,3 +1,4 @@
+#include "newsarticles.h"
 #include "followingfeeds.h"
 #include "mailwidget.h"
 #include "pagecontent.h"
@@ -161,6 +162,10 @@ private slots:
  }
  void nativeImageAdjustmentsApplyToPixels(){
   QSettings settings;const auto before=settings.value("accessibility/colors");const auto contrast=settings.value("accessibility/contrast"),brightness=settings.value("accessibility/brightness");settings.setValue("accessibility/contrast",100);settings.setValue("accessibility/brightness",100);QImage source(1,1,QImage::Format_ARGB32);source.fill(Qt::red);settings.setValue("accessibility/colors","invert");const auto result=adjustedContentImage(source);if(before.isValid())settings.setValue("accessibility/colors",before);else settings.remove("accessibility/colors");if(contrast.isValid())settings.setValue("accessibility/contrast",contrast);else settings.remove("accessibility/contrast");if(brightness.isValid())settings.setValue("accessibility/brightness",brightness);else settings.remove("accessibility/brightness");QCOMPARE(result.pixelColor(0,0),QColor(Qt::cyan));
+ }
+
+ void newsArticlesHaveBoundariesAndPagination(){
+  QFile file(QStringLiteral(AO3_FIXTURE_DIR "/news-index.html"));QVERIFY(file.open(QIODevice::ReadOnly));const auto page=NativeTools::parse(QString::fromUtf8(file.readAll()),"/admin_posts",{});const auto posts=newsArticles(page.contentHtml);QCOMPARE(posts.size(),2);QCOMPARE(posts.first().title,QString("Story heading"));QCOMPARE(posts.first().date,QString("5 Dec 2026"));QVERIFY(posts.first().excerpt.size()<=281);const auto preview=newsPreviewHtml(page);QVERIFY(preview.contains("<hr>"));QVERIFY(!preview.contains("FULL_BODY_SENTINEL"));QCOMPARE(newsPageLinks(page).second,QString("/admin_posts?page=2"));auto second=page;second.source="/admin_posts?page=2";QCOMPARE(newsPageLinks(second).first,QString("/admin_posts?page=1"));QCOMPARE(newsPageLinks(second).second,QString("/admin_posts?page=3"));second.links.prepend({"News","/admin_posts"});QCOMPARE(newsPageLinks(second).first,QString("/admin_posts"));
  }
 
 };

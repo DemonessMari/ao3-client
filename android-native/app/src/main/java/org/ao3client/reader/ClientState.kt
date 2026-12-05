@@ -37,7 +37,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     fun refreshFollowing(){if(followingFeeds.isEmpty())return;if(System.currentTimeMillis()-feedsRefreshed<60000){notice="Feeds were checked less than a minute ago.";return};val paths=followingFeeds.toList();load{val values=withContext(Dispatchers.IO+ArchiveRequestContext()){paths.flatMap{archive.followingFeed(it)}};followingUpdates=values.filter{it.feed in followingFeeds}.sortedByDescending{it.updated}.distinctBy{it.target}.take(200);feedsRefreshed=System.currentTimeMillis();storage.edit().putString("followingUpdates",feedUpdatesJson(followingUpdates)).putLong("feedsRefreshed",feedsRefreshed).apply()}}
     internal var newsPage by mutableStateOf<ToolPage?>(null);private set
     private var newsOwner:String?=null
-    fun loadNews(force:Boolean=false){val owner=username.orEmpty();if(!force && newsPage!=null && newsOwner==owner)return;newsOwner=owner;load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage("/admin_posts",owner)};if(owner==username.orEmpty())newsPage=page}}
+    fun loadNews(force:Boolean=false,path:String="/admin_posts"){val owner=username.orEmpty();val route=NativeTools.route(path,owner)?.takeIf{java.net.URI(Archive.BASE).resolve(it).path=="/admin_posts"} ?: return;if(!force && newsPage?.source==route && newsOwner==owner)return;newsOwner=owner;load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage(route,owner)};if(owner==username.orEmpty())newsPage=page}}
     internal var writingDrafts by mutableStateOf<List<LocalDraft>>(emptyList());private set
     var writingId by mutableStateOf<String?>(null);private set
     var writingTitle by mutableStateOf("");private set

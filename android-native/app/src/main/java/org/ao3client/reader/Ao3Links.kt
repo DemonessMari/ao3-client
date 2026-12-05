@@ -38,5 +38,5 @@ import androidx.compose.ui.Modifier
 @Composable private fun AccountLinkGroup(title:String,content:@Composable ()->Unit){
     var expanded by androidx.compose.runtime.remember{androidx.compose.runtime.mutableStateOf(false)}
     MenuRow(title,onClick={expanded=!expanded},trailing={ExpansionIcon(expanded)})
-    if(expanded)Column(Modifier.padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){content()}
+    if(expanded)Column(Modifier.padding(start=12.dp,top=4.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){content()}
 }

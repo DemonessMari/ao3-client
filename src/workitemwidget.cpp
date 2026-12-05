@@ -11,8 +11,8 @@ WorkItemWidget::WorkItemWidget(const Work &work, QWidget *parent)
 {
     setProperty("skinRole","cards");
     auto *layout = new QVBoxLayout(this);
-    layout->setSpacing(2);
-    layout->setContentsMargins(mobileUi() ? 16 : 10, mobileUi() ? 14 : 8, mobileUi() ? 16 : 10, mobileUi() ? 14 : 8);
+    layout->setSpacing(6);
+    layout->setContentsMargins(mobileUi() ? 16 : 14, mobileUi() ? 14 : 12, mobileUi() ? 16 : 14, mobileUi() ? 14 : 12);
     if (mobileUi()) layout->setSpacing(6);
 
     auto *titleLabel = new QLabel(work.title.isEmpty() ? QStringLiteral("(untitled)") : work.title, this);

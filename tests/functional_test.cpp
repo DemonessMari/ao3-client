@@ -118,7 +118,7 @@ private slots:
         QPushButton *create=nullptr;for(auto *button:writer.findChildren<QPushButton*>())if(button->text()=="New draft")create=button;QVERIFY(create);QTest::mouseClick(create,Qt::LeftButton);
         QLineEdit *title=nullptr;for(auto *field:writer.findChildren<QLineEdit*>())if(field->accessibleName()=="Draft title")title=field;QVERIFY(title);title->setText("Local chapter");QVERIFY(writer.flush());QCOMPARE(QDir(LocalDrafts::root()).entryList({"*.json"},QDir::Files).size(),1);
         if(!evidence.isEmpty()){QDir().mkpath(evidence);writer.grab().save(evidence+"/desktop-writing.png");}
-        auto *network=new FixtureNetwork;network->page="<div id='main'><h2 class='heading'>News</h2><h3>Story heading</h3><p>First paragraph</p><p>Second paragraph</p></div>";NewsWidget news(network);news.resize(1100,800);news.show();QTRY_VERIFY(news.findChild<QTextBrowser*>()->toPlainText().contains("Story heading"));QCOMPARE(network->requests.size(),1);
+        auto *network=new FixtureNetwork;QFile newsFixture(QStringLiteral(AO3_FIXTURE_DIR "/news-index.html"));QVERIFY(newsFixture.open(QIODevice::ReadOnly));network->page=newsFixture.readAll();NewsWidget news(network);news.resize(1100,800);news.show();QTRY_VERIFY(news.findChild<QTextBrowser*>()->toPlainText().contains("Story heading"));QCOMPARE(network->requests.size(),1);
         if(!evidence.isEmpty())news.grab().save(evidence+"/desktop-news.png");news.findChild<QTabWidget*>()->setCurrentIndex(1);QCOMPARE(network->requests.size(),1);
         MailWidget mail;mail.resize(1100,800);mail.show();bool host=false;for(auto *label:mail.findChildren<QLabel*>())if(label->text()=="IMAP host")host=true;QVERIFY(host);if(!evidence.isEmpty())mail.grab().save(evidence+"/desktop-mail.png");
     }

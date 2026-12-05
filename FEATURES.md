@@ -1,6 +1,6 @@
 # Feature coverage
 
-3.3.0.
+3.3.1.
 
 | Area | Native controls | Embedded AO3 website |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 | Account | Avatar account menu, sign-in, persistent native session, sign-out, verified website-session handoff; paginated AO3 Reading History and Marked for Later lists with activity and deleted-work entries; history deletion and clearing with confirmation; AO3 preferences, profile title/biography, pseud creation/editing, block/mute lists and actions; muted content hidden in native lists/comments; icon uploads, pseud deletion/transfer, invitations, password/email/username forms | Human-verification challenges |
 | Appearance | Reader theme/font/spacing/margins/alignment controls; local TrueType/OpenType font importing for reading and native interface text; optional system theme; native app-skin editor, preview and shared JSON import/export with interface scale and independent button, input, card and header colors, borders, spacing, corners and text scale; credited native neos adaptations; portable embedded images, background/overlay layers, header banners, placement and opacity controls; native forms for official site/work skins | — |
 | Creating works | Dedicated local Writing workspace with autosave, file import/export and account-scoped documents; preparation of an AO3 posting form for review; drafts, visual/HTML editing, formatted preview/post/edit/import, chapter management, series association, co-creators and permitted participant tools | — |
-| News and mail | Dedicated News tab, saved AO3 tag Atom feeds, manual refresh with rate-limit handling, cached updates on Home; top inbox access; read-only IMAP inbox and messages, configurable isolated HTTPS webmail, installed mail app | Webmail authentication depends on the provider |
+| News and mail | Dedicated News tab with separate article previews and pagination, saved AO3 tag Atom feeds, manual refresh with rate-limit handling, cached updates on Home; top inbox access; read-only IMAP inbox and messages, configurable isolated HTTPS webmail, installed mail app | Webmail authentication depends on the provider |
 | Help and policies | Privacy/security/license documents; native AO3 FAQs, contextual help, policies, news/RSS, Support and Abuse Report forms | Human-verification challenges |
 
 Website tools use AO3’s interface and a separate saved website sign-in. The explicit website-session handoff can authenticate the native reader after a fresh server identity check. AO3 human-verification challenges require the user’s interaction. They are not native equivalents. The site controls availability and permissions; staff tools are not part of ordinary client parity.

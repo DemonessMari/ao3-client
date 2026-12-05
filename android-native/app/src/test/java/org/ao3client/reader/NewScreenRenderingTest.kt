@@ -33,15 +33,15 @@ class NewScreenRenderingTest{
  @Test fun mailSetupDisplaysAllRequiredFieldsWithoutOpeningAConnection(){
   val model=MailInboxModel(RuntimeEnvironment.getApplication());val controller=Robolectric.buildActivity(ComponentActivity::class.java)
   compose.runOnUiThread{controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar);controller.setup().visible().get().setContent{MaterialTheme{MailInboxScreen(model)}}}
-  try{compose.waitForIdle();compose.runOnUiThread{capture(controller.get().window.decorView,"mail")};compose.onNodeWithText("IMAP host").assertExists();compose.onNodeWithText("Password or app password").assertExists();compose.onNodeWithText("Open inbox").assertExists();assertFalse(model.loading);assertTrue(model.entries.isEmpty())}
+  try{compose.waitForIdle();compose.runOnUiThread{capture(controller.get().window.decorView,"mail")};compose.onNodeWithText("IMAP host").assertExists();compose.onNodeWithText("Password (not saved)").assertExists();compose.onNodeWithText("Open inbox").assertExists();assertFalse(model.loading);assertTrue(model.entries.isEmpty())}
   finally{compose.runOnUiThread{controller.pause().stop().destroy()};model.disconnect();model.viewModelScope.cancel()}
  }
  @Test fun newsKeepsHeadingsAndParagraphsAndShowsFeedControls(){
-  val app=RuntimeEnvironment.getApplication();val page="<nav id='greeting'><a href='/users/login'>Log In</a></nav><div id='main'><h2 class='heading'>News</h2><h3>Story heading</h3><p>First paragraph</p><p>Second paragraph</p></div>"
+  val app=RuntimeEnvironment.getApplication();val page=javaClass.classLoader!!.getResource("news-index.html")!!.readText()
   val vm=ClientState(app,false,{prefs->Archive(prefs,connectionFactory={url->object:java.net.HttpURLConnection(url){override fun connect(){};override fun disconnect(){};override fun usingProxy()=false;override fun getResponseCode()=200;override fun getInputStream():java.io.InputStream=page.byteInputStream();override fun getHeaderFields():Map<String,List<String>> = emptyMap()}})})
   vm.navigate("news");val controller=Robolectric.buildActivity(ComponentActivity::class.java)
   compose.runOnUiThread{controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar);controller.setup().visible().get().setContent{MaterialTheme{ClientApp(vm)}}}
-  try{compose.waitForIdle();compose.waitUntil(5000){org.robolectric.shadows.ShadowLooper.idleMainLooper();vm.newsPage!=null || vm.error!=null};assertNull(vm.error);compose.waitForIdle();compose.runOnUiThread{capture(controller.get().window.decorView,"news")};compose.onNodeWithText("Story heading").assertExists();compose.onNodeWithText("First paragraph").assertExists();compose.onNodeWithText("Following").performClick();compose.onNodeWithText("AO3 tag feed URL").assertExists();compose.runOnUiThread{capture(controller.get().window.decorView,"following")}}
+  try{compose.waitForIdle();compose.waitUntil(5000){org.robolectric.shadows.ShadowLooper.idleMainLooper();vm.newsPage!=null || vm.error!=null};assertNull(vm.error);compose.waitForIdle();compose.runOnUiThread{capture(controller.get().window.decorView,"news")};compose.onNodeWithText("Story heading").assertExists();compose.onNodeWithText("First paragraph",substring=true).assertExists();compose.onNodeWithText("Second story").assertExists();compose.onNodeWithText("Following").performClick();compose.onNodeWithText("AO3 tag feed URL").assertExists();compose.runOnUiThread{capture(controller.get().window.decorView,"following")}}
   finally{compose.runOnUiThread{controller.pause().stop().destroy()};vm.viewModelScope.cancel()}
  }
 }

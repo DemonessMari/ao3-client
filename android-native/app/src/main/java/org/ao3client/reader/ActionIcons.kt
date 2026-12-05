@@ -83,7 +83,7 @@ internal object ActionIcons {
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
         value=="news" || value=="ao3 news"->news
         value=="news feed"->feed
-        value=="system"->Icons.Outlined.Settings
+        value in listOf("system","settings","account settings","reading settings","reading and translation settings")->Icons.Outlined.Settings
         value=="sepia"->tint
         value=="author notes"->notes
         value=="show original"->undo

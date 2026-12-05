@@ -20,4 +20,8 @@ class PageContentTest {
   val html=formattedDocument(Chapter("One","",html="<img src='https://example.com/a.png'><script>alert(1)</script>"),"#fff","#000",18,1.6,20,images=true)
   assertTrue(html.contains("img-src data: https:"));assertTrue(html.contains("style-src 'unsafe-inline';"));assertTrue(html.contains("a.png"));assertFalse(html.contains("<script>"));assertTrue(html.contains("frame-src 'none'"))
  }
+ @Test fun newsArticlesHaveSeparateBoundedPreviewsAndRealPagination(){
+  val html=javaClass.classLoader!!.getResource("news-index.html")!!.readText();val page=NativeTools.parse(html,"/admin_posts","");val entries=newsArticles(page.contentHtml)
+  assertEquals(listOf("Story heading","Second story"),entries.map{it.title});assertEquals("/admin_posts/101",entries.first().target);assertEquals("5 Dec 2026",entries.first().date);assertFalse(entries.first().excerpt.contains("FULL_BODY_SENTINEL"));assertTrue(entries.first().excerpt.length<=281);assertEquals(null to "/admin_posts?page=2",newsPageLinks(page));assertEquals("/admin_posts?page=1" to "/admin_posts?page=3",newsPageLinks(page.copy(source="/admin_posts?page=2")));assertEquals("/admin_posts",newsPageLinks(page.copy(source="/admin_posts?page=2",links=listOf("News" to "/admin_posts")+page.links)).first)
+ }
 }

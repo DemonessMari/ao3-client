@@ -24,6 +24,7 @@ inline QString commandIcon(const QString &label){
  if(t.startsWith("export") || t=="save full fic as text")return "download";
  if(t=="import skin")return "upload";
  if(t=="use ao3 picture" || t=="start from the beginning")return "undo";
+ if(t=="settings" || t=="account settings" || t=="reading settings")return "gear";
  if(t=="ao3 preferences" || t=="preferences")return "settings";
  if(t=="manage works")return "checklist";
  if(t=="post a work")return "publish";

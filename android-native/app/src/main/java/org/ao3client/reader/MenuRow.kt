@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
     val scale=skinRule("buttons").number("textScale",1.0).toFloat()
     fun scaled(style:androidx.compose.ui.text.TextStyle)=style.copy(fontSize=style.fontSize*scale,lineHeight=style.lineHeight*scale)
     SkinOutlinedButton(onClick=onClick,enabled=enabled,
-        modifier=Modifier.fillMaxWidth().padding(vertical=2.dp).heightIn(min=56.dp)) {
+        modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).heightIn(min=56.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title,style=scaled(LocalSkinTypography.current.bodyLarge))
                 supportingText?.takeIf{it.isNotBlank()}?.let{Text(it,style=scaled(LocalSkinTypography.current.bodyMedium))}
             }
@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable internal fun ActionLabel(title:String,fallback:androidx.compose.ui.graphics.vector.ImageVector?=null,maxLines:Int=Int.MAX_VALUE,icon:androidx.compose.ui.graphics.vector.ImageVector?=ActionIcons.forLabel(title) ?: fallback) {
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         icon?.let{Icon(it,null,Modifier.size(20.dp))}
         Text(title,maxLines=maxLines,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
