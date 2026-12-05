@@ -28,7 +28,7 @@ internal object InboxAlerts {
         val ids=page.entries.filter{it.unread}.map{key(it.id)}.toSet();val seen=prefs.getStringSet(key+"-ids",emptySet()).orEmpty()
         val fresh=old>=0 && count>0 && (count>old || (ids-seen).isNotEmpty())
         prefs.edit().putInt(key+"-count",count).putStringSet(key+"-ids",(seen+ids).takeLastBounded()).apply()
-        if(count==0)context.getSystemService(NotificationManager::class.java).cancel(notificationId)
+        if(count==0)context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
         if(alert && fresh && prefs.getBoolean("inboxAlerts",false))notify(context,count)
     }
     suspend fun check(context:Context,prefs:SharedPreferences,archive:Archive,user:String,background:Boolean=false)=lock.withLock {
@@ -42,19 +42,19 @@ internal object InboxAlerts {
     }
     private fun notify(context:Context,count:Int) {
         if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
-        val manager=context.getSystemService(NotificationManager::class.java)
+        val manager=context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(channel,"AO3 inbox",NotificationManager.IMPORTANCE_DEFAULT))
         val intent=Intent(context,MainActivity::class.java).putExtra("openInbox",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending=PendingIntent.getActivity(context,notificationId,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.notify(notificationId,Notification.Builder(context,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("AO3 inbox").setContentText("$count unread ${if(count==1)"message" else "messages"}").setNumber(count).setContentIntent(pending).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build())
     }
     fun schedule(context:Context) {
-        val prefs=context.getSharedPreferences("native-reader",Context.MODE_PRIVATE);val scheduler=context.getSystemService(JobScheduler::class.java)
+        val prefs=context.getSharedPreferences("native-reader",Context.MODE_PRIVATE);val scheduler=context.getSystemService(JobScheduler::class.java) ?: return
         if(!foreground && prefs.getBoolean("inboxAlerts",false) && prefs.getString("sessionUsername",null)!=null){
             if(scheduler.getPendingJob(jobId)==null)scheduler.schedule(JobInfo.Builder(jobId,ComponentName(context,InboxAlertJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(interval).build())
         }else scheduler.cancel(jobId)
     }
-    fun clear(context:Context){context.getSystemService(JobScheduler::class.java).cancel(jobId);context.getSystemService(NotificationManager::class.java).cancel(notificationId)}
+    fun clear(context:Context){context.getSystemService(JobScheduler::class.java)?.cancel(jobId);context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)}
 }
 
 class InboxAlertJob:JobService() {
