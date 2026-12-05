@@ -25,4 +25,15 @@ class LocalDraftsTest {
   assertThrows(IllegalArgumentException::class.java){store.save(LocalDraft("Writer","editor",mapOf("work[chapter_attributes][content]" to listOf("x".repeat(8*1024*1024)))))}
   assertEquals(listOf("Kept"),store.load("Writer","editor")!!.fields["work[title]"])
  }
+ @Test fun writingListSurvivesRestartAndKeepsGuestAndAccountsSeparate(){
+  val root=folder.newFolder();val store=LocalDrafts(root)
+  val target="writing|12345678-1234-1234-1234-123456789abc"
+  for(owner in listOf("","Writer","Other"))store.save(LocalDraft(owner,target,mapOf("work[title]" to listOf(owner.ifBlank{"Guest"}),"work[content]" to listOf("<p>Text 世界</p>"))))
+  store.save(LocalDraft("Writer","tools|/works/new",mapOf("work[title]" to listOf("Posting form"))))
+  val restarted=LocalDrafts(root)
+  assertEquals("Guest",restarted.writing("").single().fields["work[title]"]!!.single())
+  assertEquals("Writer",restarted.writing("Writer").single().fields["work[title]"]!!.single())
+  assertEquals(2,restarted.export("Writer").getJSONArray("drafts").length())
+  restarted.clear("Writer");assertTrue(restarted.writing("Writer").isEmpty());assertEquals(1,restarted.writing("Other").size);assertEquals(1,restarted.writing("").size)
+ }
 }

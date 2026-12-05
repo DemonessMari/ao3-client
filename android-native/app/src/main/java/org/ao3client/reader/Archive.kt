@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class Fic(val id: String, val title: String, val author: String, val fandom: String = "", val summary: String = "", val tags: String = "", val stats: String = "", val language: String = "", val authorPath: String = "", val rating: String = "", val warnings: String = "",val readingInfo:String="")
-data class AuthorProfile(val username: String, val title: String, val details: String, val biography: String, val avatarUrl:String="",val avatarAlt:String="")
+data class AuthorProfile(val username: String, val title: String, val details: String, val biography: String, val avatarUrl:String="",val avatarAlt:String="",val biographyHtml:String="")
 data class Chapter(val title: String, val text: String, val notesBefore: String = "", val notesAfter: String = "", internal val styles: List<TextStyleSpan> = emptyList(), val html:String = "", val workCss:String = "") {
     fun exportText(): String = listOfNotNull(title,notesBefore.takeIf { it.isNotBlank() }?.let { "Author notes\n\n$it" },text,notesAfter.takeIf { it.isNotBlank() }?.let { "End notes\n\n$it" }).joinToString("\n\n")
     fun json(): JSONObject = JSONObject().put("title",title).put("text",text).put("notesBefore",notesBefore).put("notesAfter",notesAfter).put("styles",JSONArray().also { array -> styles.forEach { array.put(it.json()) } }).put("html",html).put("workCss",workCss)
@@ -82,7 +82,7 @@ object ArchiveParser {
     fun profile(html: String, username: String): AuthorProfile {
         val root = Jsoup.parse(html).selectFirst("div.user.profile") ?: error("AO3 did not return this user's public profile.")
         val avatar=profileAvatar(root)
-        return AuthorProfile(username, root.selectFirst("h3.heading")?.text().orEmpty(), root.selectFirst("dl.meta")?.text().orEmpty(), root.selectFirst(".bio blockquote.userstuff")?.text().orEmpty(),avatar.first,avatar.second)
+        return AuthorProfile(username, root.selectFirst("h3.heading")?.text().orEmpty(), root.selectFirst("dl.meta")?.text().orEmpty(), root.selectFirst(".bio blockquote.userstuff")?.text().orEmpty(),avatar.first,avatar.second,root.selectFirst(".bio blockquote.userstuff")?.html().orEmpty())
     }
     private fun readableText(element: Element): String = readingText(element).text
     fun chapters(html: String): List<Chapter> {
@@ -261,6 +261,7 @@ class Archive(private val prefs: SharedPreferences,private val connectionFactory
         require(user.isNotEmpty() && ArchiveParser.sessionIdentity(request("/",expectedGeneration=generation))==user){"Could not verify the account for this export. Check native sign-in."}
         return ToolPage(source,user,file.filename,"",emptyList(),emptyList(),emptyList(),download=file)
     }
+    internal fun followingFeed(path:String):List<FeedUpdate>{val route=followingFeedPath(path) ?: error("Enter an AO3 tag feed URL.");return parseFollowingFeed(request(route),route)}
     internal fun toolsPage(path:String,user:String):ToolPage {
         val route=NativeTools.route(path,user) ?: error("This AO3 page is unavailable in native tools.")
         val generation=cookieGeneration;var source=route;var file:ToolDownload?=null

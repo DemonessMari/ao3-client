@@ -13,7 +13,7 @@ struct ToolSubmit {QString name,value,label;bool operator==(const ToolSubmit &b)
 struct ToolUpload {QString name,filename,mime;QByteArray bytes;};
 struct ToolForm {QString key,source,action,method,title;QVector<AccountField> fields;QMap<QString,QStringList> fixed,checkpoint;QVector<ToolSubmit> submits;QString authorityAction,authorityMethod,authorityKey,authorityOverride;QVector<ToolSection> sections;int addedSections=0;};
 struct ToolDownload {QString filename,mime;QByteArray bytes;};
-struct ToolPage {QString source,user,title,text,error,csrf,previewHtml,previewCss;QStringList notices;QVector<QPair<QString,QString>> links;QVector<ToolForm> forms;bool uncertain=false,feed=false,inProgress=false;ToolDownload download;};
+struct ToolPage {QString source,user,title,text,error,csrf,previewHtml,previewCss;QStringList notices;QVector<QPair<QString,QString>> links;QVector<ToolForm> forms;bool uncertain=false,feed=false,inProgress=false;ToolDownload download;QString contentHtml;};
 Q_DECLARE_METATYPE(ToolPage)
 #ifndef Q_MOC_RUN
 namespace NativeTools {
@@ -88,11 +88,11 @@ inline ToolPage parse(const QString &html,const QString &source,const QString &u
                 else if(tag=="item"){item=true;title.clear();date.clear();description.clear();link.clear();}
                 else if(tag=="title"){const auto value=xml.readElementText(QXmlStreamReader::IncludeChildElements);if(item)title=value;else out.title=value;}
                 else if(item && tag=="pubDate")date=xml.readElementText();
-                else if(item && tag=="description")description=CommentHtml::text(xml.readElementText(QXmlStreamReader::IncludeChildElements));
+                else if(item && tag=="description")description=xml.readElementText(QXmlStreamReader::IncludeChildElements);
                 else if(item && tag=="link")link=route(xml.readElementText(),user);
-            }else if(xml.isEndElement() && xml.name()==QStringLiteral("item")){item=false;if(++count>200)break;out.text+=(out.text.isEmpty()?QString():QString("\n\n"))+title+"\n"+date+"\n"+description;if(QRegularExpression("^/admin_posts/[0-9]+$").match(QUrl(link).path()).hasMatch())out.links<<qMakePair(title,link);}
+            }else if(xml.isEndElement() && xml.name()==QStringLiteral("item")){item=false;if(++count>200)break;out.text+=(out.text.isEmpty()?QString():QString("\n\n"))+title+"\n"+date+"\n"+CommentHtml::text(description);out.contentHtml+="<h2>"+title.toHtmlEscaped()+"</h2><p>"+date.toHtmlEscaped()+"</p>"+description;if(QRegularExpression("^/admin_posts/[0-9]+$").match(QUrl(link).path()).hasMatch())out.links<<qMakePair(title,link);}
         }
-        if(!recognized || xml.hasError()){out.error="AO3 did not return a news feed.";return out;}out.feed=true;out.text=out.text.left(1024*1024);return out;
+        if(!recognized || xml.hasError()){out.error="AO3 did not return a news feed.";return out;}out.feed=true;out.text=out.text.left(1024*1024);out.contentHtml=out.contentHtml.left(1024*1024);return out;
     }
     if(QUrl(source).path().endsWith("/feed") || QUrl(source).path().endsWith("/feed.atom")) {
         QXmlStreamReader xml(html);bool recognized=false,inEntry=false;QString title,date,summary,link;int count=0;
@@ -104,14 +104,14 @@ inline ToolPage parse(const QString &html,const QString &source,const QString &u
                 else if(name=="entry"){inEntry=true;title.clear();date.clear();summary.clear();link.clear();}
                 else if(name=="title"){const auto value=xml.readElementText(QXmlStreamReader::IncludeChildElements);if(inEntry)title=value;else out.title=value;}
                 else if(inEntry && name=="updated")date=xml.readElementText();
-                else if(inEntry && (name=="summary" || name=="content"))summary=CommentHtml::text(xml.readElementText(QXmlStreamReader::IncludeChildElements));
+                else if(inEntry && (name=="summary" || name=="content")){const bool html=xml.attributes().value("type")==QStringLiteral("html");const auto value=xml.readElementText(QXmlStreamReader::IncludeChildElements);summary=html?value:"<p>"+value.toHtmlEscaped()+"</p>";}
                 else if(inEntry && name=="link" && (xml.attributes().value("rel").isEmpty() || xml.attributes().value("rel")==QStringLiteral("alternate")))link=route(xml.attributes().value("href").toString(),user);
             } else if(xml.isEndElement() && xml.name()==QStringLiteral("entry")) {
-                inEntry=false;if(++count>200)break;out.text+=(out.text.isEmpty()?QString():QString("\n\n"))+title+"\n"+date+"\n"+summary;
+                inEntry=false;if(++count>200)break;out.text+=(out.text.isEmpty()?QString():QString("\n\n"))+title+"\n"+date+"\n"+CommentHtml::text(summary);out.contentHtml+="<h2>"+title.toHtmlEscaped()+"</h2><p>"+date.toHtmlEscaped()+"</p>"+summary;
                 if(QRegularExpression("^/works/[0-9]+$").match(QUrl(link).path()).hasMatch())out.links<<qMakePair(title,link);
             }
         }
-        if(!recognized || xml.hasError()){out.error="AO3 did not return an Atom feed.";return out;}out.text=out.text.left(1024*1024);out.feed=true;return out;
+        if(!recognized || xml.hasError()){out.error="AO3 did not return an Atom feed.";return out;}out.text=out.text.left(1024*1024);out.contentHtml=out.contentHtml.left(1024*1024);out.feed=true;return out;
     }
     if(!user.isEmpty() && !siteIdentityMatches(html,user)){out.error="AO3 could not verify this account. Check native sign-in.";return out;}
     Document d(html);int main=-1;for(int i=0;i<d.list.size();++i)if(d.list[i].attrs.value("id")=="main" && d.trusted(i)){main=i;break;}
@@ -193,9 +193,9 @@ inline ToolPage parse(const QString &html,const QString &source,const QString &u
     for(int n:d.select({},{}))if((hasClass(d.list[n],"flash") && (hasClass(d.list[n],"notice") || hasClass(d.list[n],"error"))) || (beneath(d.list,n,main) && (hasClass(d.list[n],"error") || (hasClass(d.list[n],"notice") && !hasClass(d.list[n],"required"))))){const auto notice=d.textAt(n);if(!notice.isEmpty() && !out.notices.contains(notice))out.notices<<notice;}
     int preview=-1;for(int n:d.select({}, {},main))if(d.list[n].attrs.value("id")=="previewpane"){preview=n;break;}
     if(preview>=0)for(int n=preview+1;n<d.list.size();++n)if(d.list[n].attrs.value("id")=="workskin" && beneath(d.list,n,preview)){out.previewHtml=staticReadingHtml(html.mid(d.list[n].begin,d.list[n].end-d.list[n].begin));out.previewCss=readingWorkCss(html);break;}
-    QString body=html.mid(d.list[main].begin,d.list[main].end-d.list[main].begin);const auto nodes=CommentHtml::nodes(body);QVector<QPair<int,int>> ranges;int covered=-1;
-    for(const auto &n:nodes)if(n.begin>covered && (QStringList{"form","script","style","template","h2"}.contains(n.tag) || hasClass(n,"actions") || hasClass(n,"navigation") || hasClass(n,"landmark"))){const int start=body.lastIndexOf('<',n.begin-1),end=body.indexOf('>',n.end);if(start>=0 && end>=0){ranges<<qMakePair(start,end+1-start);covered=end;}}
-    for(int i=ranges.size()-1;i>=0;--i)body.remove(ranges[i].first,ranges[i].second);out.text=CommentHtml::text(body).left(1024*1024);return out;
+    QString body=html.mid(d.list[main].begin,d.list[main].end-d.list[main].begin);const auto nodes=CommentHtml::nodes(body);QVector<QPair<int,int>> ranges;int covered=-1;bool titleRemoved=false;
+    for(const auto &n:nodes)if(n.begin>covered && (QStringList{"form","script","style","template"}.contains(n.tag) || (!titleRemoved && QStringList{"h2","h3","h4"}.contains(n.tag) && CommentHtml::text(body.mid(n.begin,n.end-n.begin))==out.title && (titleRemoved=true)) || hasClass(n,"actions") || hasClass(n,"navigation") || hasClass(n,"landmark"))){const int start=body.lastIndexOf('<',n.begin-1),end=body.indexOf('>',n.end);if(start>=0 && end>=0){ranges<<qMakePair(start,end+1-start);covered=end;}}
+    for(int i=ranges.size()-1;i>=0;--i)body.remove(ranges[i].first,ranges[i].second);out.contentHtml=body.left(1024*1024);out.text=CommentHtml::text(body).left(1024*1024);return out;
 }
 inline bool dirty(const ToolPage &page,const QMap<QString,QMap<QString,QStringList>> &draft,const QMap<QString,QMap<QString,ToolUpload>> &uploads) {
     if(page.inProgress)return true;for(const auto &files:uploads)if(!files.isEmpty())return true;
@@ -203,7 +203,7 @@ inline bool dirty(const ToolPage &page,const QMap<QString,QMap<QString,QStringLi
     return false;
 }
 inline qint64 memoryCost(const ToolPage &page,const QMap<QString,QMap<QString,QStringList>> &draft,const QMap<QString,QMap<QString,ToolUpload>> &uploads) {
-    qint64 size=(page.text.size()+page.previewHtml.size()+page.previewCss.size())*2;auto add=[&](const QMap<QString,QStringList> &values){for(const auto &list:values)for(const auto &s:list)size+=s.size()*2;};
+    qint64 size=(page.text.size()+page.contentHtml.size()+page.previewHtml.size()+page.previewCss.size())*2;auto add=[&](const QMap<QString,QStringList> &values){for(const auto &list:values)for(const auto &s:list)size+=s.size()*2;};
     for(const auto &form:page.forms){add(form.fixed);add(form.checkpoint);for(const auto &field:form.fields)for(const auto &s:field.values)size+=s.size()*2;for(const auto &section:form.sections)size+=section.html.size()*2;}
     for(const auto &form:draft)add(form);for(const auto &form:uploads)for(const auto &file:form)size+=file.bytes.size();return size+page.download.bytes.size();
 }

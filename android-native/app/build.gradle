@@ -14,8 +14,8 @@ android {
         testInstrumentationRunner 'org.ao3client.reader.DeviceNetworkInstrumentation'
         minSdk 28
         targetSdk 36
-        versionCode 53
-        versionName '3.2.1'
+        versionCode 54
+        versionName '3.3.0'
     }
     sourceSets { main.assets.srcDir file("../../resources/web"); test.resources.srcDir file("../../tests/fixtures"); main.assets.srcDir file("../../skins"); test.resources.srcDir file("../../skins") }
     signingConfigs {
@@ -29,6 +29,7 @@ android {
         }
     }
     buildTypes { release { debuggable false; minifyEnabled false; signingConfig signingConfigs.release } }
+    packaging { resources.excludes += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt']; resources.merges += ['META-INF/LICENSE.md', 'META-INF/NOTICE.md'] }
     buildFeatures { compose true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
@@ -42,6 +43,8 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6'
     implementation 'org.jsoup:jsoup:1.24.1'
+    implementation 'com.sun.mail:android-mail:1.6.7'
+    implementation 'com.sun.mail:android-activation:1.6.7'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18'
     testImplementation 'androidx.compose.ui:ui-test-junit4'

@@ -11,7 +11,7 @@ internal data class ToolSubmit(val name:String,val value:String,val label:String
 internal data class ToolUpload(val name:String,val filename:String,val mime:String,val bytes:ByteArray)
 internal data class ToolForm(val key:String,val source:String,val action:String,val method:String,val title:String,val fields:List<AccountField>,val fixed:Map<String,List<String>>,val submits:List<ToolSubmit>,val checkpoint:Map<String,List<String>>,val authorityAction:String="",val authorityMethod:String="",val authorityKey:String="",val authorityOverride:String="",val sections:List<ToolSection> = emptyList(),val addedSections:Int=0)
 internal data class ToolDownload(val filename:String,val mime:String,val bytes:ByteArray,val id:String=java.util.UUID.randomUUID().toString())
-internal data class ToolPage(val source:String,val user:String,val title:String,val text:String,val notices:List<String>,val links:List<Pair<String,String>>,val forms:List<ToolForm>,val csrf:String="",val feed:Boolean=false,val inProgress:Boolean=false,val previewHtml:String="",val previewCss:String="",val download:ToolDownload?=null)
+internal data class ToolPage(val source:String,val user:String,val title:String,val text:String,val notices:List<String>,val links:List<Pair<String,String>>,val forms:List<ToolForm>,val csrf:String="",val feed:Boolean=false,val inProgress:Boolean=false,val previewHtml:String="",val previewCss:String="",val download:ToolDownload?=null,val contentHtml:String="")
 internal object NativeTools {
     private val roots=setOf("comments","works","chapters","series","collections","collection_items","collection_participants","challenge_signups","challenge_assignments","challenge_claims","potential_matches","prompts","gifts","related_works","serial_works","orphans","skins","tag_sets","tag_nominations","invitations","user_invite_requests","help","admin_posts.rss","faq","archive_faqs","admin_posts","tos","tos_faq","content","privacy","support","feedbacks","known_issues","abuse_reports","external_works","bookmarks")
     private val own=setOf("stats","comments","favorite_tags","works","series","pseuds","collections","collection_items","related_works","gifts","assignments","claims","signups","nominations","tag_sets","creatorships","external_authors","invitations","skins","profile","preferences","change_email","confirm_change_email","changed_email","change_password","changed_password","change_username","changed_username","reconfirm_email")
@@ -79,14 +79,21 @@ internal object NativeTools {
             val doc=Jsoup.parse(html,"",org.jsoup.parser.Parser.xmlParser());val rss=doc.selectFirst("rss[version=2.0] > channel") ?: error("AO3 did not return a news feed.")
             val entries=rss.select("item").take(200);val links=entries.mapNotNull{entry->route(entry.selectFirst("link")?.text().orEmpty(),user)?.takeIf{URI(Archive.BASE+it).path.matches(Regex("/admin_posts/[0-9]+"))}?.let{entry.selectFirst("title")?.text().orEmpty() to it}}
             val text=entries.joinToString("\n\n"){entry->listOf(entry.selectFirst("title")?.text(),entry.selectFirst("pubDate")?.text(),entry.selectFirst("description")?.let{Jsoup.parse(it.text()).text()}).filterNotNull().joinToString("\n")}.take(1024*1024)
-            return ToolPage(source,user,rss.selectFirst("title")?.text().orEmpty(),text,emptyList(),links,emptyList(),feed=true)
+            return ToolPage(source,user,rss.selectFirst("title")?.text().orEmpty(),text,emptyList(),links,emptyList(),feed=true,contentHtml=entries.joinToString("\n"){entry->"<h2>${entry.selectFirst("title")?.text()?.let(org.jsoup.nodes.Entities::escape).orEmpty()}</h2><p>${entry.selectFirst("pubDate")?.text()?.let(org.jsoup.nodes.Entities::escape).orEmpty()}</p>"+entry.selectFirst("description")?.text().orEmpty()}.take(1024*1024))
         }
         if(URI(Archive.BASE+source).path.endsWith("/feed") || URI(Archive.BASE+source).path.endsWith("/feed.atom")) {
             val doc=Jsoup.parse(html,"",org.jsoup.parser.Parser.xmlParser());val feed=doc.selectFirst("feed") ?: error("AO3 did not return a feed.")
             require(feed.attr("xmlns")=="http://www.w3.org/2005/Atom"){"AO3 did not return an Atom feed."}
             val links=feed.select("entry").take(200).mapNotNull{entry->entry.select("link[href]").firstOrNull{it.attr("rel") in setOf("","alternate")}?.let{link->route(link.attr("href"),user)?.takeIf{URI(Archive.BASE+it).path.matches(Regex("/works/[0-9]+"))}?.let{entry.selectFirst("title")?.text().orEmpty() to it}}}
             val text=feed.select("entry").take(200).joinToString("\n\n"){entry->listOf(entry.selectFirst("title")?.text(),entry.selectFirst("updated")?.text(),entry.selectFirst("summary,content")?.let{Jsoup.parse(it.text()).text()}).filterNotNull().joinToString("\n")}.take(1024*1024)
-            return ToolPage(source,user,feed.selectFirst("title")?.text().orEmpty(),text,emptyList(),links,emptyList(),feed=true)
+            val content=feed.select("entry").take(200).joinToString("\n"){entry->
+                val title=org.jsoup.nodes.Entities.escape(entry.selectFirst("title")?.text().orEmpty())
+                val date=org.jsoup.nodes.Entities.escape(entry.selectFirst("updated")?.text().orEmpty())
+                val detail=entry.selectFirst("summary,content")
+                val body=when(detail?.attr("type")){"html"->detail.text();"xhtml"->detail.html();else->"<p>"+org.jsoup.nodes.Entities.escape(detail?.text().orEmpty())+"</p>"}
+                "<h2>$title</h2><p>$date</p>$body"
+            }.take(1024*1024)
+            return ToolPage(source,user,feed.selectFirst("title")?.text().orEmpty(),text,emptyList(),links,emptyList(),feed=true,contentHtml=content)
         }
         val doc=Jsoup.parse(html);val identity=ArchiveParser.sessionIdentity(html)
         require(user.isEmpty() || identity==user){"AO3 could not verify this account. Check native sign-in."}
@@ -141,15 +148,15 @@ internal object NativeTools {
         }
         val links=main.select("a[href]").filter{!it.hasAttr("data-method") && (it.trusted() || helpPage(source) && it.parents().none{p->p.tagName() in setOf("form","textarea","script","style","template")} && navigation(resolved(source,it.attr("href")),user)!=null)}.mapNotNull{link->(if(helpPage(source))navigation(resolved(source,link.attr("href")),user) else route(resolved(source,link.attr("href")),user))?.let{link.text().trim() to it}}.filter{it.first.isNotEmpty()}.distinct().take(2000)
         val notices=doc.select(".flash.notice,.flash.error,#main .error,#main .notice:not(.required)").filter{it.trusted()}.map{it.text()}.filter{it.isNotBlank()}.distinct()
-        val copy=main.clone();copy.select("form,script,style,template,.actions,.navigation,h2,.landmark").remove()
+        val copy=main.clone();copy.select("form,script,style,template,.actions,.navigation,.landmark").remove();copy.select("h2,h3,h4").firstOrNull{it.text()==title}?.remove()
         val body=copy.wholeText().replace(Regex("\\n[ \\t]*\\n(?:[ \\t]*\\n)+"),"\n\n").trim().take(1024*1024)
         val preview=main.select("#previewpane #workskin").firstOrNull{it.parents().none{p->p.hasClass("userstuff")}}
         val css=if(preview!=null)(doc.select("#work-skin link[rel=stylesheet][href]").mapNotNull{publicImageUrl(it.attr("href"))}.joinToString("\n"){"@import url(\""+it.replace("\"","%22")+"\");"}+"\n"+doc.select("#work-skin style").joinToString("\n"){it.data()}).take(262144) else ""
-        return ToolPage(source,user,title,body,notices,links,forms,meta,previewHtml=preview?.let{staticReadingHtml(it.html())}.orEmpty(),previewCss=css)
+        return ToolPage(source,user,title,body,notices,links,forms,meta,previewHtml=preview?.let{staticReadingHtml(it.html())}.orEmpty(),previewCss=css,contentHtml=copy.html().take(1024*1024))
     }
     fun dirty(page:ToolPage?,draft:Map<String,Map<String,List<String>>>,uploads:Map<String,Map<String,ToolUpload>>):Boolean = page?.inProgress==true || uploads.values.any{it.isNotEmpty()} || page?.forms?.any{form->form.fields.any{(draft[form.key]?.get(it.name) ?: it.values)!=it.values}}==true
     fun memoryCost(page:ToolPage,draft:Map<String,Map<String,List<String>>>,uploads:Map<String,Map<String,ToolUpload>>):Long {
-        val strings=page.text.length.toLong()+page.previewHtml.length+page.previewCss.length+page.forms.sumOf{form->form.fields.sumOf{it.values.sumOf{v->v.length.toLong()}}+form.fixed.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.checkpoint.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.sections.sumOf{it.html.length.toLong()}}+draft.values.sumOf{fields->fields.values.sumOf{it.sumOf{v->v.length.toLong()}}}
+        val strings=page.text.length.toLong()+page.contentHtml.length+page.previewHtml.length+page.previewCss.length+page.forms.sumOf{form->form.fields.sumOf{it.values.sumOf{v->v.length.toLong()}}+form.fixed.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.checkpoint.values.sumOf{it.sumOf{v->v.length.toLong()}}+form.sections.sumOf{it.html.length.toLong()}}+draft.values.sumOf{fields->fields.values.sumOf{it.sumOf{v->v.length.toLong()}}}
         return strings*2+uploads.values.sumOf{files->files.values.sumOf{it.bytes.size.toLong()}}+(page.download?.bytes?.size ?: 0)
     }
     fun prepare(original:ToolForm,freshPage:ToolPage,draft:Map<String,List<String>>,button:ToolSubmit):List<Pair<String,String>> {

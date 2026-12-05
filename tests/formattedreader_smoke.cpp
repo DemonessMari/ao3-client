@@ -16,6 +16,7 @@
 int main(int argc,char **argv) {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);QApplication app(argc,argv);
     QTemporaryDir settings;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,settings.path());app.setOrganizationName("AO3Test");app.setApplicationName("FormattedReader");
+    QSettings().setValue("reader/loadContentImages",false);
     Work work;work.id="12";work.title="Formatted reading check";
     WorkChapter chapter;chapter.title="Chapter one";chapter.text="A poem\nOne\nTwo\nCell one Cell two\nFootnote";
     chapter.html=staticReadingHtml("<h2>A poem</h2><p class='poem'>One<br>Two</p><table style='border:2px solid black'><tr><td>Cell one</td><td>Cell two</td></tr></table><p id='note'>Footnote</p><a href='#note'>Jump to note</a><img src='https://example.invalid/unsaved.png' alt='Unsaved illustration'><script>document.body.innerHTML='Unsafe'</script>");

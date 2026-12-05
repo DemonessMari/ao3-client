@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun ClientApp(vm: ClientState) {
+    WritingReplaceDialog(vm)
     vm.pendingAccountForm?.let{pending->AlertDialog(onDismissRequest={vm.pendingAccountForm=null},title={Text("Discard changes?")},text={Text("Discard your unsaved changes and load this form from AO3?")},confirmButton={SkinTextButton(onClick={vm.pendingAccountForm=null;vm.showAccountEditor(pending.first,pending.second,pending.third,true)}){ActionLabel("Discard")}},dismissButton={SkinTextButton(onClick={vm.pendingAccountForm=null}){ActionLabel("Cancel")}})}
     if(vm.notice!=null) AlertDialog(onDismissRequest={vm.notice=null},title={Text("AO3 Client")},text={Text(vm.notice.orEmpty())},confirmButton={SkinTextButton(onClick={vm.notice=null}) { ActionLabel("OK") }})
     if(vm.settingsConfirmation) AlertDialog(
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     SkinImageCanvas("window",Modifier.matchParentSize())
     Scaffold(containerColor=Color.Transparent,contentColor=MaterialTheme.colorScheme.onBackground,
-        topBar = { ClientTopBar(vm) },
+        topBar = { if(vm.screen!="writing" || vm.writingId==null)ClientTopBar(vm) },
         bottomBar = { ClientBottomArea(vm) }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -115,6 +116,8 @@ class MainActivity : ComponentActivity() {
                 "help" -> HelpScreen(vm)
                 "search" -> SearchScreen(vm)
                 "library" -> LibraryScreen(vm)
+                "writing" -> WritingScreen(vm)
+                "news" -> NewsScreen(vm)
                 "archiveBookmark" -> ArchiveBookmarkScreen(vm)
                 "comments" -> CommentsScreen(vm)
                 "archiveList" -> ArchiveListScreen(vm)
@@ -127,27 +130,28 @@ class MainActivity : ComponentActivity() {
                 "skins" -> SkinControls(vm)
                 "settings" -> SettingsScreen(vm)
                 "login" -> LoginScreen(vm)
-                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfilePicture(vm,vm.username.orEmpty()); Text(vm.username.orEmpty(), style = MaterialTheme.typography.headlineSmall); LocalProfilePictureControls(vm); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); HorizontalDivider(); NativeAccountLinks(vm); HorizontalDivider(); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession){ActionLabel("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout) { ActionLabel("Sign out") } }
+                "account" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){ProfilePicture(vm,vm.username.orEmpty(),size=64.dp); Text(vm.username.orEmpty(),Modifier.weight(1f),style = MaterialTheme.typography.titleLarge)}; LocalProfilePictureControls(vm); MenuRow("View my profile",onClick={vm.showProfile("/users/"+vm.username.orEmpty())}); MenuRow("Browse my works",onClick=vm::myWorks); MenuRow("Marked for Later",onClick={vm.showAccountReadings(true)}); MenuRow("AO3 reading history",onClick={vm.showArchiveList("history")}); NativeAccountLinks(vm); Ao3AccountLinks(vm); HorizontalDivider(); SkinOutlinedButton(onClick=vm::verifyNativeSession,modifier=Modifier.fillMaxWidth()){ActionLabel("Check native sign-in")}; SkinOutlinedButton(onClick = vm::logout,modifier=Modifier.fillMaxWidth()) { ActionLabel("Sign out") } }
             }
         }
     }
 }
 }
 @Composable internal fun ClientBottomArea(vm:ClientState,navigationInsets:WindowInsets=WindowInsets.navigationBars) {
-    val mainScreen=vm.screen in listOf("home","search","library","settings")
+    val mainScreen=vm.screen in listOf("home","search","library","writing","news","settings") && !(vm.screen=="writing" && vm.writingId!=null)
     Column(if(mainScreen)Modifier else Modifier.windowInsetsPadding(navigationInsets)) {
             RequestStatus(vm.loading,vm::cancelLoad)
-            if (vm.screen in listOf("home", "search", "library", "settings")) BoxWithConstraints {
+            if (mainScreen) BoxWithConstraints {
             val density=androidx.compose.ui.platform.LocalDensity.current
             val lines=if(density.fontScale>=1.5f)2 else 1
             val labelHeight=with(density){(MaterialTheme.typography.labelMedium.lineHeight*lines).toDp()}
-            val labelWidth=(maxWidth/4).coerceAtLeast(32.dp)
+            val labelWidth=(maxWidth/5).coerceAtLeast(32.dp)
             val navLabel:@Composable (String)->Unit={value->Text(value,Modifier.requiredWidth(labelWidth).heightIn(min=labelHeight),maxLines=lines,overflow=TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
             NavigationBar(modifier=Modifier.heightIn(min=maxOf(80.dp,48.dp+labelHeight))) {
             NavigationBarItem(selected = vm.screen == "home", onClick = { vm.navigate("home") }, icon = { Icon(Icons.Default.Home, null) }, label = { navLabel("Home") })
             NavigationBarItem(selected = vm.screen == "search" && !vm.ownWorks, onClick = { vm.ownWorks = false; vm.navigate("search") }, icon = { Icon(Icons.Default.Search, null) }, label = { navLabel("Search") })
             NavigationBarItem(selected = vm.screen == "library", onClick = { vm.navigate("library") }, icon = { Icon(ActionIcons.books, null) }, label = { navLabel("Library") })
-            NavigationBarItem(selected = vm.screen == "settings", onClick = { vm.navigate("settings") }, icon = { Icon(Icons.Default.Settings, null) }, label = { navLabel("Settings") })
+            NavigationBarItem(selected = vm.screen == "writing",onClick={vm.openWriting()},icon={Icon(ActionIcons.draft,null)},label={navLabel("Writing")})
+            NavigationBarItem(selected = vm.screen == "news",onClick={vm.navigate("news")},icon={Icon(ActionIcons.news,null)},label={navLabel("News")})
         } }
     }
 }
@@ -171,6 +175,7 @@ class MainActivity : ComponentActivity() {
         })}) {Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
     }
     val account: @Composable () -> Unit = {
+        if(vm.screen!="login"){val context=LocalContext.current;var inboxMenu by remember{mutableStateOf(false)};Box{IconButton(onClick={inboxMenu=true}){Icon(ActionIcons.inbox,"Inbox and mail")};DropdownMenu(inboxMenu,{inboxMenu=false}){if(vm.username!=null)ActionDropdownItem("AO3 inbox",onClick={inboxMenu=false;vm.showArchiveList("inbox")});ActionDropdownItem("Mail",onClick={inboxMenu=false;openMail(context)});ActionDropdownItem("Open mail app",onClick={inboxMenu=false;externalMail(context)})}}}
         if(vm.screen !in listOf("login","settings")) {
             val user=vm.username
             if(user==null)SkinTextButton(onClick={vm.navigate("login")}) {ActionLabel("Sign in")}
@@ -180,6 +185,7 @@ class MainActivity : ComponentActivity() {
                     IconButton(onClick={expanded=true},modifier=Modifier.semantics { contentDescription="Account: $user" }) { ProfilePicture(vm,user,size=36.dp) }
                     DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
                         Text(user,Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.titleMedium)
+                        ActionDropdownItem("Settings",onClick={expanded=false;vm.navigate("settings")})
                         ActionDropdownItem("Check native sign-in",onClick={expanded=false;vm.verifyNativeSession()})
                         ActionDropdownItem("Account details",onClick={expanded=false;vm.navigate("account")})
                         ActionDropdownItem("My profile",onClick={expanded=false;vm.showProfile("/users/$user")})
@@ -194,12 +200,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     SkinHeader {
-    if(vm.screen in listOf("home","search","library","settings")) {
+    if(vm.screen in listOf("home","search","library","writing","news","settings")) {
         Surface(color=Color.Transparent) {
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).heightIn(min=64.dp).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 navigation()
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.icon),contentDescription=null,modifier=Modifier.size(width=44.dp,height=36.dp))
-                Text("Archive of Our Own",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text("Archive of Our Own",Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                 account()
             }
         }
@@ -228,7 +234,11 @@ class MainActivity : ComponentActivity() {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("Home",style=MaterialTheme.typography.headlineMedium)}
         item {Text("${vm.libraryEntries.size} recent works · ${vm.libraryEntries.count{it.offline}} offline · ${vm.libraryEntries.count{it.favorite}} favorites")}
-        item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){ActionLabel("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){ActionLabel("Library")};SkinOutlinedButton(onClick=vm::showSkins){ActionLabel("App skin")}}}
+        item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){SkinButton(onClick={vm.navigate("search")}){ActionLabel("Search")};SkinOutlinedButton(onClick={vm.refreshLibrary();vm.navigate("library")}){ActionLabel("Library")};SkinOutlinedButton(onClick=vm::showSkins){ActionLabel("App skin")};SkinOutlinedButton(onClick={vm.navigate("settings")}){ActionLabel("Settings",Icons.Default.Settings)}}}
+        if(vm.followingUpdates.isNotEmpty()){
+            item{Text("Following updates",style=MaterialTheme.typography.titleLarge)}
+            items(vm.followingUpdates.take(5),key={"feed:"+it.target}){update->MenuRow(update.title,supportingText=update.updated,icon=ActionIcons.feed,onClick={vm.openArchiveEntry(update.target)})}
+        }
         item {Text("Recent reads",style=MaterialTheme.typography.titleLarge)}
         if(vm.libraryEntries.isEmpty())item{Text("No recent reads.")}
         items(vm.libraryEntries.take(5),key={it.fic.id}) {entry->SkinCard(onClick={vm.openLibrary(entry)},modifier=Modifier.fillMaxWidth(),header={WorkCardHeader(vm,entry,MaterialTheme.typography.titleMedium)}){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("by ${entry.fic.author}");Text(if(entry.offline)"Available offline" else "Online",style=MaterialTheme.typography.labelMedium)}}}
@@ -523,7 +533,9 @@ class MainActivity : ComponentActivity() {
                     if(profile.title.isNotBlank()) item { Text(profile.title, style = MaterialTheme.typography.titleLarge) }
                     if(profile.details.isNotBlank()) item { Text(profile.details) }
                     item { Text("Biography", style = MaterialTheme.typography.titleMedium) }
-                    item { SelectionContainer { Text(profile.biography.ifBlank { "No public biography provided." }) } }
+                    val blocks=pageBlocks(profile.biographyHtml,"/users/${vm.profileUser}/profile")
+                    if(blocks.isNotEmpty())items(blocks){block->if(block.kind=="image")PageImage(block,vm.loadContentImages,vm.accessibility)else PageText(block){path->vm.openArchiveEntry(path)}}
+                    else item { SelectionContainer { Text(profile.biography.ifBlank { "No public biography provided." }) } }
                 }
             }
         } else {

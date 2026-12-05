@@ -975,7 +975,7 @@ void AO3Client::fetchAuthorProfile(const QString &username)
             auto divs = QRegularExpression("<div\\b([^>]*)>").globalMatch(html); int start = -1;
             while(divs.hasNext()) { const auto div = divs.next(); if(hasClass(div.captured(1), "user") && hasClass(div.captured(1), "profile")) { start = div.capturedEnd(); break; } }
             if(start < 0) profile.error = "AO3 did not return this user's public profile.";
-            else { const auto avatar=profileAvatar(html);profile.avatarUrl=avatar.url;profile.avatarAlt=avatar.alt;const QString body = html.mid(start); profile.title = plainHtml(element(body, "h3", "heading")); profile.details = plainHtml(element(body, "dl", "meta")); profile.biography = plainHtml(element(body, "blockquote", "userstuff")); }
+            else { const auto avatar=profileAvatar(html);profile.avatarUrl=avatar.url;profile.avatarAlt=avatar.alt;const QString body = html.mid(start); profile.title = plainHtml(element(body, "h3", "heading")); profile.details = plainHtml(element(body, "dl", "meta")); profile.biographyHtml=element(body,"blockquote","userstuff");profile.biography=plainHtml(profile.biographyHtml); }
         }
         emit authorProfileFetched(profile);
     });

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ao3-client VERSION 3.2.1 LANGUAGES CXX)
+project(ao3-client VERSION 3.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -144,6 +144,7 @@ if(BUILD_TESTING AND NOT ANDROID)
 endif()
 
 if(BUILD_TESTING AND NOT ANDROID AND Python3_Interpreter_FOUND)
+    add_test(NAME mail-inbox COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/mail_inbox_test.py")
     add_test(NAME desktop-installer COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/installer_test.py")
 endif()
 

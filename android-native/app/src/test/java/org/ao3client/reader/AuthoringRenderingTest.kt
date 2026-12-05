@@ -61,4 +61,12 @@ class AuthoringRenderingTest {
         try{compose.waitForIdle();compose.runOnIdle{val edit=find(controller.get().window.decorView)!!;assertEquals(android.graphics.Color.WHITE,edit.currentTextColor);assertEquals(android.graphics.Color.parseColor("#18304a"),(edit.background as android.graphics.drawable.ColorDrawable).color);assertEquals(expectedSize,edit.textSize,.1f)}}finally{compose.runOnUiThread{controller.pause().stop().destroy()};compose.waitForIdle()}
     }
 
+    @Test fun writingEditorUsesTheAvailableHeightOnSmallScreens(){
+        val field=AccountField("work[content]","Text","area",listOf("<p>Draft text</p>"))
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java)
+        fun find(v:View):EditText?=if(v is EditText)v else if(v is ViewGroup)(0 until v.childCount).firstNotNullOfOrNull{find(v.getChildAt(it))} else null
+        compose.runOnUiThread{controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar);controller.setup().visible().get().setContent{MaterialTheme{Column(Modifier.fillMaxSize()){AuthoringEditor("writing-expanded",field,field.values.first(),true,modifier=Modifier.weight(1f),expanded=true){}}}}}
+        try{compose.waitForIdle();compose.runOnUiThread{val root=controller.get().window.decorView;root.measure(View.MeasureSpec.makeMeasureSpec(320,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY));root.layout(0,0,320,800)};compose.waitForIdle();compose.runOnIdle{val edit=find(controller.get().window.decorView)!!;assertTrue("Editor should fill more than the old 360px form limit: ${edit.height}",edit.height>360);assertEquals("Draft text",edit.text.toString())}}
+        finally{compose.runOnUiThread{controller.pause().stop().destroy()};compose.waitForIdle()}
+    }
 }

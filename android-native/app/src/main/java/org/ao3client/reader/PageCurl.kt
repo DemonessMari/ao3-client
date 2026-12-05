@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -68,10 +69,16 @@ internal fun clipPaperPolygon(points:List<Offset>,width:Float,height:Float):List
     return polygon
 }
 
-private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, progress: Float, paper: Color, ink: Color, pad: Offset) {
-    drawRect(paper); drawText(under,color=ink,topLeft=pad)
+private fun DrawScope.bookContent(layout:TextLayoutResult,ink:Color,pad:Offset,image:ImageBitmap?){
+    if(image==null){drawText(layout,color=ink,topLeft=pad);return}
+    val factor=min((size.width-pad.x*2)/image.width,(size.height-pad.y*2)/image.height).coerceAtLeast(.001f)
+    val width=(image.width*factor).toInt().coerceAtLeast(1);val height=(image.height*factor).toInt().coerceAtLeast(1)
+    drawImage(image,dstOffset=IntOffset(((size.width-width)/2).toInt(),((size.height-height)/2).toInt()),dstSize=IntSize(width,height),filterQuality=FilterQuality.High)
+}
+private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, progress: Float, paper: Color, ink: Color, pad: Offset,oldImage:ImageBitmap?=null,underImage:ImageBitmap?=null) {
+    drawRect(paper); bookContent(under,ink,pad,underImage)
     if(progress>=.9999f) return
-    if(progress<=.0001f) { drawRect(paper); drawText(old,color=ink,topLeft=pad); return }
+    if(progress<=.0001f) { drawRect(paper); bookContent(old,ink,pad,oldImage); return }
     val w=size.width; val h=size.height
     val angle=.30f*sin(PI.toFloat()*progress); val ca=cos(angle); val sa=sin(angle)
     val span=w*ca+h*sa; val tall=h*ca+w*sa
@@ -132,7 +139,7 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
     for(strip in strips) {
         if(strip.normal<=0) continue
         canvas.save(); canvas.concat(strip.matrix); canvas.clipPath(strip.clip)
-        drawRect(opaquePaper); drawText(old,color=ink,topLeft=pad)
+        drawRect(opaquePaper); bookContent(old,ink,pad,oldImage)
         if(strip.normal<1) drawRect(Color.Black.copy(alpha=(1-strip.normal)*.24f))
         canvas.restore()
     }
@@ -166,6 +173,9 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
     val paper=MaterialTheme.colorScheme.surface.copy(alpha=1f); val ink=MaterialTheme.colorScheme.onSurface
     val old=remember(pages,index,style,textWidth,rich) { measurer.measure(rich.subSequence(pages[index].offset,pages[index].offset+pages[index].text.length),style,constraints=Constraints(minWidth=textWidth,maxWidth=textWidth)) }
     val other=remember(pages,target,style,textWidth,rich) { measurer.measure(rich.subSequence(pages[target].offset,pages[target].offset+pages[target].text.length),style,constraints=Constraints(minWidth=textWidth,maxWidth=textWidth)) }
+    val oldBitmap by contentImage(pages[index].image,vm.loadContentImages,vm.accessibility)
+    val otherBitmap by contentImage(pages[target].image,vm.loadContentImages,vm.accessibility)
+    val oldImage=oldBitmap?.asImageBitmap();val otherImage=otherBitmap?.asImageBitmap()
     val pad=with(density) { Offset(vm.preferences.margin.dp.toPx(),20.dp.toPx()) }
     LaunchedEffect(index) { changed(index) }
     fun settle(commit:Boolean) { busy=true; scope.launch {
@@ -211,9 +221,9 @@ private fun DrawScope.paperTurn(old: TextLayoutResult, under: TextLayoutResult, 
                 )
             }) {
                 val canvas=drawContext.canvas.nativeCanvas; canvas.save(); canvas.clipRect(0f,0f,size.width,size.height)
-                if(target==index || !(vm.pageAnimation && !vm.accessibility.reduceMotion)) { drawRect(paper); drawText(old,color=ink,topLeft=pad) }
-                else if(target>index) paperTurn(old,other,phase,paper,ink,pad)
-                else paperTurn(other,old,1-phase,paper,ink,pad)
+                if(target==index || !(vm.pageAnimation && !vm.accessibility.reduceMotion)) { drawRect(paper); bookContent(old,ink,pad,oldImage) }
+                else if(target>index) paperTurn(old,other,phase,paper,ink,pad,oldImage,otherImage)
+                else paperTurn(other,old,1-phase,paper,ink,pad,otherImage,oldImage)
                 canvas.restore()
             }
 

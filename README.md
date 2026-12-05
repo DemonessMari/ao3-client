@@ -10,7 +10,7 @@ Native AO3 tools now cover publishing and chapter editing, collections/challenge
 
 Work text, summaries and notes offer visual bold, italic, underline, strike, headings, links and lists, with undo and HTML mode. Existing tables, images, nested lists and custom styling stay in HTML mode to preserve them.
 
-3.2.1 is the current release. See [verification](VERIFICATION.md) for tested behavior and remaining coverage limits.
+3.3.0 is the current release. See [verification](VERIFICATION.md) for tested behavior and remaining coverage limits.
 
 Native skins support component styling and embedded image layers without CSS. Import an image in the skin editor or try the bundled **Neos Nebula** preset. Image credits and licenses travel with exported skins. See [skin format](SKINS.md).
 
@@ -65,3 +65,5 @@ For release APK/AAB builds, set `AO3_SIGNING_FILE` and `AO3_SIGNING_PASSWORD` pr
 App colors, interface scale and control corners can be edited, previewed and shared between editions using [app skins](SKINS.md). Home shows recent reads and library counts; search filters open using **Filters**.
 
 Native profile views display AO3 profile pictures when available, with an initial as fallback. **Profile pictures** in the account website menu opens AO3’s pseud editor for changing them.
+
+Writing saves local documents and can prepare an AO3 posting form for review. News includes public AO3 tag feeds checked on request. The inbox menu offers read-only IMAP mail over TLS on port 993, an isolated configurable webmail view and your installed mail app. IMAP passwords remain in memory; OAuth-only accounts and providers without compatible IMAP need webmail or their own client. Desktop inbox access requires Python 3.

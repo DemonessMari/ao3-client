@@ -26,11 +26,11 @@ internal fun staticReadingHtml(html:String):String {
 internal fun readingEmbedTargets(html:String):Set<URI> = Jsoup.parseBodyFragment(staticReadingHtml(html)).select("a[data-ao3-embed=1][href]").mapNotNull{a->publicImageUrl(a.attr("href"))?.let{runCatching{URI(it)}.getOrNull()}?.takeIf{it.host!="archiveofourown.org" && !it.host.endsWith(".archiveofourown.org")}}.toSet()
 internal fun hasReadingMedia(html:String):Boolean {val safe=staticReadingHtml(html);return safe.contains("Open embedded player</a>") || Jsoup.parseBodyFragment(safe).select("img[src],audio[src],video[src],source[src]").isNotEmpty()}
 internal const val READING_CSP="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
-internal fun formattedDocument(chapter:Chapter,background:String,text:String,size:Int,spacing:Double,margin:Int,workSkin:Boolean=true,font:ByteArray?=null,fontFamily:String="serif",external:Boolean=false,accessibility:ReaderAccessibility=ReaderAccessibility()):String {
+internal fun formattedDocument(chapter:Chapter,background:String,text:String,size:Int,spacing:Double,margin:Int,workSkin:Boolean=true,font:ByteArray?=null,fontFamily:String="serif",external:Boolean=false,accessibility:ReaderAccessibility=ReaderAccessibility(),images:Boolean=external):String {
     val body=Jsoup.parseBodyFragment(staticReadingHtml(chapter.html));body.outputSettings().prettyPrint(false)
-    if(!external)body.select("img").forEach { if(!it.attr("src").startsWith("data:image/",true)){it.replaceWith(org.jsoup.nodes.Element("p").text(it.attr("alt").ifBlank{"Image not saved. Save offline with images to include it."}))} }
+    if(!images)body.select("img").forEach { if(!it.attr("src").startsWith("data:image/",true)){it.replaceWith(org.jsoup.nodes.Element("p").text(it.attr("alt").ifBlank{"Image not saved. Save offline with images to include it."}))} }
     if(!external)body.select("audio,video").forEach{it.replaceWith(org.jsoup.nodes.Element("p").text("Audio/video requires external content."))}
-    val policy=if(external)READING_CSP.replace("img-src data:;","img-src data: https:;").replace("style-src 'unsafe-inline';","style-src 'unsafe-inline' https:;").replace("font-src data:;","font-src data: https:;").replace("media-src data:;","media-src data: https:;") else READING_CSP
+    val policy=if(external)READING_CSP.replace("img-src data:;","img-src data: https:;").replace("style-src 'unsafe-inline';","style-src 'unsafe-inline' https:;").replace("font-src data:;","font-src data: https:;").replace("media-src data:;","media-src data: https:;") else if(images)READING_CSP.replace("img-src data:;","img-src data: https:;") else READING_CSP
     val family=fontFamily.takeIf{it in listOf("serif","sans-serif","monospace")} ?: "serif"
     val validFont=font?.takeIf{it.size in 12..ReaderFontStore.MAX_BYTES && (it.take(4).toByteArray().contentEquals(byteArrayOf(0,1,0,0)) || it.copyOfRange(0,4).toString(Charsets.US_ASCII)=="OTTO")}
     val fontCss=if(validFont!=null)"@font-face{font-family:Ao3Imported;src:url(data:font/ttf;base64,"+java.util.Base64.getEncoder().encodeToString(validFont)+")}body{font-family:Ao3Imported,serif}" else "body{font-family:$family}"
@@ -79,11 +79,11 @@ internal fun fetchReadingImage(value:String):ByteArray {
         require(publicImageUrl(url)!=null){"Only public HTTPS images can be saved."}
         val uri=URI(url)
         val addresses=java.net.InetAddress.getAllByName(uri.host)
-        require(addresses.isNotEmpty() && addresses.none { it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress || it.isSiteLocalAddress || it.isMulticastAddress || (it.address.size==16 && (it.address[0].toInt() and 0xfe)==0xfc) }){"Local network images cannot be downloaded."}
+        require(addresses.isNotEmpty() && addresses.all(ExternalReading::publicAddress)){"Local network images cannot be downloaded."}
         val connection=uri.toURL().openConnection() as java.net.HttpURLConnection
         try {
             connection.instanceFollowRedirects=false;connection.connectTimeout=15000;connection.readTimeout=20000
-            connection.setRequestProperty("User-Agent","AO3Client (Offline image download)")
+            connection.setRequestProperty("Cookie","");connection.setRequestProperty("User-Agent","AO3Client (Image download)")
             if(connection.responseCode in 300..399)url=uri.resolve(connection.getHeaderField("Location") ?: error("Missing image redirect")).toString()
             else {
                 require(connection.responseCode==200){"Image download failed (HTTP ${connection.responseCode}). Your previous offline copy was kept."}

@@ -20,6 +20,7 @@ internal fun accessibleSkin(base:AppSkin?,dark:Boolean):AppSkin {val skin=AppSki
  ImageAdjustmentControls(vm)
 }
 @Composable internal fun ImageAdjustmentControls(vm:ClientState){
+ LabeledSwitch("Load web images",vm.loadContentImages,vm::loadContentImages)
  val a=vm.accessibility;var expanded by remember{mutableStateOf(false)}
  Text("Image contrast · ${a.contrast}%");Slider(a.contrast.toFloat(),{vm.accessibility(a.copy(contrast=it.toInt()))},valueRange=50f..250f,modifier=Modifier.semantics{contentDescription="Image contrast"})
  Text("Image brightness · ${a.brightness}%");Slider(a.brightness.toFloat(),{vm.accessibility(a.copy(brightness=it.toInt()))},valueRange=50f..150f,modifier=Modifier.semantics{contentDescription="Image brightness"})

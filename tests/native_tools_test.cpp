@@ -1,3 +1,6 @@
+#include "followingfeeds.h"
+#include "mailwidget.h"
+#include "pagecontent.h"
 #include "localprofilepicture.h"
 #include "commanddecoration.h"
 #include "readinglibrary.h"
@@ -16,6 +19,13 @@ class NativeToolsTest : public QObject {
  Q_OBJECT
  QString fixture(const QString &name){QFile f(QString(AO3_FIXTURE_DIR)+"/native-tools-"+name+".html");if(!f.open(QIODevice::ReadOnly))return {};return QString::fromUtf8(f.readAll());}
 private slots:
+ void nativeContentPreservesArticleStructureAndBoundsImages(){
+  const auto page=NativeTools::parse("<div id='main'><h2 class='heading'>News</h2><h2>Story</h2><p>Intro</p><img src='https://example.com/art.png'></div>","/admin_posts",{});
+  QVERIFY(page.contentHtml.contains("<h2>Story</h2>"));QVERIFY(page.contentHtml.contains("art.png"));QVERIFY(!page.contentHtml.contains(">News<"));
+  QImage sample(32,16,QImage::Format_ARGB32);sample.fill(Qt::red);QByteArray bytes;QBuffer output(&bytes);output.open(QIODevice::WriteOnly);QVERIFY(sample.save(&output,"PNG"));const auto url=QUrl("data:image/png;base64,"+QString::fromLatin1(bytes.toBase64()));PageContentBrowser content;content.resize(500,400);content.setContent("<h2>Heading</h2><p>A <b>bold</b> paragraph</p><img src='"+url.toString()+"'>",QUrl("https://archiveofourown.org/admin_posts/1"));QVERIFY(content.toPlainText().contains("Heading"));const auto decoded=content.document()->resource(QTextDocument::ImageResource,url).value<QImage>();QCOMPARE(decoded.size(),sample.size());QCOMPARE(decoded.pixelColor(0,0),QColor(Qt::red));
+  QVERIFY(!publicContentAddress(QHostAddress("::")));QVERIFY(!publicContentAddress(QHostAddress("127.0.0.1")));QVERIFY(!publicContentAddress(QHostAddress("100.64.0.1")));QVERIFY(publicContentAddress(QHostAddress("8.8.8.8")));
+ }
+
  void viewingManagingAndRestoringHaveDistinctSymbols(){
   for(const auto &pair:QList<QPair<QString,QString>>{{"Sepia","My works"},{"Author notes","My works"},{"Original formatting","Author notes"},{"View formatted preview","Original formatting"},{"Library","Collections"},{"Manage works","Assignments"},{"Challenge sign-ups","Edit profile"},{"Reset image adjustments","Refresh"}}){QVERIFY(commandIcon(pair.first)!=commandIcon(pair.second));QVERIFY(actionIcon(commandIcon(pair.first)).pixmap(32,32).toImage()!=actionIcon(commandIcon(pair.second)).pixmap(32,32).toImage());}
   QCOMPARE(commandIcon("Save export"),QString("download"));QCOMPARE(commandIcon("Show original"),QString("undo"));
@@ -144,6 +154,14 @@ private slots:
  void challengeNoScriptControlsAndGuestBrowsing(){
   const auto p=NativeTools::parse(fixture("challenge"),"/collections/Event/signups/new","Writer");QCOMPARE(p.forms.size(),2);QCOMPARE(p.forms.first().method,QString("get"));QVERIFY(p.forms.last().fields[1].name.contains("[requests_attributes][0]"));QCOMPARE(p.forms.last().fields.last().type,QString("choice"));QCOMPARE(NativeTools::parse(fixture("challenge"),"/collections/Event/signups/new",{}).forms.size(),1);
  }
+ void followingFeedsAndMailUrlsAreBounded(){
+  QCOMPARE(followingFeedPath("https://archiveofourown.org/tags/World/feed.atom"),QString("/tags/World/feed.atom"));QVERIFY(followingFeedPath("https://evil.example/tags/World/feed").isEmpty());QVERIFY(followingFeedPath("/users/Writer/inbox").isEmpty());
+  const auto entries=parseFollowingFeed("<feed xmlns='http://www.w3.org/2005/Atom'><entry><title>Updated</title><updated>2026-12-05T12:00:00Z</updated><link href='https://archiveofourown.org/works/123'/></entry><entry><title>External</title><link href='https://evil.example/works/4'/></entry></feed>","/tags/World/feed");QCOMPARE(entries.size(),1);QCOMPARE(entries.first().toObject().value("target").toString(),QString("/works/123"));QVERIFY(mailWebUrl(QUrl("https://mail.example.org/")));QVERIFY(!mailWebUrl(QUrl("file:///etc/passwd")));QVERIFY(!mailWebUrl(QUrl("https://user:pass@mail.example.org/")));
+ }
+ void nativeImageAdjustmentsApplyToPixels(){
+  QSettings settings;const auto before=settings.value("accessibility/colors");const auto contrast=settings.value("accessibility/contrast"),brightness=settings.value("accessibility/brightness");settings.setValue("accessibility/contrast",100);settings.setValue("accessibility/brightness",100);QImage source(1,1,QImage::Format_ARGB32);source.fill(Qt::red);settings.setValue("accessibility/colors","invert");const auto result=adjustedContentImage(source);settings.setValue("accessibility/colors",before);settings.setValue("accessibility/contrast",contrast);settings.setValue("accessibility/brightness",brightness);QCOMPARE(result.pixelColor(0,0),QColor(Qt::cyan));
+ }
+
 };
 QTEST_MAIN(NativeToolsTest)
 #include "native_tools_test.moc"

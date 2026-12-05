@@ -29,12 +29,44 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         draftJobs[key]=viewModelScope.launch{delay(300);try{withContext(Dispatchers.IO+ArchiveRequestContext()){localDrafts.save(draft)};if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message}}
     }
     internal fun flushDrafts():Boolean {var ok=true;for((key,draft) in pendingDrafts.toMap())try{localDrafts.save(draft);if(pendingDrafts[key]===draft)pendingDrafts.remove(key)}catch(e:Exception){ok=false;error=e.message};return ok}
+    internal var followingFeeds by mutableStateOf(runCatching{org.json.JSONArray(storage.getString("followingFeeds","[]")).let{array->(0 until minOf(array.length(),20)).mapNotNull{followingFeedPath(array.optString(it))}.distinct()}}.getOrDefault(emptyList()));private set
+    internal var followingUpdates by mutableStateOf(readFeedUpdates(storage.getString("followingUpdates","[]").orEmpty()));private set
+    var feedsRefreshed by mutableStateOf(storage.getLong("feedsRefreshed",0));private set
+    fun addFollowingFeed(value:String){val path=followingFeedPath(value);if(path==null){error="Enter an AO3 tag feed URL.";return};if(followingFeeds.size>=20){error="Up to 20 feeds can be saved.";return};followingFeeds=(followingFeeds+path).distinct();storage.edit().putString("followingFeeds",org.json.JSONArray(followingFeeds).toString()).apply()}
+    fun removeFollowingFeed(path:String){followingFeeds=followingFeeds-path;followingUpdates=followingUpdates.filter{it.feed!=path};storage.edit().putString("followingFeeds",org.json.JSONArray(followingFeeds).toString()).putString("followingUpdates",feedUpdatesJson(followingUpdates)).apply()}
+    fun refreshFollowing(){if(followingFeeds.isEmpty())return;if(System.currentTimeMillis()-feedsRefreshed<60000){notice="Feeds were checked less than a minute ago.";return};val paths=followingFeeds.toList();load{val values=withContext(Dispatchers.IO+ArchiveRequestContext()){paths.flatMap{archive.followingFeed(it)}};followingUpdates=values.filter{it.feed in followingFeeds}.sortedByDescending{it.updated}.distinctBy{it.target}.take(200);feedsRefreshed=System.currentTimeMillis();storage.edit().putString("followingUpdates",feedUpdatesJson(followingUpdates)).putLong("feedsRefreshed",feedsRefreshed).apply()}}
+    internal var newsPage by mutableStateOf<ToolPage?>(null);private set
+    private var newsOwner:String?=null
+    fun loadNews(force:Boolean=false){val owner=username.orEmpty();if(!force && newsPage!=null && newsOwner==owner)return;newsOwner=owner;load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage("/admin_posts",owner)};if(owner==username.orEmpty())newsPage=page}}
+    internal var writingDrafts by mutableStateOf<List<LocalDraft>>(emptyList());private set
+    var writingId by mutableStateOf<String?>(null);private set
+    var writingTitle by mutableStateOf("");private set
+    var writingBody by mutableStateOf("");private set
+    var writingSummary by mutableStateOf("");private set
+    private var writingOwner:String?=null
+    private var writingForPosting:LocalDraft?=null
+    private var writingReplaceAllowed=false
+    fun cancelWritingPreparation(){writingReplacePrompt=false;writingForPosting=null;writingReplaceAllowed=false}
+    private fun refreshWriting(){val owner=username.orEmpty();viewModelScope.launch{try{val drafts=withContext(Dispatchers.IO){localDrafts.writing(owner)};if(owner==username.orEmpty())writingDrafts=drafts}catch(e:Exception){if(e is CancellationException)throw e;error=e.message}}}
+    fun openWriting(){if(writingOwner!=username.orEmpty()){writingId=null;writingTitle="";writingBody="";writingSummary="";writingDrafts=emptyList();writingOwner=username.orEmpty()};flushDrafts();navigate("writing");refreshWriting()}
+    fun newWriting(title:String="Untitled draft",body:String=""){if(!flushDrafts())return;writingOwner=username.orEmpty();writingId=java.util.UUID.randomUUID().toString();writingTitle=title;writingBody=body;writingSummary="";persistWriting();flushDrafts();navigate("writing")}
+    fun editWriting(title:String=writingTitle,body:String=writingBody,summary:String=writingSummary){if(writingOwner!=username.orEmpty())return;writingTitle=title;writingBody=body;writingSummary=summary;persistWriting()}
+    private fun writingSnapshot()=LocalDraft(writingOwner.orEmpty(),"writing|"+writingId,mapOf("work[title]" to listOf(writingTitle),"work[content]" to listOf(writingBody),"work[summary]" to listOf(writingSummary)))
+    private fun persistWriting(){if(writingId!=null)queueDraft(writingSnapshot())}
+    internal fun selectWriting(draft:LocalDraft){if(draft.owner!=username.orEmpty() || !flushDrafts())return;writingOwner=draft.owner;writingId=draft.target.substringAfter('|');writingTitle=draft.fields["work[title]"]?.firstOrNull().orEmpty();writingBody=draft.fields["work[content]"]?.firstOrNull().orEmpty();writingSummary=draft.fields["work[summary]"]?.firstOrNull().orEmpty()}
+    fun closeWriting(){if(!flushDrafts())return;writingId=null;refreshWriting()}
+    internal fun removeWriting(draft:LocalDraft){if(draft.owner!=username.orEmpty())return;discardDraft(draft.owner,draft.target);refreshWriting();if("writing|"+writingId==draft.target)writingId=null}
+    var writingReplacePrompt by mutableStateOf(false)
+    fun prepareWriting(replace:Boolean=false){if(username==null){error="Sign in before preparing a work for AO3.";return};if(writingId==null || writingOwner!=username.orEmpty() || !flushDrafts())return;if(!replace && toolPage?.source=="/works/new" && NativeTools.dirty(toolPage,toolDraft,toolUploads)){writingReplacePrompt=true;return};writingReplacePrompt=false;writingReplaceAllowed=replace;writingForPosting=writingSnapshot();showTools("/works/new");if(screen!="nativeTools")writingForPosting=null else toolPage?.takeIf{it.source=="/works/new"}?.let(::applyWritingToForm)}
+    private fun applyWritingToForm(page:ToolPage){val draft=writingForPosting ?: return;if(page.source.substringBefore('?')!="/works/new")return;if(draft.owner!=username.orEmpty()){cancelWritingPreparation();return};if(!writingReplaceAllowed && NativeTools.dirty(page,toolDraft,toolUploads)){writingReplacePrompt=true;return};writingForPosting=null;writingReplaceAllowed=false;val form=page.forms.firstOrNull{f->f.fields.any{it.name.startsWith("work[") && it.name.endsWith("[title]")}} ?: return
+        for(field in form.fields){val value=when{field.name=="work[title]"->draft.fields["work[title]"];field.name=="work[summary]"->draft.fields["work[summary]"];field.name.endsWith("[content]") && (field.name.startsWith("work[") || field.name.startsWith("chapter["))->draft.fields["work[content]"];else->null};if(value!=null)editToolField(form.key,field.name,value)};notice="Draft ready for review"
+    }
     private fun discardDraft(owner:String,target:String){val key=owner+"|"+target;draftJobs.remove(key)?.cancel();pendingDrafts.remove(key);localDrafts.remove(owner,target)}
     internal fun savedDraftBytes()=localDrafts.size()
     internal fun discardAllDrafts(){
         if(toolSending || commentSending)return
         val owner=username.orEmpty();for((key,draft) in pendingDrafts.toMap())if(draft.owner==owner){draftJobs.remove(key)?.cancel();pendingDrafts.remove(key)}
-        localDrafts.clear(owner);clearTools();commentForm=null;commentDraft="";notice="Local drafts discarded"
+        localDrafts.clear(owner);writingId=null;writingDrafts=emptyList();clearTools();commentForm=null;commentDraft="";notice="Local drafts discarded"
     }
     internal fun importedFontBytes()=File(getApplication<Application>().filesDir,"fonts").walkTopDown().filter{it.isFile}.sumOf{it.length()}
     internal fun exportLocalDrafts(owner:String,openStream:()->java.io.OutputStream)=load {
@@ -83,6 +115,8 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         }
     }
     fun removeLocalProfilePicture(){val owner=username ?: return;localProfilePictures.remove(owner);localPictureRevision++;notice="Using your AO3 picture."}
+    var loadContentImages by mutableStateOf(storage.getBoolean("loadContentImages",true));private set
+    fun loadContentImages(value:Boolean){loadContentImages=value;storage.edit().putBoolean("loadContentImages",value).apply()}
     internal var accessibility by mutableStateOf(ReaderAccessibility(storage.getBoolean("accessibility.highContrast",false),storage.getBoolean("accessibility.reduceMotion",false),storage.getInt("accessibility.contrast",100),storage.getInt("accessibility.brightness",100),storage.getString("accessibility.colors","original")!!));private set
     internal fun accessibility(value:ReaderAccessibility){accessibility=value;storage.edit().putBoolean("accessibility.highContrast",value.highContrast).putBoolean("accessibility.reduceMotion",value.reduceMotion).putInt("accessibility.contrast",value.contrast).putInt("accessibility.brightness",value.brightness).putString("accessibility.colors",value.colors).apply()}
     internal val avatarCache=AvatarCache<android.graphics.Bitmap>({it.byteCount})
@@ -402,7 +436,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
     }
     fun cancelLoad() { ++requestRevision; loadJob?.cancel(); loading=false }
     fun navigate(destination: String) {
-        if(screen in listOf("nativeTools","comments") && destination!=screen)flushDrafts()
+        if(screen in listOf("nativeTools","comments","writing") && destination!=screen)flushDrafts()
         if(screen=="nativeTools" && destination!="nativeTools") {
             toolPage?.forms?.forEach{form->form.fields.filter{it.type=="password"}.forEach{field->editToolField(form.key,field.name,listOf(""))}}
         }
@@ -520,7 +554,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         if(!reload && path==toolPage?.source)return
         val user=username.orEmpty();val route=NativeTools.route(path,user) ?: run{error="This AO3 page is unavailable in native tools.";return}
         val revision=++toolRevision;toolPath=route;toolPage=null;toolDraft=emptyMap();toolUploads=emptyMap();toolUncertain=false
-        load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty()){toolPage=page;recoverToolDrafts(page)}}
+        load{val page=withContext(Dispatchers.IO+ArchiveRequestContext()){archive.toolsPage(route,user)};if(revision==toolRevision && user==username.orEmpty()){toolPage=page;recoverToolDrafts(page);applyWritingToForm(page)}}
     }
     internal fun addToolSection(formKey:String,sectionKey:String) {
         if(toolSending || toolUncertain)return
@@ -605,7 +639,12 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             catch(e:Exception){if(e is CancellationException)throw e;archiveUncertain=true;throw e}
         }
     }
-    fun openArchiveEntry(target:String) {
+    fun openArchiveEntry(value:String) {
+        val url=runCatching{java.net.URI(Archive.BASE).resolve(value)}.getOrNull() ?: return
+        if(url.scheme!="https" || url.rawUserInfo!=null || url.port !in listOf(-1,443))return
+        if(url.host!="archiveofourown.org"){runCatching{getApplication<Application>().startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url.toString())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))};return}
+        val target=url.rawPath+(url.rawQuery?.let{"?"+it} ?: "")
+
         when {
             target.startsWith("/works/search?")->{
                 val uri=android.net.Uri.parse(target)
@@ -619,7 +658,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
             target.matches(Regex("/media/[^/]+/fandoms"))->{archiveList?.let{archiveTrail+=Triple(archiveKind,archiveId,it.page)};showArchiveList("fandoms",target.removePrefix("/media/").removeSuffix("/fandoms"))}
             target.startsWith("/users/")->showProfile(target)
             target.matches(Regex("/comments/[0-9]+"))->showComments("comment:"+target.substringAfterLast('/'))
-            target.isNotEmpty()->openWebsite(Archive.BASE+target)
+            target.isNotEmpty()->if(NativeTools.route(target,username.orEmpty())!=null)showTools(target)else openWebsite(Archive.BASE+target)
         }
     }
     private fun openListedWork(id:String)=load {
@@ -750,7 +789,7 @@ class ClientState @JvmOverloads constructor(app: Application, checkSession: Bool
         val writing=editor!=null && editor.user==confirmed && editor.forms.any{form->form.fields.any{field->field.name.startsWith("work[") || field.name.startsWith("chapter[") || field.name.startsWith("collection[") || field.name.startsWith("series[")}} && (editor.inProgress || editorDraft.isNotEmpty() || editorUploads.isNotEmpty() || editorHistory.any{it.page.user==confirmed && (it.page.inProgress || it.draft.isNotEmpty() || it.uploads.isNotEmpty())})
         if(writing){toolHistory=editorHistory.filter{it.page.user==confirmed};toolPage=editor;toolPath=editor!!.source;toolDraft=editorDraft.mapValues{(_,fields)->fields.filterKeys{!it.contains("password",true)}};toolUploads=editorUploads;toolUncertain=uncertain;screen="nativeTools";notice="Signed in. Your unsaved editor was kept."}else screen = "home"
     }
-    fun logout() { clearAccountEditor(); entitySubscriptions.clear();entitySubscriptionPending.clear();++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision;sessionJob?.cancel(); loadJob?.cancel(); archive.logout(); username = null; commentsPage=null; commentsWork="";commentForm=null;commentDraft="";commentEmail="";++commentFormRevision; searchListing = null; accountListing = null; archiveList=null;selected = null; chapters = emptyList(); ownWorks = false; navigate("home") }
+    fun logout() { cancelWritingPreparation();clearAccountEditor(); entitySubscriptions.clear();entitySubscriptionPending.clear();++kudosGeneration;kudosStates.clear();accountPending.clear();archiveBookmark=null;bookmarkSending=false;bookmarkUncertain=false;++bookmarkRevision;sessionJob?.cancel(); loadJob?.cancel(); archive.logout(); username = null; commentsPage=null; commentsWork="";commentForm=null;commentDraft="";commentEmail="";++commentFormRevision; searchListing = null; accountListing = null; archiveList=null;selected = null; chapters = emptyList(); ownWorks = false; navigate("home") }
     suspend fun suggestions(type: String, term: String) = withContext(Dispatchers.IO+ArchiveRequestContext()) { archive.suggest(type, term) }
     fun savePreferences(value: Preferences) {
         val code = value.language.trim().lowercase()

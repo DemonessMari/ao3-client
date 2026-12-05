@@ -1,3 +1,4 @@
+#include "followingfeeds.h"
 #include "dashboardwidget.h"
 #include "readinglibrary.h"
 #include <QPushButton>
@@ -15,6 +16,7 @@ DashboardWidget::DashboardWidget(QWidget *parent) : QWidget(parent)
     auto *search=new QPushButton("Search",body);auto *library=new QPushButton("Library",body);auto *skin=new QPushButton("App skin",body);
     for(auto *b:{search,library,skin}){b->setMinimumHeight(44);actions->addWidget(b);}
     connect(search,&QPushButton::clicked,this,&DashboardWidget::browseRequested);connect(library,&QPushButton::clicked,this,&DashboardWidget::libraryRequested);connect(skin,&QPushButton::clicked,this,&DashboardWidget::skinRequested);
+    m_followingTitle=new QLabel("Following updates",body);layout->addWidget(m_followingTitle);m_following=new QListWidget(body);m_following->setWordWrap(true);layout->addWidget(m_following);connect(m_following,&QListWidget::itemClicked,this,[this](QListWidgetItem *item){emit workRequested(item->data(Qt::UserRole).toString());});
     auto *heading=new QLabel("Recent reads",body);layout->addWidget(heading);
     m_empty=new QLabel("No recent reads.",body);m_empty->setWordWrap(true);layout->addWidget(m_empty);
     m_recent=new QListWidget(body);m_recent->setObjectName("homeRecentReads");m_recent->setMinimumHeight(160);m_recent->setMaximumHeight(360);m_recent->setWordWrap(true);layout->addWidget(m_recent);
@@ -23,6 +25,7 @@ DashboardWidget::DashboardWidget(QWidget *parent) : QWidget(parent)
     layout->addStretch();refreshLibrary();
 }
 void DashboardWidget::refreshLibrary() {
+    m_following->clear();for(const auto &value:savedFollowingUpdates()){const auto entry=value.toObject();auto *item=new QListWidgetItem(entry.value("title").toString()+"\n"+entry.value("updated").toString(),m_following);item->setData(Qt::UserRole,entry.value("target").toString().section('/',-1));item->setSizeHint(QSize(0,64));if(m_following->count()==5)break;}m_followingTitle->setVisible(m_following->count()>0);m_following->setVisible(m_following->count()>0);m_following->setFixedHeight(m_following->count()*64+4);
     const auto entries=ReadingLibrary().entries();int offline=0,favorites=0;m_recent->clear();
     for(const auto &value:entries){const auto entry=value.toObject();offline+=entry.value("offline").toBool();favorites+=entry.value("favorite").toBool();if(m_recent->count()<5){const auto work=ReadingLibrary::work(entry);auto *item=new QListWidgetItem(work.title+"\nby "+work.author+(entry.value("offline").toBool()?" · Offline":""),m_recent);item->setData(Qt::UserRole,work.id);item->setSizeHint(QSize(0,64));}}
     m_recent->setFixedHeight(m_recent->count()*64+4);

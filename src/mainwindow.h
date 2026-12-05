@@ -1,3 +1,6 @@
+class WritingWidget;
+class MailWidget;
+class NewsWidget;
 #pragma once
 
 #include <QMainWindow>
@@ -49,6 +52,8 @@ private slots:
     void showSearchView(int page = 1);
     void showDashboard();
     void showUserWorks();
+    void showWriting();
+    void applyWritingToTools();
     void showAccountReadings(bool later);
     void showLoginView();
 
@@ -63,6 +68,12 @@ private:
     QString commentDraftTarget() const;
     void showNativeTools(const QString &path,bool reload=false);
     void renderNativeTools();
+    WritingWidget *m_writingWidget=nullptr;
+    MailWidget *m_mailWidget=nullptr;
+    NewsWidget *m_newsWidget=nullptr;
+    QMap<QString,QStringList> m_writingForPosting;
+    QString m_writingPostingOwner;
+    bool m_writingReplaceAllowed=false;
     QWidget *m_toolsWidget=nullptr;
     QVBoxLayout *m_toolsLayout=nullptr;
     ToolPage m_tools;

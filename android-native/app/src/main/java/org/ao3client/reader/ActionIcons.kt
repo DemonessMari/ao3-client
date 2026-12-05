@@ -78,7 +78,11 @@ internal object ActionIcons {
     val books=outline("Library"){moveTo(2f,3f);lineTo(7f,3f);lineTo(7f,21f);lineTo(2f,21f);close();moveTo(9f,3f);lineTo(14f,3f);lineTo(14f,21f);lineTo(9f,21f);close();moveTo(16f,4f);lineTo(20f,3f);lineTo(23f,20f);lineTo(19f,21f);close();moveTo(3f,7f);lineTo(6f,7f);moveTo(10f,7f);lineTo(13f,7f)}
     val manage=outline("Manage works"){moveTo(14f,3f);curveTo(8f,1f,5f,7f,8f,11f);lineTo(2f,17f);curveTo(0f,20f,4f,24f,7f,21f);lineTo(13f,15f);curveTo(18f,18f,24f,13f,21f,8f);lineTo(17f,12f);lineTo(12f,7f);close()}
     val signUp=outline("Sign up"){moveTo(12f,6f);arcTo(4f,4f,0f,true,true,4f,6f);arcTo(4f,4f,0f,true,true,12f,6f);moveTo(1f,22f);curveTo(1f,11f,15f,11f,15f,22f);moveTo(19f,10f);lineTo(19f,20f);moveTo(14f,15f);lineTo(23f,15f)}
+    val news=outline("News"){moveTo(3f,3f);lineTo(21f,3f);lineTo(21f,21f);lineTo(3f,21f);close();moveTo(7f,7f);lineTo(17f,7f);moveTo(7f,11f);lineTo(11f,11f);lineTo(11f,16f);lineTo(7f,16f);close();moveTo(14f,11f);lineTo(17f,11f);moveTo(14f,15f);lineTo(17f,15f);moveTo(7f,18f);lineTo(17f,18f)}
+    val feed=outline("News feed"){moveTo(4f,20f);lineTo(4.1f,20f);moveTo(3f,12f);curveTo(9f,12f,12f,15f,12f,21f);moveTo(3f,4f);curveTo(14f,4f,21f,11f,21f,22f)}
     fun forLabel(label:String):ImageVector? {val value=label.trim().lowercase(java.util.Locale.ROOT);return when {
+        value=="news" || value=="ao3 news"->news
+        value=="news feed"->feed
         value=="system"->Icons.Outlined.Settings
         value=="sepia"->tint
         value=="author notes"->notes
@@ -125,7 +129,8 @@ internal object ActionIcons {
         value=="assignments"->checklist
         value=="claims"->flag
         value=="invitations"->invite
-        value=="inbox"->inbox
+        value=="mail" || value=="webmail" || value=="open mail app"->Icons.Outlined.MailOutline
+        value=="ao3 inbox" || value=="inbox"->inbox
         value=="co-creator requests"->people
         value=="light"->sun
         value=="dark"->moon

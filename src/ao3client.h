@@ -29,6 +29,7 @@ class AO3Client : public QObject {
 public:
     explicit AO3Client(LoginManager *loginManager, QObject *parent = nullptr);
 
+    QNetworkAccessManager *publicNetwork(QObject *parent){return new RateLimitedNetworkManager(m_networkCooldown,parent);}
     void search(const QString &query, int page = 1, const SearchFilters &filters = {});
     void fetchSearchOptions();
     void discardToolsRequest(){++m_toolsRevision;}

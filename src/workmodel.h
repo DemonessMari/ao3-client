@@ -70,6 +70,7 @@ struct AuthorProfile {
     QString title;
     QString details;
     QString biography;
+    QString biographyHtml;
     QString error;
     QString avatarUrl;
     QString avatarAlt;

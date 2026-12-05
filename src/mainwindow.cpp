@@ -1,3 +1,7 @@
+#include "newswidget.h"
+#include "mailwidget.h"
+#include "writingwidget.h"
+#include "pagecontent.h"
 #include "commanddecoration.h"
 #include "localprofilepicture.h"
 #include "storagedialog.h"
@@ -69,7 +73,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
 
-    connect(m_reader,&ReaderWidget::storageRequested,this,[this]{if(m_toolSending || m_commentSending){onError("Wait for the current submission to finish before managing local drafts.");return;}saveLocalDrafts();showStorageDialog(this,m_loginManager->isLoggedIn()?m_loginManager->username():QString(),[this]{m_client->invalidateAvatars();},[this]{m_draftTimer->stop();m_toolDraft.clear();m_toolUploads.clear();m_toolsHistory.clear();m_tools={};if(m_toolsWidget)renderNativeTools();m_commentEditor->hide();m_commentDraft->clear();});refreshLibrary();});
+    connect(m_reader,&ReaderWidget::storageRequested,this,[this]{if(m_toolSending || m_commentSending){onError("Wait for the current submission to finish before managing local drafts.");return;}saveLocalDrafts();showStorageDialog(this,m_loginManager->isLoggedIn()?m_loginManager->username():QString(),[this]{m_client->invalidateAvatars();},[this]{m_draftTimer->stop();if(m_writingWidget)m_writingWidget->discardCurrent();m_writingForPosting.clear();m_toolDraft.clear();m_toolUploads.clear();m_toolsHistory.clear();m_tools={};if(m_toolsWidget)renderNativeTools();m_commentEditor->hide();m_commentDraft->clear();});refreshLibrary();});
     connect(m_client, &AO3Client::searchOptionsFetched, this, [this](const SearchOptions &options) {
         m_filterChoicesLoaded = options.error.isEmpty();
         m_filterPanel->setOptions(options);
@@ -219,7 +223,7 @@ MainWindow::MainWindow(QWidget *parent)
         if(profile.username != m_profileUsername) return;
         m_profileAvatar->setAccessibleName(profile.avatarAlt.isEmpty()?"Profile picture for "+profile.username:profile.avatarAlt);
         if(profile.error.isEmpty() && !profile.avatarUrl.isEmpty())m_client->fetchProfileAvatar(profile.username,QUrl(profile.avatarUrl));
-        m_profileText->setPlainText(profile.error.isEmpty() ? profile.username + "\n\n" + profile.title + "\n\n" + profile.details + "\n\n" + (profile.biography.isEmpty() ? "No public biography provided." : profile.biography) : profile.error);
+        if(!profile.error.isEmpty())m_profileText->setPlainText(profile.error);else static_cast<PageContentBrowser*>(m_profileText)->setContent("<h2>"+profile.username.toHtmlEscaped()+"</h2><p>"+profile.title.toHtmlEscaped()+"</p><p>"+profile.details.toHtmlEscaped()+"</p>"+(profile.biographyHtml.isEmpty()?"<p>"+profile.biography.toHtmlEscaped()+"</p>":profile.biographyHtml),QUrl("https://archiveofourown.org/users/"+profile.username+"/profile"));
     });
     connect(m_client,&AO3Client::profileAvatarFetched,this,[this](const QString &username,const QImage &image){if(username==m_profileUsername && !image.isNull()){const auto local=username==m_loginManager->username()?LocalProfilePicture::load(username):QImage();const auto shown=local.isNull()?image:local;m_profileAvatar->setText({});m_profileAvatar->setPixmap(QPixmap::fromImage(shown).scaled(72,72,Qt::KeepAspectRatio,Qt::SmoothTransformation));}});
     connect(m_client, &AO3Client::authorWorksFetched, this, [this](const QString &username, bool bookmarks, const SearchResult &result) {
@@ -419,6 +423,10 @@ void MainWindow::setupUI()
         navLayout->addWidget(library); connect(library, &QPushButton::clicked, this, &MainWindow::showLibrary);
     }
     navLayout->addWidget(m_navSearch);
+    auto *writingTab=makeNavBtn("Writing");navLayout->addWidget(writingTab);connect(writingTab,&QPushButton::clicked,this,&MainWindow::showWriting);
+    auto *newsTab=makeNavBtn("News");navLayout->addWidget(newsTab);connect(newsTab,&QPushButton::clicked,this,[this]{if(!m_newsWidget){m_newsWidget=new NewsWidget(m_client->publicNetwork(nullptr),m_contentStack);m_newsWidget->open=[this](const QString &target){const auto route=NativeTools::route(target,m_loginManager->username());if(!route.isEmpty()){if(QRegularExpression("^/(works/[0-9]+|users/.*|series/[0-9]+)$").match(route).hasMatch())openArchiveTarget(route);else showNativeTools(route);}};m_newsWidget->changed=[this]{m_dashboardView->refreshLibrary();};m_contentStack->addWidget(m_newsWidget);}m_contentStack->setCurrentWidget(m_newsWidget);});
+    auto *inboxButton=makeNavBtn("");setActionIcon(inboxButton,"inbox");inboxButton->setToolTip("Inbox");inboxButton->setAccessibleName("Inbox");inboxButton->setFixedWidth(40);navLayout->addWidget(inboxButton);connect(inboxButton,&QPushButton::clicked,this,[this,inboxButton]{QMenu menu(this);auto *inbox=menu.addAction("AO3 inbox");setActionIcon(inbox,"inbox",this);auto *mail=menu.addAction("Mail");setActionIcon(mail,"mail",this);const auto chosen=menu.exec(inboxButton->mapToGlobal(QPoint(0,inboxButton->height())));if(chosen==inbox){if(!m_loginManager->isLoggedIn()){showLoginView();return;}showArchiveList("inbox");}else if(chosen==mail){if(!m_mailWidget){m_mailWidget=new MailWidget(m_contentStack);m_contentStack->addWidget(m_mailWidget);}m_contentStack->setCurrentWidget(m_mailWidget);}});
+
     navLayout->addWidget(m_navWorks);
     m_navWorks->hide();
 
@@ -483,6 +491,7 @@ void MainWindow::setupUI()
     m_navLogout->hide();
 
     if (mobileUi()) {
+        for(auto *extra:{writingTab,newsTab,inboxButton}){navLayout->removeWidget(extra);extra->hide();}
         readingSettings->setText(QStringLiteral("Settings"));
         m_navWorks->setText(QStringLiteral("My works")); m_navWorks->show();
         navLayout->setContentsMargins(4, 4, 4, 4); navLayout->setSpacing(0);
@@ -749,7 +758,7 @@ void MainWindow::setupUI()
     m_profileSubscription=new QPushButton("Subscribe to author",m_profilePage);m_profileSubscription->hide();profileActions->addWidget(m_profileSubscription);connect(m_profileSubscription,&QPushButton::clicked,this,[this]{m_profileSubscription->setEnabled(false);m_client->entitySubscription("User",m_profileUsername,!m_profileSubscription->property("subscribed").toBool());});
     profileActions->addWidget(authorWorks); profileActions->addWidget(authorBookmarks); profileLayout->addLayout(profileActions);
     for(const auto &action:QStringList{"Edit profile","Pseuds","Mute","Block"}){auto *button=new QPushButton(action,m_profilePage);button->setProperty("accountSelfOnly",action=="Edit profile" || action=="Pseuds");button->setProperty("accountOtherOnly",action=="Mute" || action=="Block");profileActions->addWidget(button);connect(button,&QPushButton::clicked,this,[this,action]{if(action=="Edit profile"){if(m_profileUsername==m_loginManager->username())showAccountEditor("profile");else statusBar()->showMessage("You can edit your own profile.");}else if(action=="Pseuds"){if(m_profileUsername==m_loginManager->username())showArchiveList("pseuds");else openArchiveWebsite(QUrl("https://archiveofourown.org/users/"+m_profileUsername+"/pseuds"));}else showAccountEditor(action.toLower(),m_profileUsername);});}
-    m_profileText = new QTextBrowser(m_profilePage); profileLayout->addWidget(m_profileText, 1); m_contentStack->addWidget(m_profilePage);
+    m_profileText = new PageContentBrowser(m_profilePage);connect(m_profileText,&QTextBrowser::anchorClicked,this,[this](const QUrl &url){if(url.host()=="archiveofourown.org"){if(NativeTools::publicProfile(url.toString()))showProfile(url.toString());else showNativeTools(url.toString());}else QDesktopServices::openUrl(url);}); profileLayout->addWidget(m_profileText, 1); m_contentStack->addWidget(m_profilePage);
     connect(authorWorks, &QPushButton::clicked, this, [this] { showAuthorListing(false); }); connect(authorBookmarks, &QPushButton::clicked, this, [this] { showAuthorListing(true); });
     m_commentsPage=new QWidget(m_contentStack); auto *commentsLayout=new QVBoxLayout(m_commentsPage);
     auto *commentsNavigation=new QHBoxLayout; auto *commentsBack=new QPushButton("Back",m_commentsPage); commentsNavigation->addWidget(commentsBack);
@@ -838,9 +847,9 @@ void MainWindow::setupUI()
         const bool submitted=m_toolSending;m_toolSending=false;
         if(submitted && page.error.isEmpty() && !page.inProgress && !page.uncertain && !m_submittedDraftTarget.isEmpty())LocalDrafts::remove(m_tools.user,m_submittedDraftTarget);
         else if(submitted){m_tools.uncertain=page.uncertain;saveLocalDrafts();}
-        if(!page.error.isEmpty()){m_tools.error=page.error;m_tools.uncertain=page.uncertain;statusBar()->showMessage(page.error);}
+        if(!page.error.isEmpty()){m_writingForPosting.clear();m_tools.error=page.error;m_tools.uncertain=page.uncertain;statusBar()->showMessage(page.error);}
         else {m_tools=page;m_toolDraft.clear();m_toolUploads.clear();statusBar()->clearMessage();recoverLocalToolDrafts();if(m_toolRefreshAvatar && m_loginManager->isLoggedIn()){m_client->invalidateAvatars();m_client->fetchAuthorProfile(m_loginManager->username());}}m_toolRefreshAvatar=false;
-        if(m_toolsWidget)renderNativeTools();
+        if(m_toolsWidget){applyWritingToTools();renderNativeTools();}
     });
     connect(m_client,&AO3Client::accountFormFetched,this,[this](const AccountForm &form){
         if(form.kind!=m_accountFormKind || form.id!=m_accountFormId || m_contentStack->currentWidget()!=m_accountEditor)return;
@@ -1027,6 +1036,8 @@ void MainWindow::onSessionChecked(bool valid, const UserInfo &user)
 
 void MainWindow::onLogout()
 {
+    m_writingForPosting.clear();m_writingReplaceAllowed=false;
+    if(m_writingWidget && !m_writingWidget->flush()){QMessageBox::warning(this,"Draft not saved","Could not save your writing draft. Export it before signing out.");return;}
     updateSavedCopy.clear();saveLocalDrafts();
     m_accountForm={};m_accountDraft.clear();m_accountSending=false;m_accountUncertain=false;m_accountFormMessage.clear();
     if (m_contentStack->currentWidget() == m_reader) closeReader();
@@ -1229,6 +1240,7 @@ void MainWindow::layoutDesktopHeader()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if(m_writingWidget && !m_writingWidget->flush()){QMessageBox::warning(this,"Draft not saved","Could not save your writing draft. Export it before closing.");event->ignore();return;}
     bool changed=m_tools.inProgress;
     for(const auto &entry:m_toolsHistory)changed |= NativeTools::dirty(entry.page,entry.draft,entry.uploads);
     for(const auto &form:m_tools.forms)for(const auto &field:form.fields)changed |= m_toolDraft.value(form.key).value(field.name,field.values)!=field.values;
@@ -1356,6 +1368,19 @@ void MainWindow::showAuthorListing(bool bookmarks)
     statusBar()->showMessage(m_listingAuthor + (bookmarks ? " · Public AO3 bookmarks" : " · Works")); m_client->fetchAuthorWorks(m_listingAuthor, 1, bookmarks);
 }
 
+void MainWindow::showWriting(){
+ if(!m_writingWidget){m_writingWidget=new WritingWidget(m_contentStack);m_contentStack->addWidget(m_writingWidget);m_writingWidget->serverDrafts=[this]{if(!m_loginManager->isLoggedIn()){showLoginView();return;}showNativeTools("/users/"+m_loginManager->username()+"/works/drafts");};
+ m_writingWidget->prepare=[this](const QString &title,const QString &summary,const QString &body){if(!m_loginManager->isLoggedIn()){QMessageBox::information(this,"Sign in","Sign in before preparing a work for AO3.");return;}if(m_tools.source=="/works/new" && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads) && QMessageBox::question(this,"Replace posting draft?","Replace the unsent text in the posting form with this local draft?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+ m_writingReplaceAllowed=m_tools.source=="/works/new" && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads);m_writingPostingOwner=m_loginManager->username();m_writingForPosting={{"title",{title}},{"summary",{summary}},{"content",{body}}};showNativeTools("/works/new");if(m_contentStack->currentWidget()!=m_toolsWidget || m_toolsPath!="/works/new")m_writingForPosting.clear();else if(m_tools.source=="/works/new"){applyWritingToTools();renderNativeTools();}};}
+ if(m_writingWidget->setOwner(m_loginManager->isLoggedIn()?m_loginManager->username():QString())){if(m_contentStack->currentWidget()==m_reader)m_reader->saveProgress();m_contentStack->setCurrentWidget(m_writingWidget);}
+}
+void MainWindow::applyWritingToTools(){
+ if(m_writingForPosting.isEmpty() || m_tools.source.section('?',0,0)!="/works/new" || m_tools.user!=m_writingPostingOwner || m_loginManager->username()!=m_writingPostingOwner)return;
+ if(!m_writingReplaceAllowed && NativeTools::dirty(m_tools,m_toolDraft,m_toolUploads) && QMessageBox::question(this,"Replace posting draft?","Replace the recovered unsent text in the posting form with this local draft?",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes){m_writingForPosting.clear();return;}m_writingReplaceAllowed=false;
+ for(const auto &form:m_tools.forms)for(const auto &field:form.fields){QString key;if(field.name=="work[title]")key="title";else if(field.name=="work[summary]")key="summary";else if(field.name.endsWith("[content]") && (field.name.startsWith("work[") || field.name.startsWith("chapter[")))key="content";if(!key.isEmpty())m_toolDraft[form.key][field.name]=m_writingForPosting.value(key);}
+ m_writingForPosting.clear();m_draftTimer->start();statusBar()->showMessage("Draft ready for review");
+}
+
 void MainWindow::showNativeTools(const QString &path,bool reload)
 {
     saveLocalDrafts();
@@ -1392,6 +1417,11 @@ void MainWindow::renderNativeTools()
     if(!m_tools.download.filename.isEmpty()){
         auto *save=new QPushButton("Save export",m_toolsWidget);m_toolsLayout->addWidget(save);connect(save,&QPushButton::clicked,this,[this]{const auto file=m_tools.download;const auto path=QFileDialog::getSaveFileName(this,"Save AO3 export",QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)+"/"+file.filename);if(path.isEmpty())return;QSaveFile output(path);if(!output.open(QIODevice::WriteOnly) || output.write(file.bytes)!=file.bytes.size() || !output.commit()){statusBar()->showMessage("Could not save this export.");return;}statusBar()->showMessage("Export saved.");});
     }
+    if(!m_tools.contentHtml.isEmpty() || !m_tools.text.isEmpty()){
+        auto *content=new PageContentBrowser(m_toolsWidget);content->setObjectName("nativePageContent");content->setFrameShape(QFrame::NoFrame);content->setMinimumHeight(m_tools.forms.isEmpty()?450:250);content->setMaximumHeight(m_tools.forms.isEmpty()?16777215:600);
+        if(!m_tools.contentHtml.isEmpty())content->setContent(m_tools.contentHtml,QUrl("https://archiveofourown.org"+m_tools.source));else content->setPlainText(m_tools.text);
+        connect(content,&QTextBrowser::anchorClicked,this,[this](const QUrl &url){if(url.host()!="archiveofourown.org"){QDesktopServices::openUrl(url);}else if(NativeTools::publicProfile(url.toString()))showProfile(url.toString());else showNativeTools(url.toString());});m_toolsLayout->addWidget(content,m_tools.forms.isEmpty()?1:0);
+    }
     for(const auto &form:m_tools.forms) {
         auto *group=new QGroupBox(form.title,m_toolsWidget);auto *layout=new QVBoxLayout(group);auto *body=new QWidget(group);auto *fields=new QVBoxLayout(body);fields->setContentsMargins(0,0,0,0);layout->addWidget(body);
         group->setCheckable(m_tools.forms.size()>1);group->setChecked(m_tools.forms.size()==1 || m_toolExpanded.contains(form.key));body->setVisible(m_tools.forms.size()==1 || group->isChecked());connect(group,&QGroupBox::toggled,this,[this,key=form.key,body](bool checked){body->setVisible(checked);if(checked)m_toolExpanded.insert(key);else m_toolExpanded.remove(key);});
@@ -1420,14 +1450,14 @@ void MainWindow::renderNativeTools()
         group->setEnabled(!m_toolSending);m_toolsLayout->addWidget(group);
     }
     if(!m_tools.links.isEmpty()) {
-        text("Pages and actions");auto *find=new QLineEdit(m_toolsWidget);find->setPlaceholderText("Find page or action");m_toolsLayout->addWidget(find);auto *list=new QListWidget(m_toolsWidget);list->setMaximumHeight(300);m_toolsLayout->addWidget(list);
+        auto *linksGroup=new QGroupBox("Related pages",m_toolsWidget);linksGroup->setCheckable(true);linksGroup->setChecked(false);auto *linksLayout=new QVBoxLayout(linksGroup);auto *linksBody=new QWidget(linksGroup);auto *linkItems=new QVBoxLayout(linksBody);linkItems->setContentsMargins(0,0,0,0);linksLayout->addWidget(linksBody);linksBody->hide();connect(linksGroup,&QGroupBox::toggled,linksBody,&QWidget::setVisible);m_toolsLayout->addWidget(linksGroup);auto *find=new QLineEdit(m_toolsWidget);find->setPlaceholderText("Find page or action");linkItems->addWidget(find);auto *list=new QListWidget(linksBody);list->setMaximumHeight(300);linkItems->addWidget(list);
         for(const auto &link:m_tools.links){auto *item=new QListWidgetItem(link.first+(QUrl(link.second).host().isEmpty()?QString():" ("+QUrl(link.second).host()+")"),list);item->setToolTip(link.second);item->setData(Qt::UserRole,link.second);}
-        auto *open=new QPushButton("Open",m_toolsWidget);open->setEnabled(false);m_toolsLayout->addWidget(open);
+        auto *open=new QPushButton("Open",linksBody);open->setEnabled(false);linkItems->addWidget(open);
         connect(find,&QLineEdit::textChanged,list,[list,open](const QString &term){for(int i=0;i<list->count();++i)list->item(i)->setHidden(!list->item(i)->text().contains(term,Qt::CaseInsensitive));if(list->currentItem() && list->currentItem()->isHidden()){list->clearSelection();list->setCurrentRow(-1);}open->setEnabled(list->currentItem()!=nullptr);});
         auto navigate=[this](const QString &path){const QUrl url(path);if(!url.host().isEmpty() && url.host()!="archiveofourown.org"){if(!QDesktopServices::openUrl(url))statusBar()->showMessage("Could not open this link.");}else if(NativeTools::publicProfile(path))showProfile(path);else showNativeTools(path);};
         connect(list,&QListWidget::currentRowChanged,open,[list,open]{open->setEnabled(list->currentItem()!=nullptr);});connect(open,&QPushButton::clicked,this,[list,navigate]{if(list->currentItem())navigate(list->currentItem()->data(Qt::UserRole).toString());});connect(list,&QListWidget::itemActivated,this,[navigate](QListWidgetItem *item){navigate(item->data(Qt::UserRole).toString());});
     }
-    if(!m_tools.text.isEmpty()){auto *preview=new QTextBrowser(m_toolsWidget);preview->setPlainText(m_tools.text);preview->setMinimumHeight(250);preview->setMaximumHeight(600);m_toolsLayout->addWidget(preview);}
+
     m_toolsLayout->addStretch();
 }
 

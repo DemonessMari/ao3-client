@@ -1,3 +1,4 @@
+#include "pagecontent.h"
 #include "accessibility.h"
 #include "actionicon.h"
 #include "readerspeech.h"
@@ -158,7 +159,7 @@ ReaderWidget::ReaderWidget(QWidget *parent) : QWidget(parent), m_translator(new 
     layout->addLayout(translation);
     layout->addWidget(m_status);
     auto *page = new QHBoxLayout;
-    page->addStretch(); m_browser = new QTextBrowser(this); m_browser->setOpenExternalLinks(true); m_browser->setMaximumWidth(1000);
+    page->addStretch(); m_browser = new PageContentBrowser(this); m_browser->setOpenLinks(true);m_browser->setOpenExternalLinks(true); m_browser->setMaximumWidth(1000);
     m_browser->setStyleSheet(QStringLiteral("QTextBrowser { background: #faf8f3; color: #292723; border: 1px solid #ddd7ce; padding: 24px; }"));
     m_book = new BookView(this); m_book->setMaximumWidth(1000); m_book->hide();
     page->addWidget(m_book, 1);
@@ -394,6 +395,8 @@ void ReaderWidget::renderText(const QString &text, double fraction)
             QTextCursor range(m_browser->document()); range.setPosition(span.start); range.setPosition(span.end,QTextCursor::KeepAnchor); range.mergeCharFormat(style);
         }
     }
+    static_cast<PageContentBrowser*>(m_browser)->imagesChanged=[this,revision]{if(revision==m_renderRevision && m_bookMode)m_book->setContent(m_browser->document(),m_book->fraction(),m_browser->palette().color(QPalette::Base),m_browser->palette().color(QPalette::Text));};
+    if(m_index>=0 && m_index<m_chapters.size() && text==m_chapters[m_index].text && m_chapters[m_index].html.contains(QRegularExpression("<img\\b",QRegularExpression::CaseInsensitiveOption)))static_cast<PageContentBrowser*>(m_browser)->setContent(m_chapters[m_index].html,QUrl("https://archiveofourown.org/works/"+m_work.id));
     QTextCursor cursor(m_browser->document());
     cursor.select(QTextCursor::Document);
     QTextBlockFormat block;

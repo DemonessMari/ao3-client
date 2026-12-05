@@ -39,5 +39,6 @@ internal class LocalDrafts(private val root:File) {
             if(record.optString("owner")==owner){val fields=record.optJSONObject("fields") ?: return@forEach;val safe=JSONObject();fields.keys().asSequence().filter(::recoverableDraftField).forEach{safe.put(it,fields.getJSONArray(it))};drafts.put(JSONObject().put("target",record.optString("target")).put("fields",safe).put("uncertain",record.optBoolean("uncertain")))}
         };return JSONObject().put("format","ao3-client-local-drafts").put("version",1).put("drafts",drafts)
     }
+    @Synchronized fun writing(owner:String):List<LocalDraft> = root.listFiles().orEmpty().filter{it.name.matches(Regex("[0-9a-f]{64}\\.json"))}.sortedByDescending{it.lastModified()}.mapNotNull{file->val value=runCatching{JSONObject(file.readText())}.getOrNull() ?: return@mapNotNull null;val target=value.optString("target");if(value.optString("owner")==owner && target.matches(Regex("writing\\|[0-9a-f-]{36}")))load(owner,target) else null}
     @Synchronized fun clear(owner:String){root.listFiles().orEmpty().filter{it.name.matches(Regex("[0-9a-f]{64}\\.json"))}.forEach{file->if(runCatching{JSONObject(file.readText()).optString("owner")==owner}.getOrDefault(false))check(file.delete()){"Could not remove saved draft"}}}
 }

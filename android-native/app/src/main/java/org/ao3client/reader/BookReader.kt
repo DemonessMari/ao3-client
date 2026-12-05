@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
-internal data class BookPage(val offset: Int, val text: String)
+internal data class BookPage(val offset: Int, val text: String,val image:String?=null)
 internal fun paginateBook(text: String, fit: (String) -> Int): List<BookPage> = paginateBookRanges(text) { chunk, _ -> fit(chunk) }
 internal fun paginateBookRanges(text: String, fit: (String,Int) -> Int): List<BookPage> {
     val pages = mutableListOf<BookPage>(); var offset = 0
@@ -37,6 +37,14 @@ internal fun paginateBookRanges(text: String, fit: (String,Int) -> Int): List<Bo
         pages += BookPage(offset, chunk.substring(0,count)); offset += count
     }
     return pages.ifEmpty { listOf(BookPage(0,"")) }
+}
+
+internal fun paginateIllustratedBook(text:String,images:List<ChapterImage>,fit:(String,Int)->Int):List<BookPage>{
+    if(images.isEmpty())return paginateBookRanges(text,fit)
+    val pages=mutableListOf<BookPage>();var cursor=0
+    fun textPages(end:Int){val raw=text.substring(cursor,end);val trimmed=raw.trim();if(trimmed.isNotEmpty()){val start=cursor+raw.indexOf(trimmed);pages+=paginateBookRanges(trimmed){chunk,offset->fit(chunk,start+offset)}.map{it.copy(offset=it.offset+start)}}}
+    for(image in images){if(image.start<cursor || image.end>text.length)continue;textPages(image.start);pages+=BookPage(image.start,text.substring(image.start,image.end),image.block.source);cursor=image.end}
+    textPages(text.length);return pages.ifEmpty{listOf(BookPage(0,""))}
 }
 
 internal fun bookContentHeight(available:Int,padding:Int,footer:Int)= (available-padding-footer).coerceAtLeast(1)
@@ -57,11 +65,12 @@ internal fun bookContentHeight(available:Int,padding:Int,footer:Int)= (available
             Text("Close the keyboard or enlarge the reading area to show a page.")
             return@BoxWithConstraints
         }
-        val pagination = produceState<List<BookPage>?>(null,text,rich,width,height,style,density.fontScale) {
+        val images=remember(vm.chapters[chapterIndex],vm.translation){if(vm.translation==null)chapterImages(vm.chapters[chapterIndex])else emptyList()}
+        val pagination = produceState<List<BookPage>?>(null,text,rich,width,height,style,density.fontScale,images) {
             value=null
             value=withContext(Dispatchers.Default) {
             val jobContext=coroutineContext
-            paginateBookRanges(text) { chunk,offset ->
+            paginateIllustratedBook(text,images) { chunk,offset ->
                 jobContext.ensureActive()
                 val layout = measurer.measure(rich.subSequence(offset,offset+chunk.length), style, constraints = Constraints(minWidth = width,maxWidth = width), maxLines = (height/linePixels).toInt()+3)
                 val line = (0 until layout.lineCount).lastOrNull { layout.getLineBottom(it) <= height } ?: 0
@@ -73,7 +82,7 @@ internal fun bookContentHeight(available:Int,padding:Int,footer:Int)= (available
         if(pages==null) { Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }; return@BoxWithConstraints }
         val starts = remember(text) { var cursor=0; paragraphs.map { p -> text.indexOf(p,cursor).coerceAtLeast(cursor).also { cursor=it+p.length } } }
         val anchor = if(vm.bookOffset >= 0) vm.bookOffset else starts.getOrElse(vm.positionIndex) { 0 }
-        key(text,rich,width,height,style,vm.readerRevision,vm.chapter) {
+        key(text,rich,width,height,style,vm.readerRevision,vm.chapter,images) {
             CurlBookPages(vm,pages,pages.indexOfLast { it.offset <= anchor }.coerceAtLeast(0),style,width,rich,footerMeasured={footerHeight=it}) { page ->
                 if(vm.chapter!=chapterIndex) return@CurlBookPages
                 vm.bookOffset=pages[page].offset

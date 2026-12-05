@@ -26,11 +26,13 @@ import kotlinx.coroutines.Dispatchers
     val saveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(page?.download?.mime ?: "application/octet-stream")){uri->if(uri!=null)vm.saveToolExport(pendingExport){resolver.openOutputStream(uri,"wt") ?: error("Could not open this export destination.")};pendingExport=""}
     var expanded by remember(page?.source,page?.forms){mutableStateOf(if(page?.forms?.size==1)page.forms.first().key else "")}
     var previewOpen by remember{mutableStateOf(false)}
+    var showLinks by remember(page?.source){mutableStateOf(false)}
+    val content=remember(page?.contentHtml,page?.source){page?.let{pageBlocks(it.contentHtml,it.source)}.orEmpty()}
+    fun navigate(path:String){val uri=java.net.URI(path);if(uri.host!=null && uri.host!="archiveofourown.org"){runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)))}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)}
     var pageFilter by remember(page?.source){mutableStateOf("")}
     var confirmation by remember{mutableStateOf<Pair<ToolForm,ToolSubmit>?>(null)}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         if(page!=null) {
-            item{Text(page.title,style=MaterialTheme.typography.headlineSmall)}
             item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 if(page.source.substringBefore('?').matches(Regex("/works/[0-9]+")))SkinOutlinedButton(onClick={vm.openArchiveEntry(page.source.substringBefore('?'))}){ActionLabel("Open in reader")}
                 SkinOutlinedButton(onClick={vm.openWebsite(Archive.BASE+page.source)}){ActionLabel("Open page on AO3")}
@@ -39,6 +41,9 @@ import kotlinx.coroutines.Dispatchers
             page.download?.let{file->item{SkinButton(enabled=!vm.loading,onClick={pendingExport=file.id;saveExport.launch(file.filename)}){ActionLabel("Save export")}}}
             items(page.notices){Text(it)}
             if(vm.toolUncertain)item{Text("The previous request may have completed. Check AO3 before submitting again.");MenuRow("I checked AO3; allow another submission",onClick={vm.allowToolRetry()},enabled=!vm.loading)}
+            if(content.any{it.kind=="image"})item{LabeledSwitch("Load web images",vm.loadContentImages,vm::loadContentImages)}
+            if(content.isNotEmpty())items(content){block->if(block.kind=="image")PageImage(block,vm.loadContentImages,vm.accessibility) else PageText(block,::navigate)}
+            else if(page.text.isNotBlank())items(page.text.split(Regex("\\n\\s*\\n")).filter{it.isNotBlank()}){androidx.compose.foundation.text.selection.SelectionContainer{Text(it,style=MaterialTheme.typography.bodyLarge)}}
             items(page.forms,key={it.key}){form->
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(page.forms.size>1)MenuRow(title=form.title,onClick={expanded=if(expanded==form.key)"" else form.key},trailing={ExpansionIcon(expanded==form.key)})
@@ -47,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
                             val values=vm.toolDraft[form.key]?.get(field.name) ?: field.values
                             fun update(v:List<String>){vm.editToolField(form.key,field.name,v)}
                             when(field.type) {
-                                "area"->if(AuthoringText.field(field.name))AuthoringEditor(form.key,field,values.firstOrNull().orEmpty(),!vm.toolSending,authoringTypeface(vm)){update(listOf(it))} else AccountFieldControl(form.key,field,values,!vm.toolSending,::update)
+                                "area"->if(AuthoringText.field(field.name))AuthoringEditor(form.key,field,values.firstOrNull().orEmpty(),!vm.toolSending,authoringTypeface(vm),update={update(listOf(it))}) else AccountFieldControl(form.key,field,values,!vm.toolSending,::update)
                                 "file"->ToolFileControl(vm,form,field)
                                 "password"->SkinOutlinedTextField(values.firstOrNull().orEmpty(),{update(listOf(it))},Modifier.fillMaxWidth(),enabled=!vm.toolSending,label={Text(field.label)},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
                                 else->{val suggestion=when{field.name.contains("fandom",true)->"fandom";field.name.contains("character",true)->"character";field.name.contains("relationship",true)->"relationship";field.name.contains("freeform",true) || field.name.endsWith("[tag_string]")->"tag";else->null};if(field.type=="text" && suggestion!=null && !vm.toolSending)FilterControl(FilterField(field.name,field.label,suggestion=suggestion),values,::update,vm) else AccountFieldControl(form.key,field,values,!vm.toolSending,::update)}
@@ -63,11 +68,9 @@ import kotlinx.coroutines.Dispatchers
                     }
                 }
             }
-            if(page.links.isNotEmpty())item{Text("Pages and actions",style=MaterialTheme.typography.titleMedium)}
-            if(page.links.size>8)item{SkinOutlinedTextField(pageFilter,{pageFilter=it},Modifier.fillMaxWidth(),label={Text("Find page or action")},singleLine=true)}
-            items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->val external=java.net.URI(path).host?.takeIf{it!="archiveofourown.org"};MenuRow(label,icon=ActionIcons.forLabel(label) ?: ActionIcons.link,supportingText=external.orEmpty(),onClick={if(external!=null){try{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:android.content.ActivityNotFoundException){vm.error="No app can open this link."}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)},enabled=!vm.toolSending)}
-            if(page.text.isNotBlank())item{HorizontalDivider()}
-            if(page.text.isNotBlank())items(page.text.chunked(8000)){androidx.compose.foundation.text.selection.SelectionContainer{Text(it)}}
+            if(page.links.isNotEmpty())item{MenuRow("Related pages · ${page.links.size}",onClick={showLinks=!showLinks},trailing={ExpansionIcon(showLinks)})}
+            if(showLinks && page.links.size>8)item{SkinOutlinedTextField(pageFilter,{pageFilter=it},Modifier.fillMaxWidth(),label={Text("Find page or action")},singleLine=true)}
+            if(showLinks)items(page.links.filter{it.first.contains(pageFilter,true)}){(label,path)->val external=java.net.URI(path).host?.takeIf{it!="archiveofourown.org"};MenuRow(label,icon=ActionIcons.forLabel(label) ?: ActionIcons.link,supportingText=external.orEmpty(),onClick={if(external!=null){try{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(path)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}catch(_:android.content.ActivityNotFoundException){vm.error="No app can open this link."}}else if(NativeTools.publicProfile(path))vm.showProfile(path) else vm.showTools(path)},enabled=!vm.toolSending)}
         }
         item{SkinOutlinedButton(onClick={vm.showTools(page?.source ?: vm.toolPath,true)},enabled=!vm.toolSending && !vm.loading){ActionLabel("Reload from AO3")}}
     }

@@ -66,6 +66,8 @@ public:explicit ActionIconEngine(QString name,QPalette colors=QApplication::pale
         else if(kind=="blocked"){p->drawEllipse(QRectF(2,2,20,20));p->drawLine(5,5,19,19);}
         else if(kind=="muted"){QPolygonF speaker;speaker<<QPointF(3,9)<<QPointF(7,9)<<QPointF(12,4)<<QPointF(12,20)<<QPointF(7,15)<<QPointF(3,15);p->drawPolygon(speaker);p->drawLine(17,9,23,15);p->drawLine(23,9,17,15);}
         else if(kind=="publish"){QPolygonF plane;plane<<QPointF(3,3)<<QPointF(21,12)<<QPointF(3,21)<<QPointF(7,12);p->drawPolygon(plane);p->drawLine(7,12,21,12);}
+        else if(kind=="news"){p->drawRect(3,3,18,18);p->drawLine(7,7,17,7);p->drawRect(7,11,4,5);p->drawLine(14,11,17,11);p->drawLine(14,15,17,15);p->drawLine(7,18,17,18);}
+        else if(kind=="feed"){p->drawPoint(4,20);p->drawArc(QRectF(-6,12,18,18),0,90*16);p->drawArc(QRectF(-14,4,36,36),0,90*16);}
         else if(kind=="tint"){QPainterPath drop;drop.moveTo(12,2);drop.cubicTo(9,7,4,11,4,15);drop.cubicTo(4,25,20,25,20,15);drop.cubicTo(20,11,15,7,12,2);p->drawPath(drop);p->drawArc(QRectF(8,13,6,6),180*16,150*16);}
         else if(kind=="notes"){QPolygonF note;note<<QPointF(3,3)<<QPointF(21,3)<<QPointF(21,15)<<QPointF(15,21)<<QPointF(3,21);p->drawPolygon(note);p->drawLine(15,21,15,15);p->drawLine(15,15,21,15);p->drawLine(7,8,17,8);p->drawLine(7,12,13,12);}
         else if(kind=="formatting"){p->drawRect(3,2,18,20);p->drawLine(7,6,17,6);p->drawLine(12,6,12,14);p->drawLine(9,14,15,14);p->drawLine(7,18,17,18);}

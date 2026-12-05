@@ -43,11 +43,11 @@
 namespace {
 bool publicImage(const QUrl &url);
 class ReadingRequests final:public QWebEngineUrlRequestInterceptor {
-public:using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;QUrl document;std::atomic_bool external{false};
+public:using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;QUrl document;std::atomic_bool external{false},images{false};
     void interceptRequest(QWebEngineUrlRequestInfo &info)override {
         const auto type=info.resourceType();
         if(info.requestUrl().adjusted(QUrl::RemoveFragment)==document || info.requestUrl().scheme()=="data" || info.requestUrl().scheme()=="about")return;
-        if(external && (info.requestMethod()=="GET" || info.requestMethod()=="HEAD") && (type==QWebEngineUrlRequestInfo::ResourceTypeStylesheet || type==QWebEngineUrlRequestInfo::ResourceTypeImage || type==QWebEngineUrlRequestInfo::ResourceTypeFontResource || type==QWebEngineUrlRequestInfo::ResourceTypeMedia) && publicImage(info.requestUrl())){info.setHttpHeader("Cookie","");return;}
+        if((external || (images && type==QWebEngineUrlRequestInfo::ResourceTypeImage)) && (info.requestMethod()=="GET" || info.requestMethod()=="HEAD") && (type==QWebEngineUrlRequestInfo::ResourceTypeStylesheet || type==QWebEngineUrlRequestInfo::ResourceTypeImage || type==QWebEngineUrlRequestInfo::ResourceTypeFontResource || type==QWebEngineUrlRequestInfo::ResourceTypeMedia) && publicImage(info.requestUrl())){info.setHttpHeader("Cookie","");return;}
         info.block(true);
     }
 };
@@ -132,16 +132,16 @@ FormattedPosition showFormattedReader(QWidget *parent,const Work &work,const QVe
     QObject::connect(page,&QWebEnginePage::scrollPositionChanged,&dialog,[&](const QPointF &position){if(restoring)return;const auto range=page->contentsSize().height()-view.height();if(range>0){fraction=qBound(0.0,position.y()/range,1.0);if(persistProgress)QSettings().setValue(progressKey+QString::number(chapter.currentIndex()),fraction);}});
     QObject::connect(&view,&QWebEngineView::loadFinished,&dialog,[&](bool ok){if(ok){const auto revision=renderRevision;QTimer::singleShot(150,&dialog,[&,revision]{if(revision==renderRevision)restoring=false;});}});
     auto render=[&]{
-        restoring=true;++renderRevision;const int i=chapter.currentIndex();previous.setEnabled(i>0);next.setEnabled(i+1<chapters.size());const auto &c=chapters[i];page->players=readingEmbedTargets(c.html);
+        requests.images=QSettings().value("reader/loadContentImages",true).toBool();view.settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,requests.images || requests.external);restoring=true;++renderRevision;const int i=chapter.currentIndex();previous.setEnabled(i>0);next.setEnabled(i+1<chapters.size());const auto &c=chapters[i];page->players=readingEmbedTargets(c.html);
         fraction=persistProgress?QSettings().value(progressKey+QString::number(i),QSettings().value("readingProgress/"+work.id+"/positions/"+QString::number(i),0.0)).toDouble():0.0;
         auto *reader=parent?parent->findChild<QTextBrowser *>():nullptr;const auto palette=reader?reader->palette():parent?parent->palette():QApplication::palette();
-        auto html=formattedDocument(c.html.isEmpty()?c.text.toHtmlEscaped().replace("\n","<br>"):c.html,c.workCss,palette.color(reader?QPalette::Base:QPalette::Window).name(),palette.color(reader?QPalette::Text:QPalette::WindowText).name(),fontSize.value()*4/3,QSettings().value("reader/lineSpacing",160).toDouble()/100,QSettings().value("reader/margin",24).toInt(),workSkin.isChecked(),fontBytes,family,external.isChecked());
+        auto html=formattedDocument(c.html.isEmpty()?c.text.toHtmlEscaped().replace("\n","<br>"):c.html,c.workCss,palette.color(reader?QPalette::Base:QPalette::Window).name(),palette.color(reader?QPalette::Text:QPalette::WindowText).name(),fontSize.value()*4/3,QSettings().value("reader/lineSpacing",160).toDouble()/100,QSettings().value("reader/margin",24).toInt(),workSkin.isChecked(),fontBytes,family,external.isChecked(),requests.images);
         const QRegularExpression blocks("<(?:p|h[1-6]|li|tr|br)\\b",QRegularExpression::CaseInsensitiveOption);auto matches=blocks.globalMatch(html,html.indexOf("<body>"));QVector<int> starts;while(matches.hasNext())starts.append(matches.next().capturedStart());
         const auto index=qBound(0,qRound(fraction*qMax(0,int(starts.size())-1)),qMax(0,int(starts.size())-1));auto location=documentUrl;
         if(fraction>0 && !starts.isEmpty()){const auto id="ao3-client-reading-position-"+QString::number(QRandomGenerator::global()->generate64(),16);html.insert(starts[index],"<span id=\""+QString(id)+"\"></span>");location.setFragment(id);}
         QSaveFile file(documentUrl.toLocalFile());if(!file.open(QIODevice::WriteOnly))return;file.setPermissions(QFile::ReadOwner|QFile::WriteOwner);file.write(html.toUtf8());if(file.commit())view.load(location);
     };
-    QObject::connect(&external,&QCheckBox::toggled,&dialog,[&](bool enabled){if(enabled && QMessageBox::question(&dialog,"Load external content?","Images, styles and media will contact their hosts. Continue?")!=QMessageBox::Yes){external.setChecked(false);return;}requests.external=enabled;view.settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,enabled);render();});
+    QObject::connect(&external,&QCheckBox::toggled,&dialog,[&](bool enabled){if(enabled && QMessageBox::question(&dialog,"Load external content?","Styles, fonts and media will contact their hosts. Continue?")!=QMessageBox::Yes){external.setChecked(false);return;}requests.external=enabled;view.settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,enabled);render();});
     auto *adjustments=accessibilityControls(&dialog,[&]{render();},true);adjustments->hide();layout.insertWidget(2,adjustments);QPushButton imageOptions("Image adjustments");appearance.addWidget(&imageOptions);QObject::connect(&imageOptions,&QPushButton::clicked,&dialog,[=]{adjustments->setVisible(!adjustments->isVisible());});
     QObject::connect(&chapter,&QComboBox::currentIndexChanged,&dialog,[&]{render();});QObject::connect(&workSkin,&QCheckBox::toggled,&dialog,[&]{QSettings().setValue("reader/formattedWorkSkin",workSkin.isChecked());render();});QObject::connect(&fontSize,&QSpinBox::valueChanged,&dialog,[&]{QSettings().setValue("reader/fontSize",fontSize.value());render();});QObject::connect(&previous,&QPushButton::clicked,&dialog,[&]{chapter.setCurrentIndex(chapter.currentIndex()-1);});QObject::connect(&next,&QPushButton::clicked,&dialog,[&]{chapter.setCurrentIndex(chapter.currentIndex()+1);});render();dialog.exec();
     return {chapter.currentIndex(),fraction};

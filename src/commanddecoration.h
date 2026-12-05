@@ -7,6 +7,7 @@
 #include <QPointer>
 inline QString commandIcon(const QString &label){
  const auto t=label.toLower().trimmed();
+ if(t=="news" || t=="ao3 news")return "news";if(t=="news feed")return "feed";
  if(t=="edit profile" || t=="edit")return "edit";
  if(t=="sepia")return "tint";if(t=="author notes")return "notes";
  if(t=="show original")return "undo";

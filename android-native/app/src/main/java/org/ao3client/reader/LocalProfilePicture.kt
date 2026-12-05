@@ -34,7 +34,7 @@ internal class LocalProfilePictures(private val root:File) {
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)vm.importLocalProfilePicture(context.contentResolver,uri)}
     LocalPictureCrop(vm)
     val image=remember(user,vm.localPictureRevision){vm.localProfilePictures.load(user)}
-    Text("Local profile picture",style=MaterialTheme.typography.titleLarge)
+    Text("Profile picture",style=MaterialTheme.typography.titleMedium)
     SkinOutlinedButton(onClick={picker.launch(arrayOf("image/*"))},enabled=!vm.localPictureImporting,modifier=Modifier.fillMaxWidth()){ActionLabel(if(vm.localPictureImporting)"Importing…" else "Choose local picture")}
     if(image!=null)SkinOutlinedButton(onClick=vm::removeLocalProfilePicture,enabled=!vm.localPictureImporting,modifier=Modifier.fillMaxWidth()){ActionLabel("Use AO3 picture")}
 }

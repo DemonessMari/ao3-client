@@ -23,6 +23,7 @@ signals:
 private:
     QLabel *m_greetingLabel;
     QLabel *m_infoLabel;
-    QListWidget *m_recent;
+    QListWidget *m_recent,*m_following;
+    QLabel *m_followingTitle;
     QLabel *m_empty;
 };

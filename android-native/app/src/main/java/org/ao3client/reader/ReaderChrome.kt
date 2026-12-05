@@ -15,9 +15,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun ReaderChapterHeader(title:String,hasNotes:Boolean,fullscreen:Boolean,onNotes:()->Unit,onExit:()->Unit) {
+@Composable internal fun ReaderChapterHeader(title:String,hasNotes:Boolean,fullscreen:Boolean,onNotes:()->Unit,onExit:()->Unit,hasImages:Boolean=false,onImages:()->Unit={}) {
     Row(Modifier.fillMaxWidth().padding(start=24.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(title,Modifier.weight(1f).padding(vertical=12.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(hasImages)IconButton(onClick=onImages){Icon(ActionIcons.picture,"View chapter images")}
         if(hasNotes)IconButton(onClick=onNotes){Icon(Icons.Default.Info,"Author notes")}
         if(fullscreen)IconButton(onClick=onExit){Icon(Icons.Default.Close,"Exit fullscreen")}
     }

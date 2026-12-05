@@ -26,7 +26,7 @@ private class AuthorEditorState(value:String){
     var last=value
 }
 
-@Composable internal fun AuthoringEditor(source:String,field:AccountField,value:String,enabled:Boolean,typeface:Typeface=Typeface.DEFAULT,update:(String)->Unit) {
+@Composable internal fun AuthoringEditor(source:String,field:AccountField,value:String,enabled:Boolean,typeface:Typeface=Typeface.DEFAULT,modifier:Modifier=Modifier,expanded:Boolean=false,update:(String)->Unit) {
     var visual by remember(source,field.name){mutableStateOf(AuthoringText.supported(value))}
     var warning by remember{mutableStateOf(false)}
     var linkDialog by remember{mutableStateOf(false)}
@@ -42,8 +42,8 @@ private class AuthorEditorState(value:String){
     val editing=remember(source,field.name){AuthorEditorState(value)}
     val onChange by rememberUpdatedState(update)
     fun changed(){editing.editor?.text?.let{val html=AuthoringText.html(it);editing.history.record(it,html);editing.last=html;onChange(editing.last)}}
-    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(field.label,style=MaterialTheme.typography.titleSmall)
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(!expanded)Text(field.label,style=MaterialTheme.typography.titleSmall)
         Row {
             FilterChip(selected=visual,onClick={if(AuthoringText.supported(value))visual=true else warning=true},enabled=enabled,label={Text("Visual")})
             Spacer(Modifier.width(8.dp));FilterChip(selected=!visual,onClick={visual=false},enabled=enabled,label={Text("HTML")})
@@ -70,18 +70,18 @@ private class AuthorEditorState(value:String){
             val foreground=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .38f).toArgb();val background=MaterialTheme.colorScheme.surface.toArgb()
             val font=with(density){MaterialTheme.typography.bodyLarge.fontSize.toPx()};val inset=with(density){16.dp.roundToPx()}
             val shape=skinShape("inputs");val width=rule.number("borderWidth",1.0).dp;val border=if(width.value==0f)androidx.compose.ui.graphics.Color.Transparent else rule.color("border",MaterialTheme.colorScheme.outline)
-            AndroidView(modifier=Modifier.fillMaxWidth().padding(rule.number("padding",0.0).dp).heightIn(min=180.dp,max=360.dp).clip(shape).border(width,border,shape),factory={context->object:EditText(context){override fun onTextContextMenuItem(id:Int):Boolean {
+            AndroidView(modifier=(if(expanded)Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().heightIn(min=180.dp,max=360.dp)).padding(rule.number("padding",0.0).dp).clip(shape).border(width,border,shape),factory={context->object:EditText(context){override fun onTextContextMenuItem(id:Int):Boolean {
                     if(id==android.R.id.paste){val clip=(context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip;val html=if(clip!=null && clip.itemCount>0)clip.getItemAt(0).htmlText else null;val formatted=html?.let(AuthoringText::pasteHtml)
                         if(formatted!=null){val a=selectionStart.coerceAtLeast(0);val b=selectionEnd.coerceAtLeast(a);text.replace(a,b,formatted);return true}}
                     return super.onTextContextMenuItem(if(id==android.R.id.paste)android.R.id.pasteAsPlainText else id)
                 }}.apply {
-                minLines=6;maxLines=12;gravity=android.view.Gravity.TOP;isSingleLine=false;setHorizontallyScrolling(false);setPadding(inset,inset,inset,inset);contentDescription="Visual editor: ${field.label}"
+                minLines=if(expanded)1 else 6;maxLines=if(expanded)Int.MAX_VALUE else 12;gravity=android.view.Gravity.TOP;isSingleLine=false;setHorizontallyScrolling(false);setPadding(inset,inset,inset,inset);contentDescription="Visual editor: ${field.label}"
                 inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 setText(AuthoringText.parse(value));editing.last=value;editing.history=AuthorHistory(text);editing.editor=this
                 addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){};override fun afterTextChanged(s:Editable?){if(s!=null && !editing.synchronizing){val html=AuthoringText.html(s);editing.history.record(s,html);editing.last=html;onChange(editing.last)}}})
             }},update={e->e.isEnabled=enabled;e.setTextColor(foreground);e.highlightColor=androidx.core.graphics.ColorUtils.setAlphaComponent(foreground,64);if(android.os.Build.VERSION.SDK_INT>=29){e.textCursorDrawable?.mutate()?.setTint(foreground);e.textSelectHandleLeft?.mutate()?.setTint(foreground);e.textSelectHandleRight?.mutate()?.setTint(foreground);e.textSelectHandle?.mutate()?.setTint(foreground)};e.setBackgroundColor(background);e.setTextSize(TypedValue.COMPLEX_UNIT_PX,font);e.setPadding(inset,inset,inset,inset);e.typeface=typeface;if(value!=editing.last){editing.synchronizing=true;e.setText(AuthoringText.parse(value));editing.last=value;editing.history=AuthorHistory(e.text);editing.synchronizing=false}})
             }
-        } else SkinOutlinedTextField(value,{editing.last=it;update(it)},Modifier.fillMaxWidth().heightIn(max=360.dp),enabled=enabled,label={Text("HTML source")},minLines=6)
+        } else SkinOutlinedTextField(value,{editing.last=it;update(it)},if(expanded)Modifier.fillMaxWidth().weight(1f)else Modifier.fillMaxWidth().heightIn(max=360.dp),enabled=enabled,label={Text("HTML source")},minLines=6)
     }
     if(warning)AlertDialog(onDismissRequest={warning=false},title={Text("HTML formatting")},text={Text("This content uses formatting the visual editor cannot preserve. Keep editing it as HTML.")},confirmButton={SkinTextButton(onClick={warning=false}){ActionLabel("OK")}})
     if(imageDialog)AlertDialog(onDismissRequest={imageDialog=false},title={Text("Image")},text={Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){

@@ -1,16 +1,13 @@
 package org.ao3client.reader
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 
 @Composable fun Ao3AccountLinks(vm:ClientState) {
-    Text("AO3 website",style=MaterialTheme.typography.titleMedium)
-    listOf("Profile pictures" to "pseuds","AO3 bookmarks" to "bookmarks","Subscriptions" to "subscriptions","Reading history" to "readings","Marked for later" to "readings?show=to-read","Inbox" to "inbox","Skins" to "skins","Preferences" to "preferences","Drafts" to "works/drafts").forEach { (title,path) ->
-        MenuRow(title,onClick={vm.openWebsite(if(vm.username.isNullOrBlank()) Archive.BASE+"/users/login" else Archive.BASE+"/users/${Archive.encode(vm.username.orEmpty())}/$path")})
-    }
-    MenuRow("Browse AO3",onClick={vm.openWebsite(Archive.BASE+"/")})
+    MenuRow("Open account on AO3",icon=ActionIcons.link,onClick={vm.openWebsite(if(vm.username.isNullOrBlank())Archive.BASE+"/users/login" else Archive.BASE+"/users/${Archive.encode(vm.username.orEmpty())}")})
 }
 
 @Composable fun Ao3WorkLinks(vm:ClientState,id:String) {
@@ -23,9 +20,23 @@ import androidx.compose.ui.Modifier
 }
 
 @Composable internal fun NativeAccountLinks(vm:ClientState) {
-    Text("AO3 account",style=MaterialTheme.typography.titleMedium)
-    listOf("Import a work" to "/works/new?import=true","Account overview" to "/users/${vm.username}","Statistics" to "/users/${vm.username}/stats","Co-creator requests" to "/users/${vm.username}/creatorships","Create collection" to "/collections/new","Tag sets and nominations" to "/users/${vm.username}/tag_sets","Post a work" to "/works/new","Drafts" to "/users/${vm.username}/works/drafts","Manage works" to "/users/${vm.username}/works/show_multiple","Series" to "/users/${vm.username}/series","Collections" to "/users/${vm.username}/collections","Browse collections and challenges" to "/collections","Gifts" to "/users/${vm.username}/gifts","Related works" to "/users/${vm.username}/related_works","Assignments" to "/users/${vm.username}/assignments","Claims" to "/users/${vm.username}/claims","Challenge sign-ups" to "/users/${vm.username}/signups","Invitations" to "/users/${vm.username}/invitations","Profile pictures and pseuds" to "/users/${vm.username}/pseuds","Site and work skins" to "/users/${vm.username}/skins","Change password" to "/users/${vm.username}/change_password","Change email" to "/users/${vm.username}/change_email","Change username" to "/users/${vm.username}/change_username","Manage AO3 bookmarks" to "/users/${vm.username}/bookmarks").forEach{(label,path)->MenuRow(label,onClick={vm.showTools(path)})}
-    MenuRow("Edit profile",onClick={vm.showAccountEditor("profile")})
-    MenuRow("AO3 preferences",onClick={vm.showAccountEditor("preferences")})
-    listOf("pseuds" to "Pseuds","blocked" to "Blocked users","muted" to "Muted users").forEach{(kind,title)->MenuRow(title,onClick={vm.showArchiveList(kind)})}
+    val user=vm.username.orEmpty()
+    AccountLinkGroup("Writing") {
+        listOf("Post a work" to "/works/new","Drafts" to "/users/$user/works/drafts","Manage works" to "/users/$user/works/show_multiple","Import a work" to "/works/new?import=true","Series" to "/users/$user/series","Gifts" to "/users/$user/gifts","Related works" to "/users/$user/related_works").forEach{(label,path)->MenuRow(label,onClick={vm.showTools(path)})}
+    }
+    AccountLinkGroup("Collections and challenges") {
+        listOf("Collections" to "/users/$user/collections","Browse collections and challenges" to "/collections","Create collection" to "/collections/new","Tag sets and nominations" to "/users/$user/tag_sets","Assignments" to "/users/$user/assignments","Claims" to "/users/$user/claims","Challenge sign-ups" to "/users/$user/signups").forEach{(label,path)->MenuRow(label,onClick={vm.showTools(path)})}
+    }
+    AccountLinkGroup("Account settings") {
+        MenuRow("Edit profile",onClick={vm.showAccountEditor("profile")})
+        MenuRow("AO3 preferences",onClick={vm.showAccountEditor("preferences")})
+        listOf("Site and work skins" to "/users/$user/skins","Statistics" to "/users/$user/stats","Co-creator requests" to "/users/$user/creatorships","Invitations" to "/users/$user/invitations","Manage AO3 bookmarks" to "/users/$user/bookmarks","Account overview" to "/users/$user","Change password" to "/users/$user/change_password","Change email" to "/users/$user/change_email","Change username" to "/users/$user/change_username").forEach{(label,path)->MenuRow(label,onClick={vm.showTools(path)})}
+        listOf("pseuds" to "Profile pictures and pseuds","blocked" to "Blocked users","muted" to "Muted users").forEach{(kind,title)->MenuRow(title,onClick={vm.showArchiveList(kind)})}
+    }
+}
+
+@Composable private fun AccountLinkGroup(title:String,content:@Composable ()->Unit){
+    var expanded by androidx.compose.runtime.remember{androidx.compose.runtime.mutableStateOf(false)}
+    MenuRow(title,onClick={expanded=!expanded},trailing={ExpansionIcon(expanded)})
+    if(expanded)Column(Modifier.padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){content()}
 }

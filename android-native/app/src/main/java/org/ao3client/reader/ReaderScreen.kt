@@ -72,6 +72,7 @@ import androidx.lifecycle.LifecycleEventObserver
     val rich = remember(text,currentChapter.styles,vm.translation,fic.id) { if(vm.translation==null) currentChapter.styledText(fic.id) else AnnotatedString(text) }
     val paragraphs = remember(text) { text.split(Regex("""\n\s*\n""")).filter { it.isNotBlank() }.ifEmpty { listOf(text) } }
     val paragraphOffsets=remember(text,paragraphs) { var cursor=0; paragraphs.map { p -> text.indexOf(p,cursor).coerceAtLeast(cursor).also { cursor=it+p.length } } }
+    val images=remember(currentChapter,vm.translation){if(vm.translation==null)chapterImages(currentChapter)else emptyList()}
     val chapterIndex = vm.chapter
     val scroll = key(vm.chapter, vm.readerRevision, vm.bookMode) { rememberLazyListState(vm.positionIndex.coerceIn(paragraphs.indices), vm.positionOffset.coerceAtLeast(0)) }
     val ioScope=rememberCoroutineScope()
@@ -142,14 +143,21 @@ import androidx.lifecycle.LifecycleEventObserver
                 if(vm.loading && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); SkinTextButton(onClick=vm::cancelLoad) { ActionLabel("Cancel request") } }
                 if(speech.active && !vm.textOnly) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {SkinTextButton(onClick={speech.pauseOrResume()}){ActionLabel(if(speech.paused)"Resume speech" else "Pause speech")};SkinTextButton(onClick={speech.stop()}){ActionLabel("Stop speech")}}
                 if(autoScroll && !vm.textOnly) SkinTextButton(onClick={autoScroll=false}) {ActionLabel("Pause auto-scroll")}
-                if(!vm.textOnly)ReaderChapterHeader(currentChapter.title,currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank(),vm.fullScreen,{notes=true},{vm.fullScreen=false})
+                if(!vm.textOnly)ReaderChapterHeader(currentChapter.title,currentChapter.notesBefore.isNotBlank() || currentChapter.notesAfter.isNotBlank(),vm.fullScreen,{notes=true},{vm.fullScreen=false},images.isNotEmpty(),{vm.formattedReading=true})
                 if(!vm.textOnly) vm.error?.let { ErrorCard(it) { vm.error = null } }
                 if(vm.translating && !vm.textOnly) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(vm.translationProgress, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium) }
                 if(vm.translation != null && !vm.textOnly) Text("Machine translation · ${vm.preferences.language}", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                 if(vm.bookMode) BookReader(vm,text,paragraphs,Modifier.weight(1f).fillMaxWidth(),rich)
                 else SelectionContainer(Modifier.weight(1f)) {
                     LazyColumn(state = scroll, contentPadding = PaddingValues(horizontal = vm.preferences.margin.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxSize().widthIn(max = 840.dp)) {
-                        itemsIndexed(paragraphs) { i, paragraph -> Text(rich.subSequence(paragraphOffsets[i],paragraphOffsets[i]+paragraph.length), fontFamily = readingFamily, fontSize = vm.preferences.fontSize.sp, lineHeight = (vm.preferences.fontSize * vm.preferences.lineSpacing).sp,modifier=Modifier.fillMaxWidth(),textAlign=readingAlignment(vm.preferences.alignment)) }
+                        itemsIndexed(paragraphs) { i, paragraph ->
+                            val start=paragraphOffsets[i];val end=start+paragraph.length;val pictures=images.filter{it.start>=start && it.end<=end}
+                            Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                                var cursor=start
+                                for(image in pictures){if(image.start>cursor)Text(rich.subSequence(cursor,image.start),fontFamily=readingFamily,fontSize=vm.preferences.fontSize.sp,lineHeight=(vm.preferences.fontSize*vm.preferences.lineSpacing).sp,modifier=Modifier.fillMaxWidth(),textAlign=readingAlignment(vm.preferences.alignment));PageImage(image.block,vm.loadContentImages,vm.accessibility);cursor=image.end}
+                                if(cursor<end)Text(rich.subSequence(cursor,end),fontFamily=readingFamily,fontSize=vm.preferences.fontSize.sp,lineHeight=(vm.preferences.fontSize*vm.preferences.lineSpacing).sp,modifier=Modifier.fillMaxWidth(),textAlign=readingAlignment(vm.preferences.alignment))
+                            }
+                        }
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 SkinTextButton(onClick = { vm.changeChapter(vm.chapter - 1) }, enabled = vm.chapter > 0) { ActionLabel("Previous chapter") }
