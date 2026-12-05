@@ -56,7 +56,7 @@ internal class MailInboxModel(app:Application):AndroidViewModel(app){
   if(model.configuring){
    item{SkinOutlinedTextField(model.host,{model.host=it},Modifier.fillMaxWidth(),enabled=!model.loading,label={Text("IMAP host")},singleLine=true)}
    item{SkinOutlinedTextField(model.user,{model.user=it},Modifier.fillMaxWidth(),enabled=!model.loading,label={Text("Username")},singleLine=true)}
-   item{SkinOutlinedTextField(model.password,{model.password=it},Modifier.fillMaxWidth(),enabled=!model.loading,label={Text("Password or app password")},singleLine=true,visualTransformation=PasswordVisualTransformation())}
+   item{SkinOutlinedTextField(model.password,{model.password=it},Modifier.fillMaxWidth(),enabled=!model.loading,label={Text("Password or app password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Password))}
    item{SkinOutlinedTextField(model.folder,{model.folder=it},Modifier.fillMaxWidth(),enabled=!model.loading,label={Text("Folder")},singleLine=true)}
    item{Text("TLS · port 993. Password stays in memory for this session.",style=MaterialTheme.typography.bodySmall)}
    item{SkinButton(onClick=model::refresh,enabled=!model.loading){ActionLabel("Open inbox",ActionIcons.inbox)}}
